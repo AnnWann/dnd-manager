@@ -151,6 +151,20 @@ async function apiPutState(
   }
 }
 
+// The authenticated session keeps a local working copy. Its shared state is
+// hydrated by the campaign APIs and the Session Server, not by a browser key.
+export function useLocalCampaignAppState() {
+  const [state, setState] = useState<ConcurrentAppState>(() =>
+    normalizeState(readLocalStorageJson<ConcurrentAppState>(LOCAL_STATE_KEY)),
+  )
+
+  useEffect(() => {
+    writeLocalStorageJson(LOCAL_STATE_KEY, state)
+  }, [state])
+
+  return [state, setState] as const
+}
+
 export function useConcurrentRemoteAppState() {
   const [syncKey, setSyncKey] = useState<string>(() => readSyncKey())
   const [userRole, setUserRole] = useState<'master' | 'player'>(() =>
