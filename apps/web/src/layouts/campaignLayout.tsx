@@ -50,7 +50,7 @@ import {
 import { sessionIdFromPathname, sessionPath } from "../lib/campaignRoutes"
 import { normalizeAppStateInventory } from "../lib/normalizeAppStateInventory"
 import { type AppStateV1 } from "../lib/remoteState"
-import { useConcurrentRemoteAppState } from "../lib/remoteStateConcurrent"
+import { useLocalCampaignAppState } from "../lib/remoteStateConcurrent"
 import { SESSION_CONTENT_CHANGED_EVENT } from "../lib/sessionEvents"
 import type { Spell } from "../models/magic/spells/Spell"
 import {
@@ -81,6 +81,8 @@ type CreationNavItem = {
   permissionOrSettings?: boolean
 }
 
+const ignoreLegacySync = () => undefined
+
 export function CampaignLayout() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -100,19 +102,7 @@ export function CampaignLayout() {
     [sessionId],
   )
 
-  const {
-    syncKey,
-    setSyncKey,
-    userRole,
-    setUserRole,
-    userKey,
-    setUserKey,
-    canSync,
-    state: rawAppState,
-    setState: setRawAppState,
-    status: syncStatus,
-    pullFromServer,
-  } = useConcurrentRemoteAppState()
+  const [rawAppState, setRawAppState] = useLocalCampaignAppState()
 
   const appState = useMemo(
     () => normalizeAppStateInventory(rawAppState),
@@ -324,8 +314,8 @@ export function CampaignLayout() {
     }
   }, [authenticatedUserId, sessionContentRevision, sessionId, setAppState])
 
-  const effectiveUserRole: CampaignUiRole = resolvedSessionRole ?? userRole
-  const effectiveUserKey = authenticatedUserId || userKey
+  const effectiveUserRole: CampaignUiRole = resolvedSessionRole ?? "player"
+  const effectiveUserKey = authenticatedUserId
   const effectiveCapabilities = useMemo(
     () => sessionId
       ? resolvedSessionCapabilities
@@ -547,17 +537,19 @@ export function CampaignLayout() {
   return (
     <SyncProvider
       value={{
-        syncKey,
-        setSyncKey,
+        // Do not re-enable keyed persistence (including initiative) when a
+        // browser still has an old sync key or the live runtime reconnects.
+        syncKey: "",
+        setSyncKey: ignoreLegacySync,
         userRole: effectiveUserRole,
-        setUserRole: (role) => setUserRole(role === "master" ? "master" : "player"),
+        setUserRole: ignoreLegacySync,
         campaignCapabilities: effectiveCapabilities,
         userKey: effectiveUserKey,
-        setUserKey,
+        setUserKey: ignoreLegacySync,
         sessionMembers,
-        canSync,
-        pullFromServer,
-        syncStatus,
+        canSync: false,
+        pullFromServer: ignoreLegacySync,
+        syncStatus: { kind: "idle" },
       }}
     >
       <CustomSystemsProvider>
