@@ -200,7 +200,6 @@ export function MinimalCharacterActions({
   const preparedSystemAbilities = getCustomAbilityActions(character, filter, definitions)
   const abilityActions = getAbilityActions(character, filter)
   const metamagicActions = useMemo<ActionEntry[]>(() => {
-    if (filter !== "free") return []
     const knownIds = character.get("magic")?.metamagic?.metamagics ?? []
     return getMetamagicsByIds(knownIds)
       .map((metamagic) => ({
@@ -216,7 +215,7 @@ export function MinimalCharacterActions({
         ].join("\n"),
       }))
       .sort((left, right) => left.name.localeCompare(right.name, "pt-BR"))
-  }, [character, filter, getMetamagicsByIds])
+  }, [character, getMetamagicsByIds])
   const channelDivinityActions = abilityActions.filter(
     (entry) => entry.ability?.category === "channelDivinity",
   )
@@ -232,6 +231,17 @@ export function MinimalCharacterActions({
     () => getPassiveAbilities(character),
     [character],
   )
+  // Favorites are resolved from every action category, independently of the active filter.
+  const favoriteEntries = favorites.ids.length ? [...new Map([
+    ...FILTER_OPTIONS.flatMap(({ value }) => [
+      ...getStandardActions(character, value, definitions),
+      ...getCustomSystemActions(character, value, definitions),
+      ...getCustomAbilityActions(character, value, definitions),
+      ...getAbilityActions(character, value),
+    ]),
+    ...metamagicActions,
+    ...passiveAbilities,
+  ].filter(entry => favorites.ids.includes(entry.id)).map(entry => [entry.id, entry])).values()] : []
   const selectedCustomAbilityCosts = useMemo(() => {
     if (!selected?.customAbilitySource) return []
     const previewRollValue =
@@ -701,11 +711,14 @@ export function MinimalCharacterActions({
     <section className="rounded-xl border border-border bg-bg p-3 shadow-theme-sm">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-textH">Ações</h2>
 
+      {favoriteEntries.length > 0 && <div className="mb-3 border-b border-border pb-3">
+        <ActionGroup title="Favoritas" entries={favoriteEntries} onSelect={open} favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} />
+      </div>}
       <CharacterActionTabs filters={FILTER_OPTIONS} selected={filter} onSelect={setFilter} />
-      {favorites.ids.length > 0 && <ActionGroup title="Favoritas neste filtro" entries={[...new Map([...standardActions,...metamagicActions,...systemActions,...preparedSystemAbilities,...abilityActions,...passiveAbilities].filter(entry => favorites.ids.includes(entry.id)).map(entry => [entry.id,entry])).values()]} onSelect={open} favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} emptyMessage="Nenhuma favorita neste filtro." />}
+
 
       <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Ações padrão" entries={standardActions} onSelect={open} />
-      {metamagicActions.length ? (
+      {filter === "free" && metamagicActions.length ? (
         <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Metamagia" entries={metamagicActions} onSelect={open} />
       ) : null}
       {systemActions.length ? (
