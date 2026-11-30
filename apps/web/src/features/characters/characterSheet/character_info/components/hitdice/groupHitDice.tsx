@@ -10,6 +10,7 @@ import { AddHitDiceDialog } from "./addHitDiceDialog"
 import { HitDiceRow } from "./hitDiceRow"
 
 type Props = {
+  compact?: boolean
   character: CharacterTemplate
   updateCharacter: (
     characterId: string,
@@ -17,7 +18,7 @@ type Props = {
   ) => void
 }
 
-export function GroupHitDice({ character, updateCharacter }: Props) {
+export function GroupHitDice({ character, updateCharacter, compact = false }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const runtime = useOptionalSessionRuntime()
   const characterId = character.get("id")
@@ -83,7 +84,7 @@ export function GroupHitDice({ character, updateCharacter }: Props) {
 
   return (
     <div className="col-span-2 lg:col-span-3">
-      <div className="mt-2 flex flex-col gap-2">
+      <div className={compact ? "grid grid-cols-2 gap-1.5" : "mt-2 flex flex-col gap-2"}>
         {hitDiceEntries.map(([side, pool]) => (
           <HitDiceRow
             key={side}
@@ -92,19 +93,21 @@ export function GroupHitDice({ character, updateCharacter }: Props) {
             max={pool.max}
             onUse={() => useDie(side)}
             onRecover={() => recoverDie(side)}
-            onRemove={() => removeDie(side)}
+            compact={compact}
+            onRemove={compact ? undefined : () => removeDie(side)}
           />
         ))}
 
-        <button
+        {compact && !hitDiceEntries.length ? <p className="col-span-2 text-xs text-textMuted">Nenhum dado de vida.</p> : null}
+        {!compact && <button
           type="button"
           className="mt-2 w-fit rounded-md border border-border px-2 py-1 text-xs text-text"
           onClick={() => setDialogOpen(true)}
         >
           + Adicionar
-        </button>
+        </button>}
 
-        <AddHitDiceDialog
+        {!compact && <AddHitDiceDialog
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
           onAdd={(die) => {
@@ -117,7 +120,7 @@ export function GroupHitDice({ character, updateCharacter }: Props) {
 
             updateCharacter(characterId, (c) => c.addDice(die))
           }}
-        />
+        />}
       </div>
     </div>
   )
