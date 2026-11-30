@@ -6,7 +6,7 @@ import { getCharacterConditions, withCharacterConditions } from "../../character
 import type { AdditionalSpellResourceCost } from "./SpellGrant"
 import type { MagicCircleLevel } from "./spellDefinitions"
 
-type ResourceEntry = { ability: Ability; update: (character: CharacterTemplate, used: number) => CharacterTemplate }
+type ResourceEntry = { spellIndex?: string; originName?: string; ability: Ability; update: (character: CharacterTemplate, used: number) => CharacterTemplate }
 
 export function validateAdditionalSpellResource(cost: AdditionalSpellResourceCost): string | undefined {
   if (!cost || typeof cost.resourceId !== "string" || !cost.resourceId.trim() || cost.resourceId.length > 200) return "Informe o ID do recurso adicional."
@@ -21,7 +21,7 @@ function resourceEntries(character: CharacterTemplate): ResourceEntry[] {
     for (const grant of ability.grantedSpells ?? []) {
       if (grant.additionalResourceCost?.resourceId !== OWN_SPELL_RESOURCE || !grant.ownUsage) continue
       const usage = grant.ownUsage
-      result.push({ ability: { id: spellOwnResourceId(sourceId, grant.index), name: `Carga própria: ${grant.index}`, usage }, update: (c, used) => update(c, { ...ability, grantedSpells: (ability.grantedSpells ?? []).map(g => g.index === grant.index ? { ...g, ownUsage: { ...usage, used } } : g) }) })
+      result.push({ spellIndex: grant.index, originName: ability.name, ability: { id: spellOwnResourceId(sourceId, grant.index), name: "Carga própria da magia", usage }, update: (c, used) => update(c, { ...ability, grantedSpells: (ability.grantedSpells ?? []).map(g => g.index === grant.index ? { ...g, ownUsage: { ...usage, used } } : g) }) })
     }
   }
   for (const ability of character.get("abilities") ?? []) result.push({ ability, update: (c, used) => c.updateAbility({ ...ability, usage: { ...ability.usage!, used } }) })
@@ -55,7 +55,7 @@ function findResource(character: CharacterTemplate, cost: AdditionalSpellResourc
   const entries = resourceEntries(character)
   const shared = entries.filter(entry => entry.ability.usage?.sharedResourceId?.trim() === id)
   const direct = entries.filter(entry => entry.ability.id === id)
-  if (!shared.length && direct.length !== 1) return { error: `Recurso “${id}” não encontrado ou ambíguo. Use o ID compartilhado ou o ID de uma habilidade com contador.` }
+  if (!shared.length && direct.length !== 1) return { error: "Recurso vinculado não encontrado ou ambíguo. Confira a configuração da magia." }
   const sharedId = shared.length ? id : direct[0].ability.usage?.sharedResourceId?.trim()
   const matches = sharedId ? entries.filter(entry => entry.ability.usage?.sharedResourceId?.trim() === sharedId) : direct
   return { matches }
@@ -141,4 +141,24 @@ export function paySpellSlotAndAdditionalResource(
   }
   for (const entry of resource?.matches ?? []) next = entry.update(next, resource!.used! + cost.amount)
   return { ok: true, character: next }
+}
+
+/** One independent counter per spell grant, even when fully spent. */
+export function getOwnSpellResourcePools(character: CharacterTemplate) {
+  return resourceEntries(character).flatMap(entry => {
+    if (!entry.spellIndex || !entry.ability.usage) return []
+    const usage = entry.ability.usage
+    const max = getAbilityUsageMax(character, usage)
+    if (max <= 0) return []
+    return [{ id: entry.ability.id, spellIndex: entry.spellIndex, originName: entry.originName || "Habilidade", current: Math.max(0, max - usage.used), max, reset: usage.reset }]
+  })
+}
+
+export function adjustOwnSpellResource(character: CharacterTemplate, resourceId: string, delta: -1 | 1): CharacterTemplate {
+  const matches = resourceEntries(character).filter(entry => entry.spellIndex && entry.ability.id === resourceId)
+  if (matches.length !== 1) return character
+  const entry = matches[0], usage = entry.ability.usage!
+  const max = getAbilityUsageMax(character, usage)
+  const used = Math.max(0, Math.min(max, usage.used - delta))
+  return used === usage.used ? character : entry.update(character, used)
 }

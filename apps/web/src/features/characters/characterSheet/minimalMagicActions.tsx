@@ -360,7 +360,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
           level: entry.spell.slotLevel,
           source: sourceLabel(entry.source),
           cost: entry.additionalResourceCost
-            ? `${entry.additionalResourceCost.mode === "oneOf" ? (entry.spell.slotLevel > 0 ? "Espaço OU " : "Truque OU ") : entry.spell.slotLevel > 0 ? "Espaço + " : ""}${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)})`
+            ? `${entry.additionalResourceCost.mode === "only" ? "" : entry.additionalResourceCost.mode === "oneOf" ? (entry.spell.slotLevel > 0 ? "Espaço OU " : "Truque OU ") : entry.spell.slotLevel > 0 ? "Espaço + " : ""}${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)})`
             : entry.sourceResourceCost
               ? `${entry.sourceResourceCost.amount} ${spellResourceLabel(entry.sourceResourceCost.resource)}`
               : entry.sourceUsageSource || entry.sourceEquipmentSpellUsageSource
