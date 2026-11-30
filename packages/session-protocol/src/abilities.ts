@@ -34,6 +34,7 @@ export type SessionAbilityOperation<TResourceSelection, TBonus, TAffinity, TAbil
       /** Preenchido pelo servidor para auditoria e exibição no log. */
       bonusRollResults?: TBonus[]
     }
+  | { type: "character.ability.spellResource.adjust"; characterId: string; resourceId: string; delta: -1 | 1 }
   | {
       type: "character.ability.usage.spend"
       characterId: string

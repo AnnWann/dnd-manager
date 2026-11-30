@@ -1,3 +1,4 @@
+import { adjustOwnSpellResource } from "../../../../../web/src/models/magic/spells/additionalSpellResource";
 import { validateAbilityInputDefinitions, validateAbilityInputValues, validateAbilityInputReferences, validateAbilityInputFormulaValues } from "../../../../../web/src/models/abilities/abilityManualInputs";
 import type { Ability } from "../../../../../web/src/models/abilities/Ability";
 import { getAbilitySelfDamageRollRequirements } from "../../../../../web/src/models/abilities/abilitySelfDamage";
@@ -661,6 +662,9 @@ function applyAbilityOperation(
       "damageAffinities",
       normalizeDamageAffinities(operation.damageAffinities),
     );
+  }
+  if (operation.type === "character.ability.spellResource.adjust") {
+    return adjustOwnSpellResource(character, operation.resourceId, operation.delta);
   }
   if (operation.type === "character.ability.usage.spend") {
     return spendGrantedSpellAbilityUse(character, operation.source);
