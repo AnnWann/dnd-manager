@@ -97,22 +97,14 @@ export function CharacterSheetTab({
       mode={viewMode}
       onModeChange={setViewMode}
       play={
-        <>
-
-          <MinimalCharacterSheet
-            character={character}
-            updateCharacter={updateCharacter}
-          />
-          <MinimalMagicActions
-            character={character}
-            updateCharacter={updateCharacter}
-          />
-          <CharacterResourcePanel character={character} updateCharacter={updateCharacter} />
-          <CharacterConditions
-            character={character}
-            updateCharacter={updateConditions}
-          />
-        </>
+        <MinimalCharacterSheet
+          key={character.get("id")}
+          character={character}
+          updateCharacter={updateCharacter}
+          magicActions={<MinimalMagicActions character={character} updateCharacter={updateCharacter} />}
+          resources={<CharacterResourcePanel character={character} updateCharacter={updateCharacter} />}
+          conditions={<CharacterConditions character={character} updateCharacter={updateConditions} />}
+        />
       }
       configuration={
         <>
