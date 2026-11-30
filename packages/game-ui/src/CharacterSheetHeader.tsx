@@ -2,9 +2,9 @@ import type { ReactNode } from "react"
 import { ArrowLeft, Swords, TrendingUp } from "lucide-react"
 
 /** Site character header extracted without changing its visuals or navigation semantics. */
-export function CharacterSheetHeader({ name, id, onBack, onLevelUp, onCombat, inCombat = false, extra }: {
+export function CharacterSheetHeader({ name, summary, onBack, onLevelUp, onCombat, inCombat = false, extra }: {
   name: string
-  id?: string
+  summary?: string
   onBack?: () => void
   onLevelUp?: () => void
   onCombat?: () => void
@@ -18,7 +18,7 @@ export function CharacterSheetHeader({ name, id, onBack, onLevelUp, onCombat, in
     </button> : null}
     <div className="min-w-0 flex-1 text-center sm:text-left">
       <div className="truncate font-semibold text-textH">{name}</div>
-      {id ? <div className="truncate text-xs text-text">{id}</div> : null}
+      {summary ? <div className="break-words text-xs text-textMuted">{summary}</div> : null}
     </div>
     {inCombat && onCombat ? <button type="button" onClick={onCombat}
       className="order-last mx-auto inline-flex w-full items-center justify-center gap-2 rounded-lg border border-danger bg-dangerBg px-4 py-2 text-sm font-semibold text-danger transition hover:brightness-110 sm:absolute sm:left-1/2 sm:top-1/2 sm:order-none sm:w-auto sm:-translate-x-1/2 sm:-translate-y-1/2"

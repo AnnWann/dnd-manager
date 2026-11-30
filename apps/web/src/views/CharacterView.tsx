@@ -1,3 +1,4 @@
+import { formatCharacterClassSummary } from "../lib/characterClassSummary"
 import { CharacterSheetHeader } from "@dnd-manager/game-ui/character-sheet-header"
 import {
   useEffect,
@@ -387,19 +388,14 @@ export function CharacterView() {
 
       <CharacterSheetHeader
         name={routeCharacter.get("name")}
-        id={routeCharacter.get("id")}
+        summary={formatCharacterClassSummary(routeCharacter.get("sheet").classes)}
         onBack={() => navigate(characterIndexPath(mode, campaignId))}
         onLevelUp={() => navigate(characterLevelUpPath(mode, campaignId, routeCharacter.get("id")))}
         inCombat={combatActive && Boolean(campaignId)}
         onCombat={campaignId ? () => navigate(campaignPath(campaignId, "initiative")) : undefined}
       />
 
-      <CharacterRestControls
-        character={routeCharacter}
-        partyInventory={partyInventory}
-        updateCharacter={updateCharacter}
-        completeLongRest={completeLongRest}
-      />
+
 
       <div className="sticky top-0 z-20 bg-[color:var(--surface-app)] py-2">
         <CharacterViewTabs
@@ -427,7 +423,9 @@ export function CharacterView() {
         >
           {placedBefore}
           {activeStaticTab === "sheet" ? (
-            <CharacterSheetTab character={routeCharacter} updateCharacter={updateCharacter} />
+            <CharacterSheetTab character={routeCharacter} updateCharacter={updateCharacter}
+              restControls={<CharacterRestControls compact character={routeCharacter} partyInventory={partyInventory}
+                updateCharacter={updateCharacter} completeLongRest={completeLongRest} />} />
           ) : null}
           {activeStaticTab === "abilities" ? (
             <CharacterAbilitiesTab character={routeCharacter} updateCharacter={updateCharacter} />

@@ -1,3 +1,4 @@
+import { formatCharacterClassSummary } from "../../lib/characterClassSummary"
 import { ArrowLeft, Settings2, TrendingUp } from "lucide-react"
 import { useEffect, useMemo } from "react"
 import { useNavigate, useParams } from "react-router-dom"
@@ -294,8 +295,8 @@ export function UserCharacterView() {
           <div className="truncate font-semibold text-textH">
             {character.get("name")}
           </div>
-          <div className="truncate text-xs text-textMuted">
-            Ficha do personagem
+          <div className="break-words text-xs text-textMuted">
+            {formatCharacterClassSummary(character.get("sheet").classes)}
           </div>
         </div>
 
