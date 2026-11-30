@@ -17,6 +17,7 @@ type Props = {
   label: string
   ability: Attribute
   profBonus: number
+  readOnly?: boolean
 }
 
 export function SelectSkillModule({
@@ -26,6 +27,7 @@ export function SelectSkillModule({
   label,
   ability,
   profBonus,
+  readOnly = false,
 }: Props) {
   const { dispatchSkillOperation } = useCharacterWorkspace()
   const sheet = character.get("sheet")
@@ -44,6 +46,7 @@ export function SelectSkillModule({
   )
 
   function setProficiency(next: SkillProficiency) {
+    if (readOnly) return
     if (dispatchSkillOperation({
       type: "character.skill.set",
       characterId: character.get("id"),
@@ -52,6 +55,29 @@ export function SelectSkillModule({
     })) return
 
     updateCharacter(character.get("id"), c => setManualSkillProficiency(c, skillKey, next))
+  }
+
+  if (readOnly) {
+    const proficiencyLabel = effectiveProficiency === "expertise" ? "Especialização" : effectiveProficiency === "proficient" ? "Proficiente" : "Sem proficiência"
+    return (
+      <button type="button"
+        className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-bg-subtle px-2 py-1.5 text-left hover:border-accentBorder hover:bg-accentBg focus-visible:ring-2 focus-visible:ring-accent"
+        title={`${proficiencyLabel} · ${rollModifierHint()}`}
+        aria-label={`Rolar ${label}: ${formatSigned(bonus)}, ${proficiencyLabel}`}
+        onClick={event => requestD20Roll({
+          characterId: character.get("id"), label, source: { type: "skill", skill: skillKey },
+          mode: rollModeFromEvent(event.nativeEvent),
+        })}>
+        <span className={effectiveProficiency === "expertise" ? "shrink-0 text-yellow-400" : effectiveProficiency === "proficient" ? "shrink-0 text-blue-400" : "shrink-0 text-textMuted"} aria-hidden="true">
+          {effectiveProficiency === "expertise" ? "◆" : effectiveProficiency === "proficient" ? "●" : "○"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-xs font-semibold text-textH">{label}</span>
+          <span className="block text-[10px] text-textMuted">{attributeShort(ability)}{effectiveProficiency === "none" ? "" : ` · ${proficiencyLabel}`}</span>
+        </span>
+        <strong className="shrink-0 text-sm tabular-nums text-textH">{formatSigned(bonus)}</strong>
+      </button>
+    )
   }
 
   return (
