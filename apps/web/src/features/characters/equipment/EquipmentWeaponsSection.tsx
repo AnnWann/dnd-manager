@@ -1,3 +1,4 @@
+import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { useState } from "react"
 import { Crosshair, Hand, Scale, Sparkles, Swords } from "lucide-react"
 
@@ -162,23 +163,19 @@ export function EquipmentWeaponsSection({
   return (
     <>
       <section>
-        {combatants.length ? <label className="mb-3 grid gap-1 text-xs text-textMuted">Alvo dos ataques (para marcas como Hex e Marca do Caçador)
+        {combatants.length ? <label className="mb-1.5 grid gap-1 text-xs text-textMuted">Alvo dos ataques (para marcas como Hex e Marca do Caçador)
           <Select value={targetEntryId} onChange={event => setTargetEntryId(event.target.value)}>
             <option value="">Sem alvo selecionado</option>
             {combatants.map(entry => <option key={entry.id} value={entry.id}>{entry.customName || entry.name}</option>)}
           </Select>
         </label> : null}
-        <div className="mb-3 flex items-end justify-between gap-3">
+        <div className="mb-1.5 flex items-end justify-between gap-2">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-textH">
               <Swords className="h-4 w-4 text-accent" />
               Armas
             </div>
-            <div className="mt-1 text-xs text-textMuted">
-              {userMode
-                ? "Armas equipadas, propriedades e bônus aplicados à ficha."
-                : "Equipamentos empunhados e seus recursos ativos."}
-            </div>
+            
           </div>
           <div className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-text">
             {usedHands}/{totalHands} mãos
@@ -186,11 +183,11 @@ export function EquipmentWeaponsSection({
         </div>
 
         {weapons.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-6 text-center text-xs text-textMuted">
+          <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
             Nenhuma arma equipada.
           </div>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid gap-2">
             {weapons.map((weapon, index) => {
               const modifierAttribute = getCharacterWeaponAttackAttribute(character, weapon)
               const attackBonus = weaponAttackBonus(character, weapon)
@@ -204,8 +201,8 @@ export function EquipmentWeaponsSection({
                 usedHands - handUsage + 2 <= totalHands
 
               return (
+                <EquipmentDetailsTile key={`${weapon.id}-${index}`} item={weapon} subtitle={`${formatSigned(attackBonus)} ataque · ${damageText}${damageBonus ? " " + formatSigned(damageBonus) : ""} dano · ${handUsage}M`}>
                 <article
-                  key={`${weapon.id}-${index}`}
                   className="overflow-hidden rounded-xl border border-border bg-bg-subtle shadow-theme-sm"
                 >
                   <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-start lg:justify-between">
@@ -372,6 +369,7 @@ export function EquipmentWeaponsSection({
                     />
                   </div>
                 </article>
+                </EquipmentDetailsTile>
               )
             })}
           </div>

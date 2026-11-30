@@ -1,3 +1,4 @@
+import { EntityVisual, itemIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useState } from "react"
 import { Hand, Sparkles } from "lucide-react"
 
@@ -24,20 +25,16 @@ export function EquipmentHeldItemsSection({
 
   return (
     <section>
-      <div className="mb-3">
+      <div className="mb-1.5">
         <div className="flex items-center gap-2 text-sm font-semibold text-textH">
           <Hand className="h-4 w-4 text-accent" />
           Itens nas mãos
         </div>
-        <div className="mt-1 text-xs text-textMuted">
-          {userMode
-            ? "Itens atualmente segurados pelo personagem."
-            : "Toque em qualquer item para mudar entre uma ou duas mãos, guardar ou largar."}
-        </div>
+        
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-5 text-center text-xs text-textMuted">
+        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
           Nenhum item adicional está sendo segurado.
         </div>
       ) : (
@@ -45,7 +42,7 @@ export function EquipmentHeldItemsSection({
           {items.map((item, index) => {
             const hands = getItemHeldHands(item)
             const content = (
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2"><EntityVisual appearance={item.appearance} fallback={itemIcon(item.kind, item.equipSlot)} />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-textH">
                     {item.name || "Item sem nome"}
@@ -67,7 +64,7 @@ export function EquipmentHeldItemsSection({
               return (
                 <div
                   key={`${item.id}-${index}`}
-                  className="rounded-xl border border-border bg-bg-subtle p-3 text-left"
+                  className="rounded-xl border border-border bg-bg-subtle p-2 text-left"
                 >
                   {content}
                   {item.kind === "scroll" && item.scrollSpellIndex ? <MinimalMagicActions character={character} updateCharacter={updateCharacter} scrollOnlyItemId={item.id} /> : null}
@@ -80,7 +77,7 @@ export function EquipmentHeldItemsSection({
               <button
                 type="button"
                 onClick={() => setDialogState({ itemId: item.id })}
-                className="rounded-xl border border-border bg-bg-subtle p-3 text-left transition-colors hover:border-accentBorder hover:bg-accentBg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="rounded-xl border border-border bg-bg-subtle p-2 text-left transition-colors hover:border-accentBorder hover:bg-accentBg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {content}
               </button>

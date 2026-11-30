@@ -16,26 +16,24 @@ export function EquipmentBodyPartsSection({ character, updateCharacter }: Props)
   const parts = character.get("equipment").bodyParts ?? []
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-1.5 flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-textH">
             <Blocks className="h-4 w-4 text-accent" />
             Partes Corporais
           </div>
-          <div className="mt-1 text-xs text-textMuted">
-            Próteses, implantes e artefatos como o Olho de Vecna. Sem limite de espaços.
-          </div>
+          
         </div>
         <div className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-text">
           {parts.length} equipado(s) · ilimitado
         </div>
       </div>
       {parts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-6 text-center text-xs text-textMuted">
+        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
           Nenhuma parte corporal equipada. Crie um item com o slot “Partes Corporais” e equipe-o pelo inventário.
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid gap-1.5">
           {parts.map((item, index) => (
             <EquipmentItemCard
               key={item.id}

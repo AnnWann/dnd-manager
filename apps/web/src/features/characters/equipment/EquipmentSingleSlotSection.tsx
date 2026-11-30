@@ -36,19 +36,17 @@ export function EquipmentSingleSlotSection({
 
   return (
     <section>
-      <div className="mb-3">
+      <div className="mb-1.5">
         <div className="flex items-center gap-2 text-sm font-semibold text-textH">
           <Shield className="h-4 w-4 text-accent" />
           {title}
         </div>
 
-        <div className="mt-1 text-xs text-textMuted">
-          Item atualmente equipado neste espaço.
-        </div>
+        
       </div>
 
       {!item ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-6 text-center text-xs text-textMuted">
+        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
           Nenhum item equipado.
         </div>
       ) : (
