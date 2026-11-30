@@ -1,3 +1,4 @@
+import { normalizeEntityAppearance } from "../../../../../packages/game-ui/src/GameEntityCard"
 import { normalizeCurrencyItem } from "../../models/items/Currency"
 import { WEAPON_PROPERTIES, type WeaponPropertyId } from "../../models/items/equipment/Weapon"
 import type { ItemKind, Itemmable } from "../../models/items/item"
@@ -543,6 +544,7 @@ export function parseItemJson(value: string): Itemmable {
   const properties = normalizeWeaponProperties(candidate.properties)
   const item = {
     ...candidate,
+    appearance: normalizeEntityAppearance(candidate.appearance),
     id:
       typeof candidate.id === "string" && candidate.id.trim()
         ? candidate.id.trim()

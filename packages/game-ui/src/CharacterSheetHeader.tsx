@@ -2,10 +2,11 @@ import type { ReactNode } from "react"
 import { ArrowLeft, Swords, TrendingUp } from "lucide-react"
 
 /** Site character header extracted without changing its visuals or navigation semantics. */
-export function CharacterSheetHeader({ name, summary, portrait, onBack, onLevelUp, onCombat, inCombat = false, extra }: {
+export function CharacterSheetHeader({ name, summary, portrait, experience, onBack, onLevelUp, onCombat, inCombat = false, extra }: {
   name: string
   summary?: string
   portrait?: string
+  experience?: { progressPercent: number; experienceRemaining: number; level: number }
   onBack?: () => void
   onLevelUp?: () => void
   onCombat?: () => void
@@ -22,6 +23,7 @@ export function CharacterSheetHeader({ name, summary, portrait, onBack, onLevelU
       <div className="min-w-0 flex-1 text-left">
       <div className="truncate font-semibold text-textH">{name}</div>
       {summary ? <div className="break-words text-xs text-textMuted">{summary}</div> : null}
+      {experience && <div className="mt-1 max-w-64" title={experience.level >= 20 ? "Nível máximo" : `${experience.experienceRemaining} XP restantes`}><div role="progressbar" aria-label="Progresso de experiência" aria-valuenow={Math.round(experience.progressPercent)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full bg-accent" style={{width:`${experience.progressPercent}%`}} /></div></div>}
     </div>
     </div>
     {inCombat && onCombat ? <button type="button" onClick={onCombat}

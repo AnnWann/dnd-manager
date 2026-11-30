@@ -702,7 +702,7 @@ export function MinimalCharacterActions({
       <h2 className="text-xs font-semibold uppercase tracking-wide text-textH">Ações</h2>
 
       <CharacterActionTabs filters={FILTER_OPTIONS} selected={filter} onSelect={setFilter} />
-      <ActionGroup title="Favoritas neste filtro" entries={[...new Map([...standardActions,...metamagicActions,...systemActions,...preparedSystemAbilities,...abilityActions,...passiveAbilities].filter(entry => favorites.ids.includes(entry.id)).map(entry => [entry.id,entry])).values()]} onSelect={open} favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} emptyMessage="Marque a estrela para fixar uma ação." />
+      {favorites.ids.length > 0 && <ActionGroup title="Favoritas neste filtro" entries={[...new Map([...standardActions,...metamagicActions,...systemActions,...preparedSystemAbilities,...abilityActions,...passiveAbilities].filter(entry => favorites.ids.includes(entry.id)).map(entry => [entry.id,entry])).values()]} onSelect={open} favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} emptyMessage="Nenhuma favorita neste filtro." />}
 
       <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Ações padrão" entries={standardActions} onSelect={open} />
       {metamagicActions.length ? (
