@@ -1,3 +1,4 @@
+import type { EntityAppearance } from "../../EntityAppearance"
 import type { DurationUnit } from "../../units/DurationUnit"
 import type { Effect } from "../../Effects/Effect"
 import type { ActionType } from "../../actions/Actions"
@@ -14,6 +15,7 @@ export type SpellResourceType = 'ki' | 'sorceryPoints' | 'channelDivinity'
 export type SpellResourceCost = { resource: SpellResourceType; amount: number }
 
 export type Spell = {
+  appearance?: EntityAppearance
   index: string
   name: string
   description: string

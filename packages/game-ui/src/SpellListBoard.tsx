@@ -1,4 +1,5 @@
-export type SpellListEntry = { key: string; name: string; level: number; source: string; cost?: string }
+import { GameEntityCard, spellIcon, type EntityAppearance } from "./GameEntityCard"
+export type SpellListEntry = { key: string; name: string; level: number; source: string; cost?: string; appearance?: EntityAppearance; school?: string }
 export type SpellActionFilter = { value: string; label: string }
 
 export function SpellListBoard<T extends SpellListEntry>({
@@ -36,12 +37,10 @@ export function SpellListBoard<T extends SpellListEntry>({
       </button>)}
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-      {entries.map(entry => <button key={entry.key} type="button" onClick={() => onSelect(entry)}
-        className="min-h-10 rounded-md border border-border bg-bg-subtle px-2 py-1.5 text-left hover:border-accentBorder hover:bg-accentBg">
-        <div className="break-words text-xs font-semibold text-textH">{entry.name}</div>
+      {entries.map(entry => <GameEntityCard key={entry.key} name={entry.name} appearance={entry.appearance} fallback={spellIcon(entry.school)} onSelect={() => onSelect(entry)}>
         <div className="mt-1 text-[10px] text-textMuted">{entry.level === 0 ? "Truque" : `N${entry.level}`} • {entry.source}</div>
         {entry.cost ? <div className="mt-1 text-[10px] font-semibold text-accent">{entry.cost}</div> : null}
-      </button>)}
+      </GameEntityCard>)}
     </div>
   </>
 }

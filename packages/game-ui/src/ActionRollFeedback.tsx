@@ -16,7 +16,7 @@ export function ActionRollFeedback({ results }: { results: readonly ActionRollFe
         <span className="font-semibold text-textH">{result.diceValue}</span>
         {result.formulaBonus ? <> {result.formulaBonus > 0 ? "+" : "−"} {Math.abs(result.formulaBonus)} de fórmula</> : null}
       </div>
-      <div className="mt-1 font-semibold text-accent">Total: {result.total}</div>
+      <div className="mt-1 flex items-center justify-between border-t border-border pt-1"><span className="text-textMuted">Total</span><strong className="text-xl tabular-nums text-accent">{result.total}</strong></div>
     </div>)}
   </div>
 }

@@ -1,7 +1,9 @@
+import { EntityVisual, itemIcon, type EntityAppearance } from "./GameEntityCard"
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Ellipsis, Package, Sword, FlaskConical, Shield, Backpack } from "lucide-react"
+import { Ellipsis } from "lucide-react"
 export type InventoryTileData = {
+  appearance?: EntityAppearance
   name?: string
   quantity?: number
   weight?: number
@@ -115,10 +117,6 @@ export function InventoryItemTile(props: Props) {
     ...(onTransfer ? [{ label: transferLabel, action: onTransfer }] : []),
     ...(onRemove ? [{ label: "Remover", action: onRemove, destructive: true }] : []),
   ]
-  const ItemIcon = item.equipSlot === "weapon" ? Sword
-    : item.equipSlot === "armor" || item.equipSlot === "shield" ? Shield
-    : item.kind === "supply" || item.kind === "consumable" ? FlaskConical
-    : item.kind === "pack" ? Backpack : Package
   return (
     <article onContextMenu={openContextMenu} className={props.children ? "h-full min-w-0" : `group relative flex min-h-[108px] min-w-0 flex-col gap-2 rounded-xl border p-3 transition-colors hover:border-accentBorder ${actions.selected || equipped ? "border-accentBorder bg-accentBg" : "border-border bg-bg-elevated"}`}>
       {props.children ?? <>
@@ -126,7 +124,7 @@ export function InventoryItemTile(props: Props) {
           {actions.canMove ? <input aria-label={`Selecionar ${item.name || "item"}`} type="checkbox" checked={actions.selected}
             onChange={actions.toggleSelected} disabled={!actions.canMove}
             className="mt-1 h-4 w-4 shrink-0 cursor-pointer opacity-60 group-hover:opacity-100" /> : null}
-          <ItemIcon className="mt-0.5 h-5 w-5 shrink-0 text-textMuted" />
+          <EntityVisual appearance={item.appearance} fallback={itemIcon(item.kind, item.equipSlot)} />
           <button type="button" onClick={onDetails} title={item.name}
             className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-5 text-textH hover:underline">
             {item.name || "Item sem nome"}

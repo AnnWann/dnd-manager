@@ -350,6 +350,8 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
         entries={visibleSpells.map(entry => ({
           key: entry.key,
           name: spellName(entry.spell),
+          appearance: entry.spell.appearance,
+          school: entry.spell.school,
           level: entry.spell.slotLevel,
           source: sourceLabel(entry.source),
           cost: entry.additionalResourceCost

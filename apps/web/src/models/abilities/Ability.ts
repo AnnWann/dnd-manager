@@ -1,3 +1,4 @@
+import type { EntityAppearance } from "../EntityAppearance"
 import type { BonusCollection } from "../bonuses/Bonus"
 import type { DamageType } from "../combat/Damage"
 import type { AbilityRollDefinition } from "./AbilityRoll"
@@ -113,6 +114,7 @@ export interface AbilityResourceSelection {
 }
 
 export interface Ability {
+  appearance?: EntityAppearance
   id: string
   name: string
   description?: string

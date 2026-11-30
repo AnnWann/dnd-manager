@@ -1,3 +1,4 @@
+import type { EntityAppearance } from "../EntityAppearance"
 import type { CurrencyItem } from "./Currency"
 import type { ItemCompartment } from "./itemCompartments"
 import type { Armor } from "./equipment/Armor"
@@ -43,6 +44,7 @@ export type ItemCustomSystemData = Record<string, Record<string, unknown>>
 export type ItemCustomSystemTypes = Record<string, string[]>
 
 export type Item = {
+  appearance?: EntityAppearance
   id: string
   name: string
   desc: string
