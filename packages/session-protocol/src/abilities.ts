@@ -74,6 +74,7 @@ export type SessionAbilityOperation<TResourceSelection, TBonus, TAffinity, TAbil
       characterId: string
       damageAffinities: TAffinity[]
     }
+  | { type: "character.ability.spellCharge.adjust"; characterId: string; resourceId: string; delta: -1 | 1; abilityName?: string }
   | TCustomOperation
 
 export type SessionAbilityClientMessage<TCharacter, TResourceSelection, TBonus, TAffinity, TAbility, TCustomOperation> =

@@ -1295,7 +1295,7 @@ function resolveCustomAbilityCosts(
       if (!resource || !resourceState) {
         return {
           key: change.id,
-          name: resource?.name || change.target.resourceId,
+          name: resource?.name || "Recurso indisponível",
           amount,
           sufficient: false,
           unavailable: true,
