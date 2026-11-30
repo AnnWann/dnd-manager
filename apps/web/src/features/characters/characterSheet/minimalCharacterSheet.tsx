@@ -394,7 +394,7 @@ export function MinimalCharacterSheet({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-textMuted">Magias</div>
+            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-textMuted">Ataques mágicos e CDs</div>
             <div className="grid grid-cols-3 gap-2">
               {(["int", "wis", "cha"] as Attribute[]).map((attribute) => {
                 const modifier = character.getEffectiveAttributeModifier(attribute)
@@ -417,13 +417,16 @@ export function MinimalCharacterSheet({
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {ATTRIBUTE_KEYS.map((attribute) => (
-            <span key={attribute} className="rounded-full border border-border bg-bg px-2 py-1 text-[10px] text-text">
-              CD {attributeShort(attribute)}{" "}
-              {character.getEffectiveAbilitySaveDc(attribute, 8 + character.getEffectiveAttributeModifier(attribute) + proficiency)}
-            </span>
-          ))}
+        <div className="mt-3 border-t border-border pt-2">
+          <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-textMuted">CDs de habilidades</h3>
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+            {ATTRIBUTE_KEYS.map(attribute => (
+              <div key={attribute} className="grid min-w-0 gap-0.5 rounded-lg border border-border bg-bg-subtle px-2 py-1.5 text-center">
+                <span className="text-[10px] font-semibold uppercase text-textMuted">{attributeShort(attribute)}</span>
+                <strong className="text-base tabular-nums text-textH">{character.getEffectiveAbilitySaveDc(attribute, 8 + character.getEffectiveAttributeModifier(attribute) + proficiency)}</strong>
+              </div>
+            ))}
+          </div>
         </div>
       </CompactSection>
 

@@ -8,13 +8,18 @@ export function UnarmedAttackTile({ monkLevel, attackBonus, damage, onRollAttack
   onRollAttack: (event: MouseEvent<HTMLButtonElement>) => void
   onRollDamage: () => void
 }) {
-  return <div className="min-w-0 rounded-lg border border-border bg-bg-subtle px-2 py-2 text-center">
-    <div className="truncate text-[10px] uppercase tracking-wide text-textMuted">
-      Ataque desarmado{monkLevel > 0 ? ` · M${monkLevel}` : ""}
+  return <div className="flex min-w-0 flex-col rounded-lg border border-border bg-bg-subtle hover:border-accentBorder">
+    <button type="button" onClick={onRollAttack} title="Rolar ataque desarmado" aria-label={`Rolar ataque desarmado: ${attackBonus}`}
+      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-t-lg px-2 py-3 text-center hover:bg-accentBg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-textMuted">Ataque desarmado{monkLevel > 0 ? ` · M${monkLevel}` : ""}</span>
+      <strong className="text-xl tabular-nums text-textH">{attackBonus}</strong>
+      <span className="text-[10px] text-textMuted">Rolar ataque</span>
+    </button>
+    <div className="border-t border-border p-1.5">
+      <button type="button" onClick={onRollDamage} title="Rolar apenas o dano no servidor."
+        className="flex w-full items-center justify-between gap-1 rounded-md border border-border bg-bg px-2 py-1.5 text-xs hover:border-accentBorder hover:bg-accentBg">
+        <span className="text-textMuted">Dano</span><strong className="text-textH">{damage}</strong>
+      </button>
     </div>
-    <button type="button" onClick={onRollAttack}
-      className="mt-1 rounded px-1 text-lg font-bold text-textH hover:bg-accentBg hover:text-accent">{attackBonus}</button>
-    <button type="button" onClick={onRollDamage} title="Clique para rolar o dano no servidor."
-      className="block w-full rounded text-[10px] font-medium text-textMuted hover:bg-accentBg hover:text-accent">{damage}</button>
   </div>
 }

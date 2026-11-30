@@ -31,12 +31,13 @@ export function CharacterSheetSpellAttackTile({
   saveDc: number
   onRoll: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
-  return <div className="rounded-lg border border-border bg-bg-subtle px-2 py-2 text-center">
-    <div className="text-[10px] font-semibold uppercase tracking-wide text-textMuted">{label}</div>
-    <div className="mt-1 flex items-baseline justify-center gap-2">
-      <button type="button" className="rounded px-1 text-sm font-bold text-textH hover:bg-bg hover:text-accent" onClick={onRoll}>{attackBonus}</button>
-      <span className="text-[10px] text-textMuted">CD</span>
-      <span className="text-sm font-bold text-textH">{saveDc}</span>
-    </div>
-  </div>
+  return <button type="button" onClick={onRoll} title="Rolar ataque mágico" aria-label={`Rolar ataque mágico de ${label}: ${attackBonus}; CD ${saveDc}`}
+    className="grid min-w-0 gap-1.5 rounded-lg border border-border bg-bg-subtle p-2 text-center hover:border-accentBorder hover:bg-accentBg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+    <span className="text-[10px] font-semibold uppercase tracking-wide text-textMuted">{label}</span>
+    <span className="grid grid-cols-2 divide-x divide-border">
+      <span className="grid gap-0.5"><span className="text-[10px] text-textMuted">Ataque</span><strong className="text-lg tabular-nums text-textH">{attackBonus}</strong></span>
+      <span className="grid gap-0.5"><span className="text-[10px] text-textMuted">CD mágica</span><strong className="text-lg tabular-nums text-textH">{saveDc}</strong></span>
+    </span>
+    <span className="text-[10px] text-textMuted">Rolar ataque mágico</span>
+  </button>
 }
