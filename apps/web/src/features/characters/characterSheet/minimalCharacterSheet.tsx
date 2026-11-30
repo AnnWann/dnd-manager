@@ -60,6 +60,7 @@ import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRunti
 import { swapPocketWeaponWithRules } from "../../../models/characters/characterEquipmentInteractions"
 
 type Props = {
+  restControls?: ReactNode
   magicActions?: ReactNode
   resources?: ReactNode
   conditions?: ReactNode
@@ -103,6 +104,7 @@ const SKILLS: Array<{ key: Skill; label: string; ability: Attribute }> = [
 export function MinimalCharacterSheet({
   character,
   updateCharacter,
+  restControls,
   magicActions,
   resources,
   conditions,
@@ -243,9 +245,10 @@ export function MinimalCharacterSheet({
 
   return (
     <div className="grid min-w-0 gap-2">
-      <div className="grid min-w-0 gap-2 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <CompactSection title="Pontos de vida">
+      <div className="grid min-w-0 gap-2 items-stretch lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <CompactSection title="Pontos de vida" className="flex min-w-0 flex-col">
         <CharacterHpControls character={character} updateCharacter={updateCharacter} compact />
+        {restControls && <div className="mt-auto pt-3">{restControls}</div>}
       </CompactSection>
 
       <CompactSection title="Estatísticas">

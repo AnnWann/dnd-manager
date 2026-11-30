@@ -1,8 +1,8 @@
 import type { ReactNode, MouseEvent } from "react"
 
 /** Presentation-only building blocks for the main character sheet. */
-export function CharacterSheetSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="rounded-xl border border-border bg-bg p-3 shadow-theme-sm">
+export function CharacterSheetSection({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+  return <section className={["rounded-xl border border-border bg-bg p-3 shadow-theme-sm", className].filter(Boolean).join(" ")}>
     <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-textH">{title}</h2>
     {children}
   </section>

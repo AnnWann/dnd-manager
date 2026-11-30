@@ -1,7 +1,7 @@
 import { GroupHitDice } from "./character_info/components/hitdice/groupHitDice"
 import { ManualAttributeConfiguration } from "./ManualAttributeConfiguration"
 import { CharacterSheetLayout } from "../../../../../../packages/game-ui/src/CharacterSheetLayout"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { Input } from "../../../components/ui/Input"
 import type { CharacterCondition } from "../../../models/characters/CharacterCondition"
@@ -26,6 +26,7 @@ import { Skills } from "./skills/skills"
 import { UserCharacterStatistics } from "./userCharacterStatistics"
 
 type Props = {
+  restControls?: ReactNode
   character: CharacterTemplate
   updateCharacter: (
     characterId: string,
@@ -40,6 +41,7 @@ const SHEET_VIEW_STORAGE_KEY = "dnd-manager:character-sheet-view"
 export function CharacterSheetTab({
   character,
   updateCharacter,
+  restControls,
 }: Props) {
   const {
     mode,
@@ -102,6 +104,7 @@ export function CharacterSheetTab({
           key={character.get("id")}
           character={character}
           updateCharacter={updateCharacter}
+          restControls={restControls}
           magicActions={<MinimalMagicActions character={character} updateCharacter={updateCharacter} />}
           resources={<CharacterResourcePanel character={character} updateCharacter={updateCharacter} />}
           conditions={<CharacterConditions character={character} updateCharacter={updateConditions} />}
