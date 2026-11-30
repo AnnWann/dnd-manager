@@ -93,6 +93,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
 
   function openSpell(entry: MinimalSpellEntry) {
     setSelectedDamageType(""); setSelectedWeaponId(""); setTargetEntryId(""); setCounterspellTargetId(""); setSelected(entry); setError(""); setConfirmConcentrationReplacement(false); setCastLevel(entry.spell.slotLevel)
+    if (entry.additionalResourceCost?.mode === "only") return setCastingResource("linked")
     if (entry.sourceResourceCost) return setCastingResource(entry.sourceResourceCost.resource)
     if (entry.sourceCastingMode === "source" && (entry.sourceUsageSource || entry.sourceEquipmentSpellUsageSource || entry.scrollItemId)) return setCastingResource("ability")
     const choices = getSlotChoices(character, entry.spell)
@@ -264,7 +265,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
     const spell = selected.spell
 
     if (castingResource === "linked") {
-      if (selected.additionalResourceCost?.mode === "oneOf") return { castLevel: spell.slotLevel, payment: { type: "linked-resource" } }
+      if (selected.additionalResourceCost?.mode === "oneOf" || selected.additionalResourceCost?.mode === "only") return { castLevel: spell.slotLevel, payment: { type: "linked-resource" } }
       setError("Esta origem não permite pagar apenas com o recurso vinculado.")
       return null
     }
@@ -341,8 +342,8 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
   const linkedResourceError = selected ? additionalSpellResourceError(character, selected.additionalResourceCost) : undefined
   const useDisabled = selected?.additionalResourceCost
     ? castingResource === "linked"
-      ? selected.additionalResourceCost.mode !== "oneOf" || Boolean(linkedResourceError)
-      : castingResource !== "slot" || (selected.spell.slotLevel > 0 && !slotChoices.length) || (selected.additionalResourceCost.mode !== "oneOf" && Boolean(linkedResourceError))
+      ? (selected.additionalResourceCost.mode !== "oneOf" && selected.additionalResourceCost.mode !== "only") || Boolean(linkedResourceError)
+      : selected.additionalResourceCost.mode === "only" || castingResource !== "slot" || (selected.spell.slotLevel > 0 && !slotChoices.length) || (selected.additionalResourceCost.mode !== "oneOf" && Boolean(linkedResourceError))
     : (selected ? castingResource === "ability" ? (selected.scrollItemId ? false : (selected.sourceUsageSource || selected.sourceEquipmentSpellUsageSource) ? (selected.sourceUsageRemaining ?? 0) < (selected.sourceUsageSource ? (selected.sourceAbilityChargeCost ?? 1) : 1) : !(selected.sourceCastingMode === "source" && !selected.sourceResourceCost)) : castingResource === "slot" ? selected.sourceCastingMode !== "slots" || !globalOptions.useSlots || (selected.spell.slotLevel > 0 && slotChoices.length === 0) : !selectedCost || !canPaySpellResourceCost(character, selectedCost) : true)
 
   return <section className={scrollOnlyItemId ? "mt-2" : "rounded-xl border border-border bg-bg p-3 shadow-theme-sm"}>
@@ -401,7 +402,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
   </SharedSelect>
 </label> : null}
 {selected.additionalResourceCost ? <div className="rounded-lg border border-border bg-bg-subtle p-3 text-xs text-textH">
-  {selected.additionalResourceCost.mode === "oneOf" ? "Alternativa ao espaço:" : "Custo adicional obrigatório:"} {selected.additionalResourceCost.amount} do recurso “{getAdditionalSpellResourceName(character, selected.additionalResourceCost)}”.
+  {selected.additionalResourceCost.mode === "only" ? "Recurso próprio obrigatório:" : selected.additionalResourceCost.mode === "oneOf" ? "Alternativa ao espaço:" : "Custo adicional obrigatório:"} {selected.additionalResourceCost.amount} do recurso “{getAdditionalSpellResourceName(character, selected.additionalResourceCost)}”.
   {linkedResourceError && (selected.additionalResourceCost.mode !== "oneOf" || castingResource === "linked") ? <p role="alert" className="mt-1 text-danger">{linkedResourceError}</p> : null}
 </div> : null}
 {(error || sessionRuntime?.hiddenSpellError) ? <div role="alert" className="rounded-lg border border-danger bg-dangerBg px-3 py-2 text-xs text-danger">{error || sessionRuntime?.hiddenSpellError}</div> : null}
@@ -427,7 +428,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
 }
 
 function getUpcastResourceCost(spell: Spell, baseCost: SpellResourceCost, castLevel: number | null): SpellResourceCost { const level = Math.max(spell.slotLevel, Math.min(9, Math.trunc(castLevel ?? spell.slotLevel))); return { ...baseCost, amount: baseCost.amount + Math.max(0, level - spell.slotLevel) } }
-function getResourceChoices(character: CharacterTemplate, entry: MinimalSpellEntry, slotChoices: SlotChoice[]) { if (entry.additionalResourceCost?.mode === "oneOf") return [
+function getResourceChoices(character: CharacterTemplate, entry: MinimalSpellEntry, slotChoices: SlotChoice[]) { if (entry.additionalResourceCost?.mode === "only") return [{ value: "linked" as CastingResource, label: `${entry.additionalResourceCost.amount} carga(s) próprias — nível original`, disabled: Boolean(additionalSpellResourceError(character, entry.additionalResourceCost)) }]; if (entry.additionalResourceCost?.mode === "oneOf") return [
   { value: "slot" as CastingResource, label: entry.spell.slotLevel > 0 ? "Espaço de magia" : "Truque (sem espaço)", disabled: entry.spell.slotLevel > 0 && !slotChoices.length },
   { value: "linked" as CastingResource, label: `${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)}) — nível original`, disabled: Boolean(additionalSpellResourceError(character, entry.additionalResourceCost)) },
 ]; if (entry.additionalResourceCost) return [{ value: "slot" as CastingResource, label: `${entry.spell.slotLevel > 0 ? "Espaço de magia" : "Truque (sem espaço)"} + ${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)})`, disabled: Boolean(additionalSpellResourceError(character, entry.additionalResourceCost)) || (entry.spell.slotLevel > 0 && !slotChoices.length) }]; if (entry.scrollItemId) return [{ value: "ability" as CastingResource, label: "Consumir pergaminho (1 uso)", disabled: false }]; if (entry.sourceResourceCost) return [{ value: entry.sourceResourceCost.resource as CastingResource, label: `${entry.sourceResourceCost.amount} ${spellResourceLabel(entry.sourceResourceCost.resource)}`, disabled: !canPaySpellResourceCost(character, entry.sourceResourceCost) }]; if (entry.sourceCastingMode === "source") { const hasUsage = Boolean(entry.sourceUsageSource || entry.sourceEquipmentSpellUsageSource || entry.scrollItemId); return [{ value: "ability" as CastingResource, label: hasUsage ? `${entry.sourceUsageLabel || sourceLabel(entry.source)} — ${entry.sourceUsageRemaining ?? 0}/${entry.sourceUsageMaximum ?? 0} cargas (custo ${entry.sourceUsageSource ? (entry.sourceAbilityChargeCost ?? 1) : 1})` : `${sourceLabel(entry.source)} — sem custo`, disabled: hasUsage ? (entry.sourceUsageRemaining ?? 0) < (entry.sourceUsageSource ? (entry.sourceAbilityChargeCost ?? 1) : 1) : false }] }; const list: Array<{ value: CastingResource; label: string; disabled: boolean }> = []; const payment = getEffectiveSpellResourceOptions(character, entry.spell); if (payment.useSlots) list.push({ value: "slot", label: "Espaço de magia", disabled: entry.spell.slotLevel > 0 && !slotChoices.length }); for (const cost of payment.resources) list.push({ value: cost.resource, label: `${cost.amount} ${spellResourceLabel(cost.resource)}`, disabled: !canPaySpellResourceCost(character, cost) }); return list }

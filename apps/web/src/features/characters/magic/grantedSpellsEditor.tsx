@@ -1,3 +1,4 @@
+import { OWN_SPELL_RESOURCE, GRANTING_ABILITY_RESOURCE } from "../../../models/magic/spells/SpellGrant"
 import { UnlockRequirementsEditor } from "../abilities/UnlockRequirementsEditor"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import { getAdditionalSpellResourceRecovery, validateAdditionalSpellResource } from "../../../models/magic/spells/additionalSpellResource"
@@ -165,7 +166,8 @@ export function GrantedSpellsEditor({
             const castingMode = grant.additionalResourceCost ? "known" : grant.castingMode ?? "source"
             const usage = grant.usage
             const alternateResource = grant.resourceCost
-            const ownResource = Boolean(ownResourceId && grant.additionalResourceCost?.resourceId === ownResourceId)
+            const ownResource = Boolean(ownResourceId && (grant.additionalResourceCost?.resourceId === ownResourceId || grant.additionalResourceCost?.resourceId === GRANTING_ABILITY_RESOURCE))
+            const spellOwn = grant.additionalResourceCost?.resourceId === OWN_SPELL_RESOURCE
 
             return (
               <div key={`${grant.index}-${index}`} className="grid gap-3 rounded-lg border border-border bg-bg p-3">
@@ -192,17 +194,19 @@ export function GrantedSpellsEditor({
                   <label className="grid gap-1">
                     <span className="text-[11px] font-medium text-textMuted">Forma de acesso</span>
                     <Select
-                      value={grant.additionalResourceCost ? ownResource ? grant.additionalResourceCost.mode === "oneOf" ? "known-own-or" : "known-own" : grant.additionalResourceCost.mode === "oneOf" ? "known-resource-or" : "known-resource" : castingMode}
+                      value={spellOwn ? grant.additionalResourceCost?.mode === "only" ? "spell-own-only" : grant.additionalResourceCost?.mode === "oneOf" ? "spell-own-or" : "spell-own-and" : grant.additionalResourceCost ? ownResource ? grant.additionalResourceCost.mode === "oneOf" ? "known-own-or" : "known-own" : grant.additionalResourceCost.mode === "oneOf" ? "known-resource-or" : "known-resource" : castingMode}
                       onChange={(event) => updateGrant(index, {
-                        castingMode: event.target.value.startsWith("known-") ? "known" : event.target.value as SpellGrantCastingMode,
+                        castingMode: event.target.value.startsWith("known-") || event.target.value.startsWith("spell-own-") ? "known" : event.target.value as SpellGrantCastingMode,
                         resourceCost: event.target.value !== "source" ? undefined : grant.resourceCost,
-                        additionalResourceCost: event.target.value.startsWith("known-") ? { resourceId: event.target.value.startsWith("known-own") ? ownResourceId! : ownResource ? "" : grant.additionalResourceCost?.resourceId ?? "", amount: grant.additionalResourceCost?.amount ?? grant.abilityChargeCost ?? 1, mode: event.target.value.endsWith("-or") ? "oneOf" : "all" } : undefined,
+                        additionalResourceCost: event.target.value.startsWith("spell-own-") ? { resourceId: OWN_SPELL_RESOURCE, amount: grant.additionalResourceCost?.amount ?? 1, mode: event.target.value.endsWith("-only") ? "only" : event.target.value.endsWith("-or") ? "oneOf" : "all" } : event.target.value.startsWith("known-") ? { resourceId: event.target.value.startsWith("known-own") ? GRANTING_ABILITY_RESOURCE : ownResource || spellOwn ? "" : grant.additionalResourceCost?.resourceId ?? "", amount: grant.additionalResourceCost?.amount ?? grant.abilityChargeCost ?? 1, mode: event.target.value.endsWith("-or") ? "oneOf" : "all" } : undefined,
+                        ownUsage: event.target.value.startsWith("spell-own-") ? grant.ownUsage ?? { max: 1, used: 0, reset: "longRest" } : undefined,
                       })}
                     >
                       <option value="source">Apenas pela origem</option>
                       <option value="known">Aprende e usa espaços normais</option>
-                      {variant === "ability" && ownResourceId && <option value="known-own" disabled={!abilityHasUsage && !ownResource}>Aprende e usa espaços E recurso próprio</option>}
-                      {variant === "ability" && ownResourceId && <option value="known-own-or" disabled={!abilityHasUsage && !ownResource}>Aprende e usa espaços OU recurso próprio</option>}
+                      {variant === "ability" && <><option value="spell-own-only">Apenas recurso próprio da magia</option><option value="spell-own-and">Aprende e usa espaços E recurso próprio da magia</option><option value="spell-own-or">Aprende e usa espaços OU recurso próprio da magia</option></>}
+                      {variant === "ability" && ownResourceId && <option value="known-own" disabled={!abilityHasUsage && !ownResource}>Aprende e usa espaços E recurso da habilidade</option>}
+                      {variant === "ability" && ownResourceId && <option value="known-own-or" disabled={!abilityHasUsage && !ownResource}>Aprende e usa espaços OU recurso da habilidade</option>}
                       <option value="known-resource">Aprende e usa espaços E outro recurso</option>
                       <option value="known-resource-or">Aprende e usa espaços OU outro recurso</option>
                     </Select>
@@ -224,7 +228,7 @@ export function GrantedSpellsEditor({
                 />
 
                 {grant.additionalResourceCost ? <section className="grid gap-2 rounded-lg border border-border bg-bg-subtle p-3">
-                  {ownResource ? <div className="rounded-lg border border-border bg-bg p-2 text-xs text-textH">Recurso próprio: {ownResourceName || "Contador desta habilidade"}{!abilityHasUsage && <p className="text-danger">Ative o contador na aba Recurso.</p>}</div> : <label className="grid gap-1 text-xs text-textMuted">ID do recurso adicional
+                  {spellOwn && grant.ownUsage ? <div className="grid gap-2 md:grid-cols-2"><label className="grid gap-1 text-xs text-textMuted">Usos máximos<Input type="number" min={1} max={1000} value={grant.ownUsage.max} onChange={event => { const max = Math.min(1000, Math.max(1, Math.trunc(Number(event.target.value) || 1))); updateGrant(index, { ownUsage: { ...grant.ownUsage!, max, used: Math.min(max, grant.ownUsage!.used) } }) }} /></label><label className="grid gap-1 text-xs text-textMuted">Recuperação<Select value={grant.ownUsage.reset} onChange={event => updateGrant(index, { ownUsage: { ...grant.ownUsage!, reset: event.target.value as NonNullable<SpellGrant["ownUsage"]>["reset"] } })}>{RESET_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></label><p className="text-xs text-textMuted">{grant.ownUsage.max - grant.ownUsage.used}/{grant.ownUsage.max} cargas disponíveis · exclusivo desta magia</p></div> : ownResource ? <div className="rounded-lg border border-border bg-bg p-2 text-xs text-textH">Recurso da habilidade: {ownResourceName || "Contador desta habilidade"}{!abilityHasUsage && <p className="text-danger">Ative o contador na aba Recurso.</p>}</div> : <label className="grid gap-1 text-xs text-textMuted">ID do recurso adicional
                     <Input value={grant.additionalResourceCost.resourceId} placeholder="ID compartilhado ou ID da habilidade com contador"
                       onChange={event => updateGrant(index, { additionalResourceCost: { ...grant.additionalResourceCost!, resourceId: event.target.value } })} />
                   </label>}
@@ -232,12 +236,12 @@ export function GrantedSpellsEditor({
                     <Input type="number" min={1} max={1000} value={grant.additionalResourceCost.amount}
                       onChange={event => updateGrant(index, { additionalResourceCost: { ...grant.additionalResourceCost!, amount: Math.max(1, Math.trunc(Number(event.target.value) || 1)) } })} />
                   </label>
-                  <p className="text-[11px] text-textMuted">{grant.additionalResourceCost.mode === "oneOf" ? "Escolha ao conjurar: espaço OU recurso. O recurso conjura no nível original; espaços permitem níveis superiores." : "Os dois custos são obrigatórios. Truques gastam apenas o recurso adicional."} {ownResource ? " Usa as cargas configuradas na aba Recurso desta habilidade." : " Use o ID compartilhado configurado no recurso da habilidade, ou o ID da habilidade que possui o contador."}</p>
-                  <div className="rounded-lg border border-border bg-bg p-3 text-xs text-textMuted">
+                  <p className="text-[11px] text-textMuted">{grant.additionalResourceCost.mode === "only" ? "Conjura exclusivamente com as cargas próprias." : grant.additionalResourceCost.mode === "oneOf" ? "Escolha ao conjurar: espaço OU recurso. O recurso conjura no nível original; espaços permitem níveis superiores." : "Os dois custos são obrigatórios. Truques gastam apenas o recurso adicional."} {spellOwn ? " O contador não é compartilhado com outras magias." : ownResource ? " Usa as cargas configuradas na aba Recurso desta habilidade." : " Use o ID compartilhado configurado no recurso da habilidade, ou o ID da habilidade que possui o contador."}</p>
+                  {!spellOwn && <div className="rounded-lg border border-border bg-bg p-3 text-xs text-textMuted">
                     <p className="font-medium text-textH">Recuperação do recurso</p>
                     <p>{ownResource ? "Segue a recuperação configurada na aba Recurso desta habilidade." : character ? getAdditionalSpellResourceRecovery(character, grant.additionalResourceCost) : "Segue a recuperação do contador vinculado pelo ID."}</p>
                     <p className="mt-1">Configure os usos máximos e a recuperação na aba Recurso da habilidade que fornece esse contador.</p>
-                  </div>
+                  </div>}
                   {validateAdditionalSpellResource(grant.additionalResourceCost) ? <p role="alert" className="text-xs text-danger">{validateAdditionalSpellResource(grant.additionalResourceCost)}</p> : null}
                 </section> : null}
 
@@ -326,7 +330,7 @@ export function GrantedSpellsEditor({
                   </div>
                 ) : null}
 
-                {castingMode === "known" ? (
+                {castingMode === "known" && grant.additionalResourceCost?.mode !== "only" ? (
                   <div className="rounded-lg bg-accentBg px-3 py-2 text-[11px] text-textH">
                     Esta magia aparecerá na lista de magias do personagem e poderá usar espaços normais de magia.{grant.additionalResourceCost ? grant.additionalResourceCost.mode === "oneOf" ? " Você pode usar o recurso vinculado no lugar do espaço." : " O recurso adicional também será consumido a cada conjuração." : ""}
                   </div>
