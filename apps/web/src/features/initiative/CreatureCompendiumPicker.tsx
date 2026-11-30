@@ -21,6 +21,8 @@ type Props = {
   existingCreatureIds: string[]
   sharedInitiative: boolean
   onSharedInitiativeChange: (value: boolean) => void
+  rollCreatureHp?: boolean
+  onRollCreatureHpChange?: (value: boolean) => void
   onConfirm: (creatures: CreatureInitiativeSelection[], hidden: boolean) => void
   onClose: () => void
 }
@@ -35,6 +37,8 @@ export function CreatureCompendiumPicker({
   existingCreatureIds,
   sharedInitiative,
   onSharedInitiativeChange,
+  rollCreatureHp = false,
+  onRollCreatureHpChange,
   onConfirm,
   onClose,
 }: Props) {
@@ -172,6 +176,10 @@ export function CreatureCompendiumPicker({
               <input type="checkbox" checked={sharedInitiative} onChange={event => onSharedInitiativeChange(event.target.checked)} />
               Iniciativa conjunta entre cópias da mesma criatura
             </label>
+            {onRollCreatureHpChange && <label className="flex items-center gap-2 text-xs text-textMuted">
+              <input type="checkbox" checked={rollCreatureHp} onChange={event => onRollCreatureHpChange(event.target.checked)} />
+              Rolar PV de novas criaturas
+            </label>}
             <label className="flex items-center gap-2 text-xs text-textMuted">
               <input type="checkbox" checked={hidden} onChange={event => setHidden(event.target.checked)} />
               Entrar ocultas para os jogadores
