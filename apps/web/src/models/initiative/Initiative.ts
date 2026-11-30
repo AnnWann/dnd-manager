@@ -104,6 +104,7 @@ export type InitiativeSession = {
   viewMode: InitiativeViewMode
   deathSaveVisibility: InitiativeDeathSaveVisibility
   deathSaveOwnerCanEdit: boolean
+  rollCreatureHp?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -133,6 +134,7 @@ export function createInitiativeSession(
     viewMode: "table",
     deathSaveVisibility: "owner",
     deathSaveOwnerCanEdit: false,
+    rollCreatureHp: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -228,6 +230,7 @@ export function normalizeInitiativeSession(
         ? raw.deathSaveVisibility
         : "owner",
     deathSaveOwnerCanEdit: Boolean(raw.deathSaveOwnerCanEdit),
+    rollCreatureHp: raw.rollCreatureHp === true,
     createdAt: finiteNumber(raw.createdAt, now),
     updatedAt: finiteNumber(raw.updatedAt, now),
   }

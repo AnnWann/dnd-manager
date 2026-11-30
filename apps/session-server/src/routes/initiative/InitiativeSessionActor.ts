@@ -1,3 +1,4 @@
+import { rollCreatureHitPoints } from "../../../../web/src/models/creatures/CreatureHitDice";
 import { creatureDefeatXp } from "../../../../web/src/models/creatures/CreatureChallenge";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import { MAX_CHARACTER_STATE_LOG_RECORDS } from "../characters/sheet/characterState";
@@ -595,6 +596,21 @@ export function applyInitiativeOperation(
       if (new Set(requestedIds).size !== requestedIds.length || requestedIds.some(id => existingIds.has(id))) {
         return invalid("INITIATIVE_ENTRY_ID_CONFLICT", "Initiative entry IDs must be unique.");
       }
+      if (current.rollCreatureHp) {
+        const rolled = new Map<string, number>();
+        for (const input of inputs) {
+          if (input.sourceType === "character") continue;
+          const creature = findRuntimeCreature(runtimeConfig, input.sourceId);
+          if (!creature || hasPersistentCompanionState(creature)) continue;
+          const key = input.combatantId ? `${input.sourceId}:${input.combatantId}` : undefined;
+          const existing = key ? current.entries.find(entry => entry.sourceId === input.sourceId && entry.combatantId === input.combatantId) : undefined;
+          if (existing) { input.maxHp = existing.maxHp; input.currentHp = existing.currentHp; continue; }
+          const hp = (key ? rolled.get(key) : undefined) ?? rollCreatureHitPoints(creature.hitDice);
+          if (hp === undefined) continue;
+          if (key) rolled.set(key, hp);
+          input.maxHp = hp; input.currentHp = hp;
+        }
+      }
       const session = current.started
         ? addEntriesDuringCombat(current, inputs)
         : addInitiativeEntries(current, inputs);
@@ -885,6 +901,7 @@ export function applyInitiativeOperation(
     }
     case "initiative.settings.update": {
       const visibility = operation.patch.deathSaveVisibility;
+      if (operation.patch.rollCreatureHp !== undefined && typeof operation.patch.rollCreatureHp !== "boolean") return invalid("INITIATIVE_SETTINGS_INVALID", "Invalid creature HP roll setting.");
       if (
         visibility !== undefined &&
         visibility !== "masterOnly" &&
@@ -904,6 +921,7 @@ export function applyInitiativeOperation(
         session: {
           ...current,
           ...(visibility !== undefined ? { deathSaveVisibility: visibility } : {}),
+          ...(operation.patch.rollCreatureHp !== undefined ? { rollCreatureHp: operation.patch.rollCreatureHp } : {}),
           ...(operation.patch.deathSaveOwnerCanEdit !== undefined
             ? { deathSaveOwnerCanEdit: operation.patch.deathSaveOwnerCanEdit }
             : {}),
@@ -934,7 +952,7 @@ export function applyInitiativeOperation(
       };
     }
     case "initiative.reset": {
-      return { ok: true, session: createInitiativeSession(current.name || "Combate da sessão"), operation };
+      return { ok: true, session: { ...createInitiativeSession(current.name || "Combate da sessão"), rollCreatureHp: current.rollCreatureHp }, operation };
     }
   }
 }
