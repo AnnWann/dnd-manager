@@ -75,6 +75,8 @@ function isAbilityOperation(value: unknown): value is SessionAbilityOperation {
         (value.selectedWeaponId === undefined || (typeof value.selectedWeaponId === "string" && value.selectedWeaponId.length > 0 && value.selectedWeaponId.length <= 160)) &&
         (value.resourceSelection === undefined || isResourceSelection(value.resourceSelection)) &&
         (value.bonusRollValues === undefined || isFiniteNumberRecord(value.bonusRollValues));
+    case "character.ability.spellResource.adjust":
+      return typeof value.resourceId === "string" && value.resourceId.startsWith("@spell-own:") && value.resourceId.length <= 1000 && (value.delta === -1 || value.delta === 1);
     case "character.ability.usage.spend":
     case "character.ability.restore":
     case "character.ability.deactivate":

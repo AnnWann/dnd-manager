@@ -1,3 +1,7 @@
+import { useEffect } from "react"
+import { useMagicContext } from "../../../contexts/magicContext"
+import { getOwnSpellResourcePools, adjustOwnSpellResource } from "../../../models/magic/spells/additionalSpellResource"
+import { getCharacterGrantedSpells } from "../../../models/characters/characterGrantedSpells"
 import { ResourcePill } from "../../../../../../packages/game-ui/src/ResourcePill"
 import { CustomSystemActionResources } from "./CustomSystemActionResources"
 import { getAbilityUsageMax, getSharedAbilityUsage } from "../../../models/abilities/abilityActivation"
@@ -30,6 +34,15 @@ type AbilityPool = {
 /** Single place to adjust all combat counters, including spell-granting item abilities. */
 export function CharacterResourcePanel({ character, updateCharacter }: Props) {
   const runtime = useOptionalSessionRuntime()
+  const { getSpellByIndex, ensureOfficialSpells } = useMagicContext()
+  const availableGrants = getCharacterGrantedSpells(character)
+  const ownPools = getOwnSpellResourcePools(character).filter(pool => availableGrants.some(grant => grant.additionalResourceCost?.resourceId === pool.id))
+  const spellIndexes = JSON.stringify([...new Set(ownPools.map(pool => pool.spellIndex))].sort())
+  useEffect(() => { void ensureOfficialSpells(JSON.parse(spellIndexes) as string[]).catch(() => {}) }, [ensureOfficialSpells, spellIndexes])
+  function adjustOwn(poolId: string, delta: -1 | 1) {
+    if (runtime) { runtime.dispatchAbilityOperation({ type: "character.ability.spellResource.adjust", characterId: character.get("id"), resourceId: poolId, delta }); return }
+    updateCharacter(character.get("id"), current => adjustOwnSpellResource(current, poolId, delta))
+  }
   const id = character.get("id")
   const slots = character.getSpellSlots()
   const pact = character.getPactSlots()
@@ -109,7 +122,7 @@ export function CharacterResourcePanel({ character, updateCharacter }: Props) {
 
   const hasSpells = Object.values(slots).some(slot => slot && slot.max > 0) || Boolean(pact?.max) || customSlots.length > 0
   const hasClassResources = sorcery.max > 0 || Boolean(ki?.max) || Boolean(channel?.max)
-  if (!hasSpells && !hasClassResources && !pools.size && !itemSpellPools.length) return null
+  if (!hasSpells && !hasClassResources && !pools.size && !itemSpellPools.length && !ownPools.length) return null
 
   return <section className="rounded-xl border border-border bg-bg p-3 shadow-theme-sm">
     <h2 className="text-xs font-semibold uppercase tracking-wide text-textH">Recursos</h2>
@@ -153,6 +166,7 @@ export function CharacterResourcePanel({ character, updateCharacter }: Props) {
           onDecrease={() => adjustItemSpell(pool.itemId, pool.grant, -1)} onIncrease={() => adjustItemSpell(pool.itemId, pool.grant, 1)} />)}
       </div>
     </div> : null}
+    {ownPools.length > 0 && <div className="mt-3"><div className="mb-2 text-[11px] font-semibold text-textH">Cargas próprias de magias</div><div className="flex flex-wrap gap-2">{ownPools.map(pool => { const spell = getSpellByIndex(pool.spellIndex); const origin = availableGrants.find(grant => grant.additionalResourceCost?.resourceId === pool.id)?.source.name; return <ResourcePill key={pool.id} label={`${spell?.displayName || spell?.name || "Magia concedida"}${origin ? ` · ${origin}` : ""}`} current={pool.current} max={pool.max} onDecrease={() => adjustOwn(pool.id, -1)} onIncrease={() => adjustOwn(pool.id, 1)} /> })}</div></div>}
     <CustomSystemActionResources character={character} updateCharacter={updateCharacter} />
   </section>
 }

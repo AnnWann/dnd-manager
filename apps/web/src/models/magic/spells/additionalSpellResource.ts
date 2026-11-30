@@ -6,7 +6,7 @@ import { getCharacterConditions, withCharacterConditions } from "../../character
 import type { AdditionalSpellResourceCost } from "./SpellGrant"
 import type { MagicCircleLevel } from "./spellDefinitions"
 
-type ResourceEntry = { ability: Ability; update: (character: CharacterTemplate, used: number) => CharacterTemplate }
+type ResourceEntry = { spellIndex?: string; ability: Ability; update: (character: CharacterTemplate, used: number) => CharacterTemplate }
 
 export function validateAdditionalSpellResource(cost: AdditionalSpellResourceCost): string | undefined {
   if (!cost || typeof cost.resourceId !== "string" || !cost.resourceId.trim() || cost.resourceId.length > 200) return "Informe o ID do recurso adicional."
@@ -21,7 +21,7 @@ function resourceEntries(character: CharacterTemplate): ResourceEntry[] {
     for (const grant of ability.grantedSpells ?? []) {
       if (grant.additionalResourceCost?.resourceId !== OWN_SPELL_RESOURCE || !grant.ownUsage) continue
       const usage = grant.ownUsage
-      result.push({ ability: { id: spellOwnResourceId(sourceId, grant.index), name: `Carga própria: ${grant.index}`, usage }, update: (c, used) => update(c, { ...ability, grantedSpells: (ability.grantedSpells ?? []).map(g => g.index === grant.index ? { ...g, ownUsage: { ...usage, used } } : g) }) })
+      result.push({ spellIndex: grant.index, ability: { id: spellOwnResourceId(sourceId, grant.index), name: "Carga própria", usage }, update: (c, used) => update(c, { ...ability, grantedSpells: (ability.grantedSpells ?? []).map(g => g.index === grant.index ? { ...g, ownUsage: { ...usage, used } } : g) }) })
     }
   }
   for (const ability of character.get("abilities") ?? []) result.push({ ability, update: (c, used) => c.updateAbility({ ...ability, usage: { ...ability.usage!, used } }) })
@@ -55,7 +55,7 @@ function findResource(character: CharacterTemplate, cost: AdditionalSpellResourc
   const entries = resourceEntries(character)
   const shared = entries.filter(entry => entry.ability.usage?.sharedResourceId?.trim() === id)
   const direct = entries.filter(entry => entry.ability.id === id)
-  if (!shared.length && direct.length !== 1) return { error: `Recurso “${id}” não encontrado ou ambíguo. Use o ID compartilhado ou o ID de uma habilidade com contador.` }
+  if (!shared.length && direct.length !== 1) return { error: "Recurso não encontrado ou ambíguo. Confira o vínculo com o contador." }
   const sharedId = shared.length ? id : direct[0].ability.usage?.sharedResourceId?.trim()
   const matches = sharedId ? entries.filter(entry => entry.ability.usage?.sharedResourceId?.trim() === sharedId) : direct
   return { matches }
@@ -64,10 +64,12 @@ function findResource(character: CharacterTemplate, cost: AdditionalSpellResourc
 export function getAdditionalSpellResourceName(
   character: CharacterTemplate,
   cost: AdditionalSpellResourceCost,
+  spellName?: string,
 ): string {
   const resource = findResource(character, cost)
   const matches = resource.matches
   if (!matches?.length) return "Recurso indisponível"
+  if (matches[0].spellIndex) return spellName ? `Carga própria: ${spellName}` : "Carga própria"
   return matches.find(entry => entry.ability.usage?.sharedResourceName?.trim())
     ?.ability.usage?.sharedResourceName?.trim()
     || matches.find(entry => entry.ability.name?.trim())?.ability.name.trim()
@@ -141,4 +143,23 @@ export function paySpellSlotAndAdditionalResource(
   }
   for (const entry of resource?.matches ?? []) next = entry.update(next, resource!.used! + cost.amount)
   return { ok: true, character: next }
+}
+
+/** The same scoped counters used by casting; no separate mutable UI state. */
+export function getOwnSpellResourcePools(character: CharacterTemplate) {
+  return resourceEntries(character).flatMap(entry => {
+    if (!entry.spellIndex || !entry.ability.usage) return []
+    const max = getAbilityUsageMax(character, entry.ability.usage)
+    return max > 0 ? [{ id: entry.ability.id, spellIndex: entry.spellIndex, max, current: Math.max(0, max - entry.ability.usage.used) }] : []
+  })
+}
+
+export function adjustOwnSpellResource(character: CharacterTemplate, resourceId: string, delta: -1 | 1): CharacterTemplate {
+  if (delta !== -1 && delta !== 1) return character
+  const matches = resourceEntries(character).filter(entry => entry.spellIndex && entry.ability.id === resourceId)
+  if (matches.length !== 1) return character
+  const entry = matches[0], usage = entry.ability.usage!
+  const max = getAbilityUsageMax(character, usage)
+  const used = Math.max(0, Math.min(max, usage.used - delta))
+  return used === usage.used ? character : entry.update(character, used)
 }
