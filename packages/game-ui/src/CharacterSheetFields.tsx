@@ -104,3 +104,30 @@ export function CharacterSheetSaveCard({
       className="shrink-0 rounded px-1 text-sm font-bold text-textH hover:bg-bg hover:text-accent">{bonus}</button>
   </div>
 }
+
+/** Read-only effective scores with independent check and saving throw actions. */
+export function CharacterSheetPlayAttributeCard({ label, name, score, check, save, proficient, onCheck, onSave }: {
+  label: string
+  name: string
+  score: number
+  check: string
+  save: string
+  proficient: boolean
+  onCheck: (event: MouseEvent<HTMLButtonElement>) => void
+  onSave: (event: MouseEvent<HTMLButtonElement>) => void
+}) {
+  return <div className="grid min-w-0 gap-1 rounded-lg border border-border bg-bg-subtle p-1.5 text-center">
+    <span className="text-[10px] font-semibold uppercase text-textMuted">{label}</span>
+    <span className="text-lg font-bold leading-tight tabular-nums text-textH">{score}</span>
+    <button type="button" title={`Rolar teste de ${name}`} aria-label={`Rolar teste de ${name}: ${check}`}
+      onClick={onCheck} className="flex items-center justify-between gap-1 rounded border border-border bg-bg px-1 py-1 text-[10px] hover:border-accentBorder focus-visible:ring-2 focus-visible:ring-accent">
+      <span className="text-textMuted">Teste</span><strong className="text-textH">{check}</strong>
+    </button>
+    <button type="button" title={`Rolar resistência de ${name}${proficient ? " (proficiente)" : ""}`}
+      aria-label={`Rolar resistência de ${name}: ${save}${proficient ? ", proficiente" : ""}`} onClick={onSave}
+      className={["flex items-center justify-between gap-1 rounded border px-1 py-1 text-[10px] focus-visible:ring-2 focus-visible:ring-accent",
+        proficient ? "border-accentBorder bg-accentBg text-textH" : "border-border bg-bg text-textH hover:border-accentBorder"].join(" ")}>
+      <span>Res.{proficient ? " ✓" : ""}</span><strong>{save}</strong>
+    </button>
+  </div>
+}

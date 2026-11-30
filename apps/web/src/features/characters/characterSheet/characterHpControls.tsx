@@ -324,11 +324,12 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
         <HpActionButtons compact={compact} onHeal={() => openModal("heal")} onDamage={() => openModal("damage")} />
 
         {compact ? (
-          <div className="mt-2 border-t border-border pt-3">
+          <div className="mt-1 border-t border-border pt-2">
             <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-textMuted">
               Dados de vida
             </div>
             <GroupHitDice
+              compact
               character={character}
               updateCharacter={updateCharacter}
             />

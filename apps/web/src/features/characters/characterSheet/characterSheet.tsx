@@ -1,3 +1,4 @@
+import { GroupHitDice } from "./character_info/components/hitdice/groupHitDice"
 import { ManualAttributeConfiguration } from "./ManualAttributeConfiguration"
 import { CharacterSheetLayout } from "../../../../../../packages/game-ui/src/CharacterSheetLayout"
 import { useEffect, useState } from "react"
@@ -124,6 +125,11 @@ export function CharacterSheetTab({
             character={character}
             updateCharacter={updateCharacter}
           />
+
+          <section className="rounded-xl border border-border bg-bg p-3 shadow-theme-sm">
+            <h2 className="text-sm font-semibold text-textH">Dados de vida</h2>
+            <GroupHitDice character={character} updateCharacter={updateCharacter} />
+          </section>
 
           <ManualAttributeConfiguration character={character} />
 
