@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Scale, Shield } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -46,9 +47,7 @@ export function EquipmentSingleSlotSection({
       </div>
 
       {!item ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
-          Nenhum item equipado.
-        </div>
+        <EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot={slot} label={`Equipar ${title.toLocaleLowerCase("pt-BR")}`} />
       ) : (
         <EquipmentItemCard
           characterId={character.get("id")}

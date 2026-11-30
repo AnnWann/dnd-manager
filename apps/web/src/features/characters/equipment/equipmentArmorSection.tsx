@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Scale, Shield } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -36,9 +37,7 @@ export function EquipmentArmorSection({
       </div>
 
       {!armor ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
-          Nenhuma armadura equipada.
-        </div>
+        <EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot="armor" label="Equipar armadura" />
       ) : (
         <EquipmentItemCard
           characterId={character.get("id")}

@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Gem, Scale } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -36,9 +37,7 @@ export function EquipmentNecklacesSection({
       </div>
 
       {necklaces.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
-          Nenhum colar equipado.
-        </div>
+        <div className="text-xs text-textMuted">Nenhum item equipado</div>
       ) : (
         <div className="grid gap-1.5">
           {necklaces.map((necklace, index) => (
@@ -81,6 +80,7 @@ export function EquipmentNecklacesSection({
           ))}
         </div>
       )}
+      {MAX_NECKLACES - necklaces.length > 0 && <div className="mt-1"><EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot="necklace" label={`Equipar · ${MAX_NECKLACES - necklaces.length} livres`} /></div>}
     </section>
   )
 }

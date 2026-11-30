@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Circle, Scale } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -35,9 +36,7 @@ export function EquipmentRingsSection({
       </div>
 
       {rings.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-2 py-2 text-center text-xs text-textMuted">
-          Nenhum anel equipado.
-        </div>
+        <div className="text-xs text-textMuted">Nenhum item equipado</div>
       ) : (
         <div className="grid gap-1.5">
           {rings.map((ring, index) => (
@@ -78,6 +77,7 @@ export function EquipmentRingsSection({
           ))}
         </div>
       )}
+      {character.getTotalFingers() - character.getUsedFingers() > 0 && <div className="mt-1"><EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot="ring" label={`Equipar · ${character.getTotalFingers() - character.getUsedFingers()} livres`} /></div>}
     </section>
   )
 }

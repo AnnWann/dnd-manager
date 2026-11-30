@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { Button } from "../../../components/ui/Button"
 import { MinimalMagicActions } from "../characterSheet/minimalMagicActions"
@@ -227,7 +228,7 @@ export function EquipmentPocketsSection({
             </div>
             </EquipmentDetailsTile>
           ))}
-          {Array.from({length: Math.max(0,8-pockets.length)}, (_,index) => <div key={`empty-${index}`} className="flex min-h-12 items-center justify-center rounded-lg border border-dashed border-border p-2 text-xs text-textMuted">Bolso livre</div>)}
+          {Array.from({length: Math.max(0,8-pockets.length)}, (_,index) => <EmptyEquipmentSlot key={`empty-${index}`} character={character} updateCharacter={updateCharacter} slot="pocket" label="Bolso livre" />)}
         </div>
       )}
     </div>
