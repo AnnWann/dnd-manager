@@ -70,6 +70,7 @@ type BarrelSelection = {
 }
 
 type Props = {
+  compact?: boolean
   character: CharacterTemplate
   partyInventory: Itemmable[]
   updateCharacter: (
@@ -87,6 +88,7 @@ export function CharacterRestControls({
   partyInventory,
   updateCharacter,
   completeLongRest,
+  compact = false,
 }: Props) {
   const runtime = useOptionalSessionRuntime()
   const localCharacters = useOptionalCharacterContext()
@@ -187,15 +189,15 @@ export function CharacterRestControls({
 
   return (
     <>
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-bg p-3 shadow-theme-sm sm:flex-row sm:items-center sm:justify-between">
+      <section className={compact ? "grid gap-2 border-t border-border pt-2" : "flex flex-col gap-3 rounded-xl border border-border bg-bg p-3 shadow-theme-sm sm:flex-row sm:items-center sm:justify-between"}>
         <div>
-          <h2 className="text-sm font-semibold text-textH">Descanso</h2>
-          <p className="mt-0.5 text-[11px] text-textMuted">
+          <h2 className={compact ? "text-[10px] font-semibold uppercase tracking-wide text-textMuted" : "text-sm font-semibold text-textH"}>Descanso</h2>
+          {!compact && <p className="mt-0.5 text-[11px] text-textMuted">
             Recupere vida, dados de vida, habilidades e recursos mágicos.
-          </p>
+          </p>}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className={compact ? "grid grid-cols-1 gap-1.5 min-[440px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2" : "flex flex-wrap gap-2"}>
           <Button size="sm" variant="secondary" onClick={() => setShortRestOpen(true)}>
             <Coffee className="h-4 w-4" />
             Descanso curto
@@ -208,6 +210,7 @@ export function CharacterRestControls({
             <Button
               size="sm"
               variant="secondary"
+              className={compact ? "col-span-full" : undefined}
               disabled={runtime.status !== "connected"}
               title="Concede um descanso longo completo sem consumir comida, água ou outros suprimentos."
               onClick={grantResourceFreeLongRest}

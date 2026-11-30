@@ -314,7 +314,10 @@ export function NativeCharacterSheetHost({ characterId, raw, hp, conditions, run
     </>
   }
   const sections:Record<string,React.ReactNode> = {
-    sheet:embeddedTab("sheet",<CharacterSheetTab character={character} updateCharacter={updateCharacter}/>),
+    sheet:embeddedTab("sheet",<CharacterSheetTab character={character} updateCharacter={updateCharacter}
+      restControls={<CharacterRestControls compact character={character}
+        partyInventory={Array.isArray(inventoryState?.partyInventory) ? inventoryState.partyInventory as never[] : []}
+        updateCharacter={updateCharacter} completeLongRest={() => reject("descanso sem sessão autoritativa")} />}/>),
     abilities:embeddedTab("abilities",<CharacterAbilitiesTab character={character} updateCharacter={updateCharacter}/>),
     "spells-list":embeddedTab("spells-list",<CharacterMagicTab character={character} updateCharacter={updateCharacter}/>),
     equipment:embeddedTab("equipment",<CharacterEquipmentTab character={character} updateCharacter={updateCharacter}/>),
@@ -345,10 +348,7 @@ export function NativeCharacterSheetHost({ characterId, raw, hp, conditions, run
             canEditCarryCapacity={false}
             setAppState={() => {}}>
           <CustomSystemsRuntime character={character} updateCharacter={updateCharacter}/>
-          <CharacterRestControls character={character}
-            partyInventory={Array.isArray(inventoryState?.partyInventory) ? inventoryState.partyInventory as never[] : []}
-            updateCharacter={updateCharacter}
-            completeLongRest={() => reject("descanso sem sessão autoritativa")} />
+
           <SharedCharacterTabs key={characterId} tabs={tabs} sections={sections}/>
           </PartyInventorySettingsProvider>
         </CharacterWorkspaceProvider>
