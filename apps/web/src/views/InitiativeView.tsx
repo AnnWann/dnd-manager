@@ -328,7 +328,7 @@ export function InitiativeView() {
         entries.push(...createCreatureInitiativeEntries(
           creature,
           [...current.entries, ...entries],
-          { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled },
+          { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, rollHp: !runtime && current.rollCreatureHp === true },
         ))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
@@ -782,6 +782,7 @@ export function InitiativeView() {
             />
             Dono pode editar
           </label>
+          <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3 text-xs text-textH"><input type="checkbox" checked={session.rollCreatureHp === true} onChange={event => updateSession(current => ({ ...current, rollCreatureHp: event.target.checked, updatedAt: Date.now() }))} /> Rolar PV de novas criaturas</label>
         </div>
       </section>
 

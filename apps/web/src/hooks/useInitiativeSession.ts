@@ -208,7 +208,8 @@ function inferInitiativeOperation(
 
   if (
     current.deathSaveVisibility !== next.deathSaveVisibility ||
-    current.deathSaveOwnerCanEdit !== next.deathSaveOwnerCanEdit
+    current.deathSaveOwnerCanEdit !== next.deathSaveOwnerCanEdit ||
+    Boolean(current.rollCreatureHp) !== Boolean(next.rollCreatureHp)
   ) {
     return {
       type: "initiative.settings.update",
@@ -216,6 +217,7 @@ function inferInitiativeOperation(
       patch: {
         deathSaveVisibility: next.deathSaveVisibility,
         deathSaveOwnerCanEdit: next.deathSaveOwnerCanEdit,
+        rollCreatureHp: Boolean(next.rollCreatureHp),
       },
     }
   }

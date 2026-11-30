@@ -27,3 +27,15 @@ export function inferCreatureHitDice(creature: {
     : count * con
   return `${count}d${sides}${modifier ? modifier > 0 ? `+${modifier}` : modifier : ""}`
 }
+
+/** Roll validated hit dice, never allowing a living creature to spawn below 1 HP. */
+export function rollCreatureHitPoints(value: unknown, random: () => number = Math.random): number | undefined {
+  const formula = normalizeCreatureHitDice(value)
+  if (!formula) return undefined
+  const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(formula)
+  if (!match) return undefined
+  const count = Number(match[1]), sides = Number(match[2])
+  let total = Number(match[3] ?? 0)
+  for (let i = 0; i < count; i++) total += 1 + Math.floor(random() * sides)
+  return Math.max(1, total)
+}

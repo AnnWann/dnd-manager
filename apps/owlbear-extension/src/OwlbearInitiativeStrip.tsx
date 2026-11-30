@@ -94,6 +94,7 @@ export function OwlbearInitiativeStrip({
           {session && <details className="owlbear-initiative-menu" ref={menuRef}>
             <summary title="Mais controles" aria-label="Mais controles">⋯</summary>
             <div className="owlbear-initiative-menu-content">
+              <button type="button" disabled={!connected} aria-pressed={session.rollCreatureHp === true} onClick={() => send("initiative.settings.update", { patch: { rollCreatureHp: !session.rollCreatureHp } })}>Rolar PV de criaturas: {session.rollCreatureHp ? "Sim" : "Não"}</button>
               <button type="button" disabled={!connected || session.started || !entries.length} onClick={() => send("initiative.sort")}>Ordenar por iniciativa</button>
               <button type="button" disabled={!connected || !session.started} onClick={() => {
                 if (window.confirm("Encerrar o combate atual?")) send("initiative.combat.end")
