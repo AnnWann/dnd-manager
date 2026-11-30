@@ -1,3 +1,4 @@
+import { Select } from "./Select"
 import { useState, useRef } from "react"
 import { EntityVisual, ENTITY_ICONS, normalizeEntityAppearance, type EntityAppearance, type EntityIcon } from "../../../../../packages/game-ui/src/GameEntityCard"
 import { uploadImage } from "../../lib/uploadImage"
@@ -22,9 +23,9 @@ export function EntityAppearanceEditor({ value, onChange, fallback }: { value?: 
     <div className="mt-2 grid gap-2">
       <div className="flex items-center gap-2"><EntityVisual appearance={value} fallback={fallback} /><button type="button" disabled={busy} className="text-xs text-accent" onClick={() => onChange(undefined)}>Restaurar padrão</button></div>
       <label className="grid gap-1 text-xs text-textMuted">Ícone
-        <select className="rounded border border-border bg-bg p-2 text-textH" value={value?.icon ?? ""} onChange={e => patch({icon:e.target.value || undefined})}>
+        <Select aria-label="Ícone" value={value?.icon ?? ""} onChange={e => patch({icon:e.target.value || undefined})}>
           <option value="">Automático</option>{Object.keys(ENTITY_ICONS).map(icon => <option key={icon} value={icon}>{icon}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-2 text-xs text-textMuted">Cor <input type="color" value={value?.iconColor ?? "#a78bfa"} onChange={e => patch({iconColor:e.target.value})} /></label>
       <label className="grid gap-1 text-xs text-textMuted">Imagem (até 2 MB; enviada ao armazenamento público)
