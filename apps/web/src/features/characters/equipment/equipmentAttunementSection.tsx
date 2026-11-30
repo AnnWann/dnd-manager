@@ -1,3 +1,4 @@
+import { EntityVisual, itemIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { Button } from "../../../components/ui/Button"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import {
@@ -39,11 +40,11 @@ export function EquipmentAttunementSection({
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {slots.map((item, index) => (
           <div
             key={item?.id ?? `empty-attunement-${index}`}
-            className="min-h-24 rounded-lg border border-border bg-bg-subtle p-3"
+            className="rounded-lg border border-border bg-bg-subtle p-2"
           >
             <div className="text-[11px] font-medium uppercase tracking-wide text-textMuted">
               Sintonia {index + 1}
@@ -51,15 +52,13 @@ export function EquipmentAttunementSection({
 
             {item ? (
               <>
-                <div className="mt-2 break-words text-sm font-semibold text-textH">
-                  {item.name || "Item sem nome"}
-                </div>
+                <div className="mt-1 flex items-center gap-2 text-xs font-semibold text-textH"><EntityVisual appearance={item.appearance} fallback={itemIcon(item.kind, item.equipSlot)} /><span className="min-w-0 break-words">{item.name || "Item sem nome"}</span></div>
                 <div className="mt-1 text-xs text-textMuted">
                   Item mágico sintonizado
                 </div>
                 {canEditAttunement ? (
                   <Button
-                    className="mt-3"
+                    className="mt-1"
                     size="sm"
                     variant="secondary"
                     onClick={() =>

@@ -1,3 +1,5 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
+import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { Button } from "../../../components/ui/Button"
 import { MinimalMagicActions } from "../characterSheet/minimalMagicActions"
 import { attributeShort } from "../../../lib/attributeShorts"
@@ -132,15 +134,11 @@ export function EquipmentPocketsSection({
         <div className="text-xs text-text">{pockets.length}/8 bolsos usados</div>
       </div>
 
-      {pockets.length === 0 ? (
-        <div className="text-xs text-text">Nenhum item nos bolsos.</div>
-      ) : (
-        <div className="flex flex-col gap-3">
+      {(
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
           {pockets.map((item, index) => (
-            <div
-              key={`${item.id}-${index}`}
-              className="rounded-md border border-border p-3"
-            >
+            <EquipmentDetailsTile key={`${item.id}-${index}`} item={item} subtitle={`${itemTypeLabel(item)} · ×${item.quantity ?? 1}`}>
+            <div className="rounded-md border border-border p-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-medium text-textH">
@@ -228,7 +226,9 @@ export function EquipmentPocketsSection({
                 </div>
               ) : null}
             </div>
+            </EquipmentDetailsTile>
           ))}
+          {Array.from({length: Math.max(0,8-pockets.length)}, (_,index) => <EmptyEquipmentSlot key={`empty-${index}`} character={character} updateCharacter={updateCharacter} slot="pocket" label="Bolso livre" />)}
         </div>
       )}
     </div>

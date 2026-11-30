@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Gem, Scale } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -21,15 +22,13 @@ export function EquipmentNecklacesSection({
 
   return (
     <section>
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-1.5 flex items-end justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-textH">
             <Gem className="h-4 w-4 text-accent" />
             Colares
           </div>
-          <div className="mt-1 text-xs text-textMuted">
-            Amuletos, medalhões e outros acessórios usados no pescoço.
-          </div>
+          
         </div>
 
         <div className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-text">
@@ -38,11 +37,9 @@ export function EquipmentNecklacesSection({
       </div>
 
       {necklaces.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-6 text-center text-xs text-textMuted">
-          Nenhum colar equipado.
-        </div>
+        <div className="text-xs text-textMuted">Nenhum item equipado</div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid gap-1.5">
           {necklaces.map((necklace, index) => (
             <EquipmentItemCard
               key={`${necklace.id}-${index}`}
@@ -83,6 +80,7 @@ export function EquipmentNecklacesSection({
           ))}
         </div>
       )}
+      {MAX_NECKLACES - necklaces.length > 0 && <div className="mt-1"><EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot="necklace" label={`Equipar · ${MAX_NECKLACES - necklaces.length} livres`} /></div>}
     </section>
   )
 }

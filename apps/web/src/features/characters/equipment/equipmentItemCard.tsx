@@ -1,3 +1,4 @@
+import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { useState, type ReactNode } from "react"
 
 import { Button } from "../../../components/ui/Button"
@@ -101,6 +102,7 @@ export function EquipmentItemCard<T extends Equipment>({
 
   return (
     <>
+      <EquipmentDetailsTile item={item} name={item.name || fallbackName} subtitle={badges.join(" · ") || stats.map(stat => stat.value).join(" · ")} actions={canChangeLoadout ? <Button size="sm" variant="ghost" onClick={handleUnequip}>Desequipar</Button> : undefined}>
       <article className="overflow-hidden rounded-xl border border-border bg-bg-subtle shadow-theme-sm">
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -130,16 +132,7 @@ export function EquipmentItemCard<T extends Equipment>({
             ) : null}
           </div>
 
-          {canChangeLoadout ? (
-            <Button
-              className="w-full shrink-0 sm:w-auto"
-              size="sm"
-              variant="ghost"
-              onClick={handleUnequip}
-            >
-              Desequipar
-            </Button>
-          ) : null}
+
         </div>
 
         {stats.length > 0 ? (
@@ -174,6 +167,7 @@ export function EquipmentItemCard<T extends Equipment>({
           />
         </div>
       </article>
+      </EquipmentDetailsTile>
 
       {!userMode ? (
         <EquippedItemDestinationDialog

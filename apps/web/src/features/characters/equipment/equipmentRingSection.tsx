@@ -1,3 +1,4 @@
+import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Circle, Scale } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -19,16 +20,14 @@ export function EquipmentRingsSection({
 
   return (
     <section>
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-1.5 flex items-end justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-textH">
             <Circle className="h-4 w-4 text-accent" />
             Anéis
           </div>
 
-          <div className="mt-1 text-xs text-textMuted">
-            Itens mágicos ou acessórios usados nos dedos.
-          </div>
+          
         </div>
 
         <div className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-text">
@@ -37,11 +36,9 @@ export function EquipmentRingsSection({
       </div>
 
       {rings.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-6 text-center text-xs text-textMuted">
-          Nenhum anel equipado.
-        </div>
+        <div className="text-xs text-textMuted">Nenhum item equipado</div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid gap-1.5">
           {rings.map((ring, index) => (
             <EquipmentItemCard
               key={`${ring.id}-${index}`}
@@ -80,6 +77,7 @@ export function EquipmentRingsSection({
           ))}
         </div>
       )}
+      {character.getTotalFingers() - character.getUsedFingers() > 0 && <div className="mt-1"><EmptyEquipmentSlot character={character} updateCharacter={updateCharacter} slot="ring" label={`Equipar · ${character.getTotalFingers() - character.getUsedFingers()} livres`} /></div>}
     </section>
   )
 }
