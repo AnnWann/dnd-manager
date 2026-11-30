@@ -660,6 +660,8 @@ export function AbilityDialog({
                   variant="ability"
                   grants={(draft.grantedSpells ?? []) as EditableSpellGrant[]}
                   abilityHasUsage={hasUsage}
+                  ownResourceId={draft.id}
+                  ownResourceName={draft.usage?.sharedResourceName || draft.name}
                   onChange={(grantedSpells) => setDraft({ ...draft, grantedSpells })}
                 />
               </div>
