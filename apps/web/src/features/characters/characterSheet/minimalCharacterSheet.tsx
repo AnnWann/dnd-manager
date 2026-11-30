@@ -1,7 +1,7 @@
 import { UnarmedAttackTile } from "../../../../../../packages/game-ui/src/UnarmedAttackTile"
 import { WeaponAttackTile } from "../../../../../../packages/game-ui/src/WeaponAttackTile"
 import { WeaponSwapDialog } from "../../../../../../packages/game-ui/src/WeaponSwapDialog"
-import { CharacterSheetSkillSearch, CharacterSheetSpellAttackTile } from "../../../../../../packages/game-ui/src/CharacterSheetSkillAndSpell"
+import { CharacterSheetSpellAttackTile } from "../../../../../../packages/game-ui/src/CharacterSheetSkillAndSpell"
 import {
   CharacterSheetSection as CompactSection,
   CharacterSheetNumberField as CompactNumberField,
@@ -112,7 +112,6 @@ export function MinimalCharacterSheet({
     moveEquippedItem,
   } = useCharacterWorkspace()
   const sessionRuntime = useOptionalSessionRuntime()
-  const [skillQuery, setSkillQuery] = useState("")
   const [playTab, setPlayTab] = useState("attacks")
   const playTabs = [
     { id: "attacks", label: "Ataques" },
@@ -131,13 +130,6 @@ export function MinimalCharacterSheet({
   const sheet = character.get("sheet")
   const characterId = character.get("id")
   const proficiency = character.getProficiencyBonus()
-  const normalizedSkillQuery = normalizeSearchText(skillQuery)
-  const matchingSkills = normalizedSkillQuery
-    ? SKILLS.filter((skill) =>
-        normalizeSearchText(skill.label).includes(normalizedSkillQuery),
-      )
-    : []
-
   const pocketWeapons = character.get("equipment").pockets.flatMap(
     (item, index) =>
       item.kind === "equipment" && item.equipSlot === "weapon"
@@ -439,17 +431,12 @@ export function MinimalCharacterSheet({
       {magicActions && <div hidden={activePlayTab !== "magic"} className={activePlayTab === "magic" ? "min-w-0" : "hidden"}>{magicActions}</div>}
       <div hidden={activePlayTab !== "checks"} className={activePlayTab === "checks" ? "grid gap-2" : "hidden"}>
       <CompactSection title="Perícias">
-        <CharacterSheetSkillSearch
-          query={skillQuery}
-          onQueryChange={setSkillQuery}
-          hasQuery={Boolean(normalizedSkillQuery)}
-          hasResults={matchingSkills.length > 0}
-        >
-          {matchingSkills.map((skill) => (
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+          {SKILLS.map(skill => (
             <SelectSkillModule key={skill.key} character={character} updateCharacter={updateCharacter}
-              skillKey={skill.key} label={skill.label} ability={skill.ability} profBonus={proficiency} />
+              skillKey={skill.key} label={skill.label} ability={skill.ability} profBonus={proficiency} readOnly />
           ))}
-        </CharacterSheetSkillSearch>
+        </div>
       </CompactSection>
 
       </div>
@@ -528,8 +515,4 @@ function CompactUnarmedTile({ character }: { character: CharacterTemplate }) {
       targetEntryId: getInitiativeRollSelection()?.entryId,
     })}
   />
-}
-
-function normalizeSearchText(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim()
 }
