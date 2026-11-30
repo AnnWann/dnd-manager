@@ -292,8 +292,9 @@ export function UserCharacterView() {
         </button>
 
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <div className="truncate font-semibold text-textH">
-            {character.get("name")}
+          <div className="flex items-center justify-center gap-2 sm:justify-start">
+            {character.get("profile").imageUrl && <img src={character.get("profile").imageUrl} alt="" className="h-8 w-8 rounded-md object-cover" />}
+            <span className="truncate font-semibold text-textH">{character.get("name")}</span>
           </div>
           <div className="break-words text-xs text-textMuted">
             {formatCharacterClassSummary(character.get("sheet").classes)}

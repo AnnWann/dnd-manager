@@ -1,8 +1,9 @@
-export type SpellListEntry = { key: string; name: string; level: number; source: string; cost?: string }
+import { GameEntityCard, spellIcon, type EntityAppearance } from "./GameEntityCard"
+export type SpellListEntry = { key: string; name: string; level: number; source: string; cost?: string; appearance?: EntityAppearance; school?: string }
 export type SpellActionFilter = { value: string; label: string }
 
 export function SpellListBoard<T extends SpellListEntry>({
-  entries, filters, selectedFilter, onFilterChange, availableLevels, levelFilter, onLevelChange, onSelect,
+  entries, filters, selectedFilter, onFilterChange, availableLevels, levelFilter, onLevelChange, onSelect, favoriteIds, onToggleFavorite,
 }: {
   entries: readonly T[]
   filters: readonly SpellActionFilter[]
@@ -12,6 +13,8 @@ export function SpellListBoard<T extends SpellListEntry>({
   levelFilter: number | "all"
   onLevelChange: (next: number | "all") => void
   onSelect: (entry: T) => void
+  favoriteIds?: readonly string[]
+  onToggleFavorite?: (key: string) => void
 }) {
   return <>
     <div className="flex flex-wrap items-end justify-between gap-2">
@@ -36,12 +39,10 @@ export function SpellListBoard<T extends SpellListEntry>({
       </button>)}
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-      {entries.map(entry => <button key={entry.key} type="button" onClick={() => onSelect(entry)}
-        className="min-h-10 rounded-md border border-border bg-bg-subtle px-2 py-1.5 text-left hover:border-accentBorder hover:bg-accentBg">
-        <div className="break-words text-xs font-semibold text-textH">{entry.name}</div>
+      {entries.map(entry => <div key={entry.key} className="flex min-w-0 gap-1"><div className="grid min-w-0 flex-1"><GameEntityCard name={entry.name} appearance={entry.appearance} fallback={spellIcon(entry.school)} onSelect={() => onSelect(entry)}>
         <div className="mt-1 text-[10px] text-textMuted">{entry.level === 0 ? "Truque" : `N${entry.level}`} • {entry.source}</div>
         {entry.cost ? <div className="mt-1 text-[10px] font-semibold text-accent">{entry.cost}</div> : null}
-      </button>)}
+      </GameEntityCard></div>{onToggleFavorite && <button type="button" aria-label={`Favoritar ${entry.name}`} aria-pressed={favoriteIds?.includes(entry.key) ?? false} onClick={() => onToggleFavorite(entry.key)} className="shrink-0 rounded-md border border-border px-1 text-sm text-accent">{favoriteIds?.includes(entry.key) ? "★" : "☆"}</button>}</div>)}
     </div>
   </>
 }

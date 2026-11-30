@@ -1,3 +1,5 @@
+import { getExperienceProgress } from "../models/characters/characterExperience"
+import { normalizeCampaignProgressionSettings } from "../shared/progression/campaignProgression"
 import { formatCharacterClassSummary } from "../lib/characterClassSummary"
 import { CharacterSheetHeader } from "@dnd-manager/game-ui/character-sheet-header"
 import {
@@ -388,6 +390,8 @@ export function CharacterView() {
 
       <CharacterSheetHeader
         name={routeCharacter.get("name")}
+        portrait={routeCharacter.get("profile").imageUrl}
+        experience={normalizeCampaignProgressionSettings(sessionRuntime?.runtimeConfigSnapshot?.config.progression).mode === "xp" ? getExperienceProgress(routeCharacter) : undefined}
         summary={formatCharacterClassSummary(routeCharacter.get("sheet").classes)}
         onBack={() => navigate(characterIndexPath(mode, campaignId))}
         onLevelUp={() => navigate(characterLevelUpPath(mode, campaignId, routeCharacter.get("id")))}

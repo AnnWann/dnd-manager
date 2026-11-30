@@ -1,3 +1,5 @@
+import { EntityAppearanceEditor } from "../../../components/ui/EntityAppearanceEditor"
+import { normalizeEntityAppearance, spellIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { Select as SharedSelect } from "../../../components/ui/Select"
 import { ClipboardCopy, FileJson, X } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -475,6 +477,7 @@ export function SpellCreatorModule({
             onChange={(e) => updateSpell("name", e.target.value)}
             placeholder="Nome da magia"
           />
+          <EntityAppearanceEditor value={spell.appearance} onChange={appearance => updateSpell("appearance", appearance)} fallback={spellIcon(spell.school)} />
 
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-text">
@@ -1408,6 +1411,7 @@ function parseSpellJson(text: string, current: Spell): Spell {
     index: current.index,
     homebrew: current.homebrew,
     rebalanced: current.rebalanced,
+    appearance: normalizeEntityAppearance(parsed.appearance),
     name,
     description: optionalString(parsed.description) ?? "",
     higherLevelText: optionalString(parsed.higherLevelText) ?? "",

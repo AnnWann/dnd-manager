@@ -1,3 +1,4 @@
+import { useEntityFavorites } from "./useEntityFavorites"
 import { meetsUnlockRequirements } from "../../../models/magic/spells/grantedSpellUnlocks"
 import { abilityNeedsActivationDialog } from "../../../models/abilities/abilityActivationDialog"
 import { bindAbilityInputValues, validateAbilityInputValues } from "../../../models/abilities/abilityManualInputs"
@@ -172,6 +173,7 @@ export function MinimalCharacterActions({
   const physicalDiceMode = Boolean(sessionRuntime) && !digitalDiceEnabled
   const { getMetamagicsByIds } = useMagicContext()
   const [filter, setFilter] = useState<ActionFilter>("action")
+  const favorites = useEntityFavorites(character.get("id"), "actions")
   const [selected, setSelected] = useState<ActionEntry | null>(null)
   const [abilityResourceEntry, setAbilityResourceEntry] = useState<ActionEntry | null>(null)
   const [selectedWeaponId, setSelectedWeaponId] = useState("")
@@ -700,24 +702,25 @@ export function MinimalCharacterActions({
       <h2 className="text-xs font-semibold uppercase tracking-wide text-textH">Ações</h2>
 
       <CharacterActionTabs filters={FILTER_OPTIONS} selected={filter} onSelect={setFilter} />
+      {favorites.ids.length > 0 && <ActionGroup title="Favoritas neste filtro" entries={[...new Map([...standardActions,...metamagicActions,...systemActions,...preparedSystemAbilities,...abilityActions,...passiveAbilities].filter(entry => favorites.ids.includes(entry.id)).map(entry => [entry.id,entry])).values()]} onSelect={open} favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} emptyMessage="Nenhuma favorita neste filtro." />}
 
-      <ActionGroup title="Ações padrão" entries={standardActions} onSelect={open} />
+      <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Ações padrão" entries={standardActions} onSelect={open} />
       {metamagicActions.length ? (
-        <ActionGroup title="Metamagia" entries={metamagicActions} onSelect={open} />
+        <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Metamagia" entries={metamagicActions} onSelect={open} />
       ) : null}
       {systemActions.length ? (
-        <ActionGroup title="Ações de sistemas" entries={systemActions} onSelect={open} />
+        <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Ações de sistemas" entries={systemActions} onSelect={open} />
       ) : null}
       {preparedSystemAbilities.length ? (
-        <ActionGroup title="Habilidades preparadas" entries={preparedSystemAbilities} onSelect={open} />
+        <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Habilidades preparadas" entries={preparedSystemAbilities} onSelect={open} />
       ) : null}
       {channelDivinityActions.length ? (
-        <ActionGroup title="Canalizar Divindade" entries={channelDivinityActions} onSelect={open} />
+        <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Canalizar Divindade" entries={channelDivinityActions} onSelect={open} />
       ) : null}
       {martialArtsActions.length ? (
-        <ActionGroup title="Artes marciais" entries={martialArtsActions} onSelect={open} />
+        <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle} title="Artes marciais" entries={martialArtsActions} onSelect={open} />
       ) : null}
-      <ActionGroup
+      <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle}
         title="Habilidades do personagem"
         entries={regularAbilityActions}
         onSelect={open}
@@ -736,7 +739,7 @@ export function MinimalCharacterActions({
           </div>
         </details>
       ) : null}
-      <ActionGroup
+      <ActionGroup favoriteIds={favorites.ids} onToggleFavorite={favorites.toggle}
         title="Passivas"
         entries={passiveAbilities}
         onSelect={open}

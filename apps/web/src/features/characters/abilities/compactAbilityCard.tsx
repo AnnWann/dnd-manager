@@ -1,3 +1,4 @@
+import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
@@ -75,6 +76,7 @@ export function CompactAbilityCard({
     <>
       <article className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2 sm:flex sm:flex-nowrap">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          <EntityVisual appearance={ability.appearance} fallback={ability.kind === "passive" ? "book-open" : "zap"} />
           <div className="min-w-0 flex-1 truncate text-sm font-semibold text-textH" title={abilityName}>
             {abilityName}
           </div>

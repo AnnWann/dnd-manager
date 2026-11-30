@@ -1,3 +1,4 @@
+import { EntityAppearanceEditor } from "../../../components/ui/EntityAppearanceEditor"
 import { AbilityFormulaInputContext } from "./AbilityFormulaInputContext"
 import { UnlockRequirementsEditor } from "./UnlockRequirementsEditor"
 import { AbilityManualInputsEditor } from "./AbilityManualInputsEditor"
@@ -289,6 +290,7 @@ export function AbilityDialog({
                 />
               </label>
 
+              <EntityAppearanceEditor value={draft.appearance} onChange={appearance => setDraft(current => ({ ...current, appearance }))} fallback={draft.kind === "passive" ? "book-open" : "zap"} />
               <UnlockRequirementsEditor character={character} value={draft.unlockRequirements} onChange={unlockRequirements => setDraft({ ...draft, unlockRequirements })} />
 
               <div className="grid gap-2 sm:grid-cols-3">

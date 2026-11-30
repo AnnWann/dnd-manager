@@ -1,3 +1,4 @@
+import { getCharacterConditions } from "../../../models/characters/characterConditionStorage"
 import { UnarmedAttackTile } from "../../../../../../packages/game-ui/src/UnarmedAttackTile"
 import { WeaponAttackTile } from "../../../../../../packages/game-ui/src/WeaponAttackTile"
 import { WeaponSwapDialog } from "../../../../../../packages/game-ui/src/WeaponSwapDialog"
@@ -340,6 +341,7 @@ export function MinimalCharacterSheet({
       </CompactSection>
 
       </div>
+      {getCharacterConditions(character).length > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-bg p-2"><span className="text-[10px] font-semibold uppercase text-textMuted">Efeitos ativos</span>{getCharacterConditions(character).map(condition => <button type="button" key={condition.id} onClick={() => setPlayTab("conditions")} title={condition.description || condition.name} className="rounded-md border border-accentBorder bg-accentBg px-2 py-1 text-xs text-textH">{condition.name}{condition.duration.remaining !== undefined ? ` · ${condition.duration.remaining}` : ""}</button>)}</div>}
       <nav aria-label="Ferramentas de jogo" className="flex flex-wrap gap-1 rounded-lg border border-border bg-bg p-1">
         {playTabs.map(tab => (
           <button key={tab.id} type="button" aria-pressed={activePlayTab === tab.id}

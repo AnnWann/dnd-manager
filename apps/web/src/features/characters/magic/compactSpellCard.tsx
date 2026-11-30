@@ -1,3 +1,4 @@
+import { EntityVisual, spellIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useRef } from "react"
 
 import { Button } from "../../../components/ui/Button"
@@ -74,6 +75,7 @@ export function CompactSpellCard({
           />
         ) : null}
 
+        <EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} />
         <div
           className="min-w-0 flex-1 truncate text-sm font-semibold text-textH"
           title={spellName}

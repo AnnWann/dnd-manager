@@ -1,3 +1,4 @@
+import { EntityAppearanceEditor } from "../../components/ui/EntityAppearanceEditor"
 import { Select as SharedSelect } from "../../components/ui/Select"
 import { Check, ClipboardCopy, FileJson, FormInput } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -278,6 +279,7 @@ export function ItemCreationDialog({
               </div>
             ) : null}
 
+            <EntityAppearanceEditor value={draft.appearance} onChange={appearance => patch(current => ({ ...current, appearance }))} fallback="package" />
             <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">
               <label className="grid min-w-0 gap-2">
                 <span className="text-xs text-text">Item</span>
