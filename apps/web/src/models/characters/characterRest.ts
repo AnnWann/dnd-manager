@@ -263,7 +263,8 @@ function resetAbilities(
       }
     })
 
-    if (!clearInstantEffect && !shouldRestoreUsage && !activationOptions) {
+    const grantedSpells = ability.grantedSpells?.map(grant => grant.ownUsage && shouldReset(grant.ownUsage.reset, restKind) ? { ...grant, ownUsage: { ...grant.ownUsage, used: Math.max(0, grant.ownUsage.used - Math.ceil(grant.ownUsage.used * recoveryFraction)) } } : grant)
+    if (!clearInstantEffect && !shouldRestoreUsage && !activationOptions && !grantedSpells) {
       return ability
     }
 
@@ -275,6 +276,7 @@ function resetAbilities(
         ? restoreUsage(ability.usage, recoveryFraction)
         : ability.usage,
       activationOptions,
+      grantedSpells,
     }
   })
 }

@@ -1,3 +1,4 @@
+import { OWN_SPELL_RESOURCE, spellOwnResourceId } from "./SpellGrant"
 import type { Ability } from "../../abilities/Ability"
 import { getAbilityUsageMax } from "../../abilities/abilityActivation"
 import type { CharacterTemplate } from "../../characters/CharacterTemplate"
@@ -10,21 +11,31 @@ type ResourceEntry = { ability: Ability; update: (character: CharacterTemplate, 
 export function validateAdditionalSpellResource(cost: AdditionalSpellResourceCost): string | undefined {
   if (!cost || typeof cost.resourceId !== "string" || !cost.resourceId.trim() || cost.resourceId.length > 200) return "Informe o ID do recurso adicional."
   if (!Number.isSafeInteger(cost.amount) || cost.amount < 1 || cost.amount > 1000) return "O custo adicional deve ser um inteiro entre 1 e 1000."
-  if (cost.mode !== undefined && cost.mode !== "all" && cost.mode !== "oneOf") return "Escolha espaço e recurso, ou espaço ou recurso."
+  if (cost.mode !== undefined && cost.mode !== "all" && cost.mode !== "oneOf" && cost.mode !== "only") return "Escolha espaço e recurso, ou espaço ou recurso."
   return undefined
 }
 
 function resourceEntries(character: CharacterTemplate): ResourceEntry[] {
   const result: ResourceEntry[] = []
+  const addOwn = (sourceId: string, ability: Ability, update: (c: CharacterTemplate, ability: Ability) => CharacterTemplate) => {
+    for (const grant of ability.grantedSpells ?? []) {
+      if (grant.additionalResourceCost?.resourceId !== OWN_SPELL_RESOURCE || !grant.ownUsage) continue
+      const usage = grant.ownUsage
+      result.push({ ability: { id: spellOwnResourceId(sourceId, grant.index), name: `Carga própria: ${grant.index}`, usage }, update: (c, used) => update(c, { ...ability, grantedSpells: (ability.grantedSpells ?? []).map(g => g.index === grant.index ? { ...g, ownUsage: { ...usage, used } } : g) }) })
+    }
+  }
   for (const ability of character.get("abilities") ?? []) result.push({ ability, update: (c, used) => c.updateAbility({ ...ability, usage: { ...ability.usage!, used } }) })
   for (const ability of character.get("sheet").race.naturalAbilities ?? []) result.push({ ability, update: (c, used) => {
     const race = c.get("sheet").race
     return c.withSheet("race", { ...race, naturalAbilities: race.naturalAbilities.map(a => a.id === ability.id ? { ...a, usage: { ...a.usage!, used } } : a) })
   } })
+  for (const ability of character.get("abilities") ?? []) addOwn(ability.id, ability, (c, next) => c.updateAbility(next))
+  for (const ability of character.get("sheet").race.naturalAbilities ?? []) addOwn(ability.id, ability, (c, next) => { const race = c.get("sheet").race; return c.withSheet("race", { ...race, naturalAbilities: race.naturalAbilities.map(a => a.id === ability.id ? next : a) }) })
   const seen = new Set<string>()
   for (const item of [...character.getEquippedItems(), character.get("equipment").shield].filter(Boolean)) {
     if (!item || seen.has(item.id)) continue
     seen.add(item.id)
+    for (const ability of (item as { abilities?: Ability[] }).abilities ?? []) addOwn(`${item.id}:${ability.id}`, ability, (c, next) => c.updateEquipmentAbility(item.id, next))
     for (const ability of (item as { abilities?: Ability[] }).abilities ?? []) result.push({ ability,
       update: (c, used) => c.updateEquipmentAbility(item.id, { ...ability, usage: { ...ability.usage!, used } }),
     })
@@ -33,6 +44,7 @@ function resourceEntries(character: CharacterTemplate): ResourceEntry[] {
     withCharacterConditions(c, getCharacterConditions(c).map(entry => entry.id === condition.id
       ? { ...entry, grantedAbilities: entry.grantedAbilities?.map(a => a.id === ability.id ? { ...a, usage: { ...a.usage!, used } } : a) } : entry)),
   })
+  for (const condition of getCharacterConditions(character)) for (const ability of condition.grantedAbilities ?? []) addOwn(`condition:${condition.id}:${ability.id}`, ability, (c, next) => withCharacterConditions(c, getCharacterConditions(c).map(entry => entry.id === condition.id ? { ...entry, grantedAbilities: entry.grantedAbilities?.map(a => a.id === ability.id ? next : a) } : entry)))
   return result.filter(entry => entry.ability.usage && entry.ability.usage.reset !== "spellSlot")
 }
 
@@ -102,7 +114,8 @@ export function paySpellSlotAndAdditionalResource(
   const invalid = validateAdditionalSpellResource(cost)
   if (invalid) return { ok: false, code: "SPELL_ADDITIONAL_RESOURCE_UNAVAILABLE", message: invalid }
   if (!Number.isInteger(castLevel) || castLevel < spell.slotLevel || castLevel > 9) return { ok: false, code: "SPELL_SLOT_PAYMENT_INVALID", message: "Nível de conjuração inválido." }
-  const alternative = cost.mode === "oneOf"
+  const alternative = cost.mode === "oneOf" || cost.mode === "only"
+  if (cost.mode === "only" && payment.type !== "linked-resource") return { ok: false, code: "SPELL_RESOURCE_PAYMENT_INVALID", message: "Esta magia exige sua carga própria." }
   const useResourceOnly = alternative && payment.type === "linked-resource"
   if (useResourceOnly && castLevel !== spell.slotLevel) return { ok: false, code: "SPELL_RESOURCE_PAYMENT_INVALID", message: "O recurso substitui o espaço apenas no nível original da magia." }
   const resource = !alternative || useResourceOnly ? resolveResource(character, cost) : undefined

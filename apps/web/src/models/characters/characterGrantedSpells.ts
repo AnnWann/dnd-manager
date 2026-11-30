@@ -1,3 +1,4 @@
+import { OWN_SPELL_RESOURCE, GRANTING_ABILITY_RESOURCE, spellOwnResourceId } from "../magic/spells/SpellGrant"
 import { meetsUnlockRequirements } from "../magic/spells/grantedSpellUnlocks"
 import { isGrantedSpellUnlocked } from "../magic/spells/grantedSpellUnlocks"
 import type { Ability, Usage } from "../abilities/Ability"
@@ -184,6 +185,7 @@ function addAbilitySpellGrants(
 
     const castingMode = grant.additionalResourceCost ? "known" : grant.castingMode ?? "source"
     const usesAlternateResource = Boolean(grant.resourceCost)
+    const additionalResourceCost = grant.additionalResourceCost ? { ...grant.additionalResourceCost, resourceId: grant.additionalResourceCost.resourceId === OWN_SPELL_RESOURCE ? spellOwnResourceId(source.sourceId!, grant.index) : grant.additionalResourceCost.resourceId === GRANTING_ABILITY_RESOURCE ? (ability.usage?.sharedResourceId || ability.id) : grant.additionalResourceCost.resourceId } : undefined
 
     results.push({
       key: `${source.type}:${source.sourceId}:${grant.index}`,
@@ -193,7 +195,7 @@ function addAbilitySpellGrants(
         ...source,
         attribute: grant.attribute ?? "cha",
       },
-      additionalResourceCost: grant.additionalResourceCost,
+      additionalResourceCost,
       resourceCost: grant.additionalResourceCost ? undefined : grant.resourceCost,
       usage: !usesAlternateResource && castingMode === "source" ? ability.usage : undefined,
       abilityChargeCost: grant.abilityChargeCost,
