@@ -30,9 +30,9 @@ export function EntityVisual({ appearance, fallback = "sparkles" }: { appearance
 export function GameEntityCard({ name, appearance, fallback, children, onSelect }: { name: string; appearance?: EntityAppearance; fallback?: EntityIcon; children?: ReactNode; onSelect: () => void }) {
   return <button type="button" onClick={onSelect} className="flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-border bg-bg-subtle px-2 py-1.5 text-left hover:border-accentBorder hover:bg-accentBg focus-visible:ring-2 focus-visible:ring-accent">
     <EntityVisual appearance={appearance} fallback={fallback} />
-    <span className="min-w-0 flex-1">
-      <span className="block break-words text-xs font-semibold text-textH">{name}</span>
+    <div className="min-w-0 flex-1">
+      <div className="break-words text-xs font-semibold text-textH">{name}</div>
       {children}
-    </span>
+    </div>
   </button>
 }

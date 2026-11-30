@@ -388,6 +388,7 @@ export function CharacterView() {
 
       <CharacterSheetHeader
         name={routeCharacter.get("name")}
+        portrait={routeCharacter.get("profile").imageUrl}
         summary={formatCharacterClassSummary(routeCharacter.get("sheet").classes)}
         onBack={() => navigate(characterIndexPath(mode, campaignId))}
         onLevelUp={() => navigate(characterLevelUpPath(mode, campaignId, routeCharacter.get("id")))}

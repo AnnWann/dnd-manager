@@ -1,3 +1,4 @@
+import { useEntityFavorites } from "./useEntityFavorites"
 import { getSpellInformation } from "../../../models/magic/spells/spellInformation"
 import { SpellInformation } from "../magic/SpellInformation"
 import { additionalSpellResourceError, getAdditionalSpellResourceName, paySpellSlotAndAdditionalResource } from "../../../models/magic/spells/additionalSpellResource"
@@ -70,6 +71,7 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
   useEffect(() => {
     if (sessionRuntime?.hiddenSpellError) setPendingHiddenId(null)
   }, [sessionRuntime?.hiddenSpellError])
+  const favorites = useEntityFavorites(character.get("id"), "spells")
   const allSpells = useMemo(() => buildAvailableSpells(character, getSpellByIndex).filter(entry => !scrollOnlyItemId || entry.scrollItemId === scrollOnlyItemId), [character, getSpellByIndex, scrollOnlyItemId])
   const availableLevels = useMemo(() => Array.from(new Set(allSpells.map((entry) => entry.spell.slotLevel))).sort((a, b) => a - b), [allSpells])
   const visibleSpells = allSpells.filter((entry) => normalizeCastingTime(entry.spell) === actionFilter).filter((entry) => levelFilter === "all" || entry.spell.slotLevel === levelFilter).sort((a, b) => a.spell.slotLevel - b.spell.slotLevel || spellName(a.spell).localeCompare(spellName(b.spell), "pt-BR"))
@@ -347,7 +349,9 @@ export function MinimalMagicActions({ character, updateCharacter, scrollOnlyItem
     {allSpells.length && scrollOnlyItemId ? <Button size="sm" variant="secondary" onClick={() => openSpell(allSpells[0])}>Conjurar pergaminho</Button> : null}
     {allSpells.length && !scrollOnlyItemId ? (
       <SpellListBoard
-        entries={visibleSpells.map(entry => ({
+        favoriteIds={favorites.ids}
+        onToggleFavorite={favorites.toggle}
+        entries={[...visibleSpells].sort((a,b) => Number(favorites.ids.includes(b.key)) - Number(favorites.ids.includes(a.key))).map(entry => ({
           key: entry.key,
           name: spellName(entry.spell),
           appearance: entry.spell.appearance,
