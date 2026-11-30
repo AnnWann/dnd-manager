@@ -28,17 +28,17 @@ export function SpellListBoard<T extends SpellListEntry>({
         </select>
       </label> : null}
     </div>
-    <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-border bg-bg-subtle p-1 sm:grid-cols-4">
+    <div className="mt-2 flex flex-wrap gap-1 rounded-lg border border-border bg-bg-subtle p-1">
       {filters.map(option => <button key={option.value} type="button" onClick={() => onFilterChange(option.value)}
-        className={["rounded-md px-2 py-2 text-xs font-semibold",
+        className={["flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold",
           selectedFilter === option.value ? "bg-accentBg text-textH" : "text-textMuted"].join(" ")}>
         {option.label}
       </button>)}
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
       {entries.map(entry => <button key={entry.key} type="button" onClick={() => onSelect(entry)}
-        className="min-h-14 rounded-lg border border-border bg-bg-subtle px-3 py-2 text-left hover:border-accentBorder hover:bg-accentBg">
-        <div className="truncate text-xs font-semibold text-textH">{entry.name}</div>
+        className="min-h-10 rounded-md border border-border bg-bg-subtle px-2 py-1.5 text-left hover:border-accentBorder hover:bg-accentBg">
+        <div className="break-words text-xs font-semibold text-textH">{entry.name}</div>
         <div className="mt-1 text-[10px] text-textMuted">{entry.level === 0 ? "Truque" : `N${entry.level}`} • {entry.source}</div>
         {entry.cost ? <div className="mt-1 text-[10px] font-semibold text-accent">{entry.cost}</div> : null}
       </button>)}

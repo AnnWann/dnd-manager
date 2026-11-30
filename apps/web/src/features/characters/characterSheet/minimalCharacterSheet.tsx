@@ -11,7 +11,7 @@ import {
   CharacterSheetSaveCard,
 } from "../../../../../../packages/game-ui/src/CharacterSheetFields"
 import { getInitiativeRollSelection } from "../../initiative/initiativeRollSelection"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 import { Input } from "../../../components/ui/Input"
 import { Select } from "../../../components/ui/Select"
@@ -62,6 +62,9 @@ import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRunti
 import { swapPocketWeaponWithRules } from "../../../models/characters/characterEquipmentInteractions"
 
 type Props = {
+  magicActions?: ReactNode
+  resources?: ReactNode
+  conditions?: ReactNode
   character: CharacterTemplate
   updateCharacter: (
     characterId: string,
@@ -102,6 +105,9 @@ const SKILLS: Array<{ key: Skill; label: string; ability: Attribute }> = [
 export function MinimalCharacterSheet({
   character,
   updateCharacter,
+  magicActions,
+  resources,
+  conditions,
 }: Props) {
   const {
     dispatchStatOperation,
@@ -111,6 +117,16 @@ export function MinimalCharacterSheet({
   } = useCharacterWorkspace()
   const sessionRuntime = useOptionalSessionRuntime()
   const [skillQuery, setSkillQuery] = useState("")
+  const [playTab, setPlayTab] = useState("attacks")
+  const playTabs = [
+    { id: "attacks", label: "Ataques" },
+    { id: "actions", label: "Ações" },
+    ...(magicActions ? [{ id: "magic", label: "Magias" }] : []),
+    { id: "checks", label: "Testes e perícias" },
+    ...(resources ? [{ id: "resources", label: "Recursos" }] : []),
+    ...(conditions ? [{ id: "conditions", label: "Condições" }] : []),
+  ]
+  const activePlayTab = playTabs.some(tab => tab.id === playTab) ? playTab : "attacks"
   const [handDialog, setHandDialog] =
     useState<HandItemActionsDialogState | null>(null)
   const [selectedPocketWeaponId, setSelectedPocketWeaponId] = useState("")
@@ -297,13 +313,14 @@ export function MinimalCharacterSheet({
   }
 
   return (
-    <div className="grid gap-3">
-      <CompactSection title="HP">
+    <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <CompactSection title="Pontos de vida">
         <CharacterHpControls character={character} updateCharacter={updateCharacter} compact />
       </CompactSection>
 
-      <CompactSection title="Stats">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+      <CompactSection title="Estatísticas">
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
           <CompactNumberField
             label="CA"
             value={getEffectiveArmorClassWithShield(character)}
@@ -366,56 +383,18 @@ export function MinimalCharacterSheet({
         </div>
       </CompactSection>
 
-      <CompactSection title="Atributos">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {ATTRIBUTE_KEYS.map((attribute) => {
-            const effectiveScore = character.getEffectiveAttribute(attribute)
-            const automaticScore =
-              automaticAttributeCharacter.getEffectiveAttribute(attribute)
-
-            return (
-              <CharacterSheetAttributeCard
-                key={attribute}
-                label={attributeShort(attribute)}
-                value={effectiveScore}
-                automaticValue={automaticScore}
-                modifier={formatSigned(character.getEffectiveAbilityCheckBonus(attribute))}
-                onChange={(value) => updateAttribute(attribute, value)}
-                onRoll={(event) => requestD20Roll({
-                  characterId,
-                  label: `Teste de ${attributeShort(attribute)}`,
-                  source: { type: "ability", attribute },
-                  mode: rollModeFromEvent(event.nativeEvent),
-                })}
-              />
-            )
-          })}
-        </div>
-      </CompactSection>
-
-      <CompactSection title="Testes de Resistência">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {SAVING_THROWS.map(({ attribute, label }) => {
-            const proficient = character.isSavingThrowProficient(attribute)
-            return (
-              <CharacterSheetSaveCard
-                key={attribute}
-                label={attributeShort(attribute)}
-                proficient={proficient}
-                bonus={formatSigned(character.getSavingThrowBonus(attribute))}
-                onToggle={() => toggleSavingThrow(attribute)}
-                onRoll={(event) => requestD20Roll({
-                  characterId,
-                  label: `Resistência de ${label}`,
-                  source: { type: "save", attribute },
-                  mode: rollModeFromEvent(event.nativeEvent),
-                })}
-              />
-            )
-          })}
-        </div>
-      </CompactSection>
-
+      </div>
+      <nav aria-label="Ferramentas de jogo" className="flex flex-wrap gap-1 rounded-lg border border-border bg-bg p-1">
+        {playTabs.map(tab => (
+          <button key={tab.id} type="button" aria-pressed={activePlayTab === tab.id}
+            onClick={() => setPlayTab(tab.id)}
+            className={cn("flex-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-semibold",
+              activePlayTab === tab.id ? "bg-accentBg text-textH" : "text-textMuted hover:bg-bg-subtle hover:text-textH")}>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+      <div hidden={activePlayTab !== "attacks"} className={activePlayTab === "attacks" ? "grid gap-2" : "hidden"}>
       <CompactSection title="Ataques e CDs">
         <div className="grid gap-3">
           <SpellcastingHandsWarning character={character} />
@@ -492,6 +471,62 @@ export function MinimalCharacterSheet({
         </div>
       </CompactSection>
 
+      </div>
+      <div hidden={activePlayTab !== "actions"} className={activePlayTab === "actions" ? "min-w-0" : "hidden"}>
+        <MinimalCharacterActions character={character} updateCharacter={updateCharacter} />
+      </div>
+      {magicActions && <div hidden={activePlayTab !== "magic"} className={activePlayTab === "magic" ? "min-w-0" : "hidden"}>{magicActions}</div>}
+      <div hidden={activePlayTab !== "checks"} className={activePlayTab === "checks" ? "grid gap-2" : "hidden"}>
+      <CompactSection title="Atributos">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {ATTRIBUTE_KEYS.map((attribute) => {
+            const effectiveScore = character.getEffectiveAttribute(attribute)
+            const automaticScore =
+              automaticAttributeCharacter.getEffectiveAttribute(attribute)
+
+            return (
+              <CharacterSheetAttributeCard
+                key={attribute}
+                label={attributeShort(attribute)}
+                value={effectiveScore}
+                automaticValue={automaticScore}
+                modifier={formatSigned(character.getEffectiveAbilityCheckBonus(attribute))}
+                onChange={(value) => updateAttribute(attribute, value)}
+                onRoll={(event) => requestD20Roll({
+                  characterId,
+                  label: `Teste de ${attributeShort(attribute)}`,
+                  source: { type: "ability", attribute },
+                  mode: rollModeFromEvent(event.nativeEvent),
+                })}
+              />
+            )
+          })}
+        </div>
+      </CompactSection>
+
+      <CompactSection title="Testes de Resistência">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {SAVING_THROWS.map(({ attribute, label }) => {
+            const proficient = character.isSavingThrowProficient(attribute)
+            return (
+              <CharacterSheetSaveCard
+                key={attribute}
+                label={attributeShort(attribute)}
+                proficient={proficient}
+                bonus={formatSigned(character.getSavingThrowBonus(attribute))}
+                onToggle={() => toggleSavingThrow(attribute)}
+                onRoll={(event) => requestD20Roll({
+                  characterId,
+                  label: `Resistência de ${label}`,
+                  source: { type: "save", attribute },
+                  mode: rollModeFromEvent(event.nativeEvent),
+                })}
+              />
+            )
+          })}
+        </div>
+      </CompactSection>
+
       <CompactSection title="Perícias">
         <CharacterSheetSkillSearch
           query={skillQuery}
@@ -506,7 +541,9 @@ export function MinimalCharacterSheet({
         </CharacterSheetSkillSearch>
       </CompactSection>
 
-      <MinimalCharacterActions character={character} updateCharacter={updateCharacter} />
+      </div>
+      {resources && <div hidden={activePlayTab !== "resources"} className={activePlayTab === "resources" ? "min-w-0" : "hidden"}>{resources}</div>}
+      {conditions && <div hidden={activePlayTab !== "conditions"} className={activePlayTab === "conditions" ? "min-w-0" : "hidden"}>{conditions}</div>}
       <HandItemActionsDialog character={character} state={handDialog} onClose={() => setHandDialog(null)} />
       <WeaponSwapDialog
         open={weaponSwapOpen}

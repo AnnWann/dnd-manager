@@ -12,11 +12,11 @@ export function CharacterSheetLayout({
   configuration: ReactNode
 }) {
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg p-2 shadow-theme-sm">
+    <div className="grid min-w-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-bg p-1.5 shadow-theme-sm">
         <div className="min-w-0 px-1">
           <div className="text-xs font-semibold text-textH">Visualização da ficha</div>
-          <div className="text-[10px] text-textMuted">
+          <div className="hidden text-[10px] text-textMuted lg:block">
             {mode === "play"
               ? "Use a visão de jogo para consultar e alterar o que importa durante a partida."
               : "Use a configuração para ajustar os dados estruturais da ficha."}
