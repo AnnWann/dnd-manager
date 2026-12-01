@@ -18,7 +18,7 @@ export function CustomSystemLayout({ definition, items, role, render }: { defini
   function children(id?: string): ReactNode {
     const leaves = items.filter(item => parent(item.groupId) === id)
     const nested = groups.filter(group => parent(group.parentId) === id)
-    return <>{nested.filter(group => isPresentationItemVisible({key:group.id,...group},role)).map(group => <Group key={group.id} group={group}>{children(group.id)}</Group>)}{leaves.filter(item => isPresentationItemVisible(item,role)).map(item => <div key={item.key} className={item.width === "full" || item.kind === "ability" ? "custom-layout-full min-w-0" : "min-w-0"}>{render(item)}</div>)}</>
+    return <>{nested.filter(group => isPresentationItemVisible({key:group.id,hiddenForPlayer:group.hiddenForPlayer,hiddenForMaster:group.hiddenForMaster},role)).map(group => <Group key={group.id} group={group}>{children(group.id)}</Group>)}{leaves.filter(item => isPresentationItemVisible(item,role)).map(item => <div key={item.key} className={item.width === "full" || item.kind === "ability" ? "custom-layout-full min-w-0" : "min-w-0"}>{render(item)}</div>)}</>
   }
   return <div className="custom-layout-root">{children()}</div>
 }
