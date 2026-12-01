@@ -10,7 +10,10 @@ export const WORLD_FIELDS:Partial<Record<PreparationKind,readonly {key:string;la
  room:[{key:"status",label:"Estado de exploração"},{key:"hazards",label:"Perigos"},{key:"secret",label:"Segredos"}]
 }
 export type PreparationRelation={targetId:string;label:string;notes:string}
-export type PreparationData={tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export type EncounterMember={creatureId:string;quantity:number;side:"ally"|"enemy"|"neutral";hidden:boolean}
+export type EncounterPhase={id:string;title:string;notes:string;members:EncounterMember[]}
+export type PreparedEncounter={sharedInitiative:boolean;addPlayers:boolean;phases:EncounterPhase[]}
+export type PreparationData={encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
 export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId)])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
@@ -32,5 +35,20 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
   if(!Array.isArray(d.relations)||d.relations.length>100)return null
   for(const r of d.relations){if(!r||typeof r!=="object"||typeof r.targetId!=="string"||!r.targetId||r.targetId.length>100||typeof r.label!=="string"||!r.label.trim()||r.label.length>120||typeof r.notes!=="string"||r.notes.length>2000)return null;relations.push({targetId:r.targetId,label:r.label.trim(),notes:r.notes})}
  }
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations}}
+ let encounter:PreparedEncounter|undefined
+ if(d.encounter!==undefined){
+  if(v.kind!=="encounter"||!d.encounter||typeof d.encounter!=="object")return null
+  const x=d.encounter as Record<string,unknown>
+  if(typeof x.sharedInitiative!=="boolean"||typeof x.addPlayers!=="boolean"||!Array.isArray(x.phases)||x.phases.length<1||x.phases.length>30)return null
+  const phases:EncounterPhase[]=[];const ids=new Set<string>()
+  for(const p of x.phases){
+   if(!p||typeof p!=="object"||typeof p.id!=="string"||!p.id||p.id.length>100||ids.has(p.id)||typeof p.title!=="string"||!p.title.trim()||p.title.length>200||typeof p.notes!=="string"||p.notes.length>10000||!Array.isArray(p.members)||p.members.length>100)return null
+   ids.add(p.id);const members:EncounterMember[]=[]
+   for(const m of p.members){if(!m||typeof m!=="object"||typeof m.creatureId!=="string"||!m.creatureId||m.creatureId.length>100||!Number.isInteger(m.quantity)||m.quantity<1||m.quantity>50||!["ally","enemy","neutral"].includes(m.side)||typeof m.hidden!=="boolean")return null;members.push({creatureId:m.creatureId,quantity:m.quantity,side:m.side,hidden:m.hidden})}
+   if(members.reduce((n,m)=>n+m.quantity,0)>200)return null
+   phases.push({id:p.id,title:p.title.trim(),notes:p.notes,members})
+  }
+  encounter={sharedInitiative:x.sharedInitiative,addPlayers:x.addPlayers,phases}
+ }
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{})}}
 }

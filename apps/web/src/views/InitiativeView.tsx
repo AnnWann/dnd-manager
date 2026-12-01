@@ -1,3 +1,5 @@
+import { PreparedEncounterLoader } from "../features/initiative/PreparedEncounterLoader"
+import type { EncounterPhase,PreparedEncounter } from "../shared/campaign/preparation"
 import { Select as SharedSelect } from "../components/ui/Select"
 import {
   ArrowLeft,
@@ -335,6 +337,19 @@ export function InitiativeView() {
     })
   }
 
+  function loadPreparedPhase(phase:EncounterPhase,encounter:PreparedEncounter,first:boolean){
+    if(first&&encounter.addPlayers)addAllPlayers()
+    updateSession(current=>{
+      const entries:Array<Parameters<typeof addInitiativeEntries>[1][number]>=[]
+      for(const member of phase.members){
+        const creature=creatures.find(c=>c.id===member.creatureId)
+        if(!creature)continue
+        entries.push(...createCreatureInitiativeEntries({...creature,defaultSide:member.side},[...current.entries,...entries],{quantity:member.quantity,hidden:member.hidden,sharedInitiative:encounter.sharedInitiative,digitalDiceEnabled,rollHp:!runtime&&current.rollCreatureHp===true}))
+      }
+      return entries.length?addInitiativeEntries(current,entries):current
+    })
+  }
+
   function addCustomEntries(draft: CustomInitiativeEntryDraft) {
     const existingCopies = session.entries.filter(
       (entry) =>
@@ -544,6 +559,7 @@ export function InitiativeView() {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
+      <PreparedEncounterLoader creatures={creatures} onLoad={loadPreparedPhase}/>
       <InitiativeHeader
         round={session.round}
         activeName={activeEntry ? initiativeEntryDisplayName(activeEntry, "master") : undefined}
