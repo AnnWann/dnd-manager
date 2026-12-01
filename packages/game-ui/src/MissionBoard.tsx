@@ -20,10 +20,10 @@ export function MissionBoard<TStatus extends string, TItem>({
   renderItem: (item: TItem, status: TStatus) => ReactNode
 }) {
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-3">
+    <div className="grid min-w-0 items-start gap-2 lg:grid-cols-3">
       {columns.map((column) => (
         <section key={column.status} className="overflow-hidden rounded-xl border border-border bg-bg">
-          <header className="border-b border-border bg-bg-subtle p-4">
+          <header className="border-b border-border bg-bg-subtle p-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 {column.icon}
@@ -35,9 +35,9 @@ export function MissionBoard<TStatus extends string, TItem>({
             </div>
             <p className="mt-1.5 text-xs leading-5 text-textMuted">{column.description}</p>
           </header>
-          <div className="grid gap-3 p-3">
+          <div className="grid gap-2 p-2">
             {column.items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-xs text-textMuted">
+              <div className="rounded-xl border border-dashed border-border px-2 py-4 text-center text-xs text-textMuted">
                 {column.emptyMessage}
               </div>
             ) : column.items.map((item) => (

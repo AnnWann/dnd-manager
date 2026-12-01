@@ -45,6 +45,7 @@ export function CreatureCompendiumPicker({
   const [activeFolder, setActiveFolder] = useState("")
   const [hidden, setHidden] = useState(false)
   const [query, setQuery] = useState("")
+  const [onlySelected,setOnlySelected]=useState(false)
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const alreadyAdded = useMemo(() => new Set(existingCreatureIds), [existingCreatureIds])
   const folders = useMemo(() => creatureFolderPaths([], creatures), [creatures])
@@ -124,7 +125,7 @@ export function CreatureCompendiumPicker({
                 <button type="button" key={folder} onClick={() => { setActiveFolder(folder); setQuery("") }}
                   className="flex items-center gap-3 rounded-xl border border-border bg-bg-subtle px-3 py-3 text-left hover:border-accentBorder hover:bg-accentBg">
                   <Folder className="h-6 w-6 shrink-0 text-accent" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-textH">{creatureFolderLabel(folder)}</span>
+                  <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-textH">{creatureFolderLabel(folder)}</span>
                     <span className="text-xs text-textMuted">{members.length} criatura{members.length === 1 ? "" : "s"} (incluindo subpastas)</span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-textMuted" />
@@ -133,19 +134,20 @@ export function CreatureCompendiumPicker({
             })}
           </div>
         ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={onlySelected} onChange={event=>setOnlySelected(event.target.checked)}/> Mostrar somente selecionadas</label><Button size="sm" variant="secondary" disabled={!selected.length} onClick={()=>setQuantities({})}>Limpar seleção ({selected.length})</Button></div>
         <div className="grid max-h-[42vh] gap-2 overflow-y-auto pr-1">
-          {visibleCreatures.map(creature => {
+          {(onlySelected?selected.map(entry=>entry.creature):visibleCreatures).map(creature => {
             const disabled = !selectable(creature)
             const checked = !disabled && (quantities[creature.id] ?? 0) > 0
             return (
-              <div key={creature.id} className={`flex items-center gap-3 rounded-xl border p-3 ${checked ? "border-accentBorder bg-accentBg" : "border-border bg-bg"} ${disabled ? "opacity-60" : ""}`}>
+              <div key={creature.id} className={`flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-2 ${checked ? "border-accentBorder bg-accentBg" : "border-border bg-bg"} ${disabled ? "opacity-60" : ""}`}>
                 <input type="checkbox" aria-label={`Selecionar ${creature.name}`} disabled={disabled} checked={checked}
                   onChange={event => setQuantities(prev => ({ ...prev, [creature.id]: event.target.checked ? 1 : 0 }))} />
                 {creature.sheetImageUrl ? (
                   <img src={creature.sheetImageUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover object-top" />
                 ) : <FolderOpen className="h-8 w-8 shrink-0 text-textMuted" />}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-textH">{creature.name}</div>
+                  <div className="break-words text-sm font-semibold text-textH">{creature.name}</div>
                   <div className="truncate text-xs text-textMuted">
                     {creature.basicName !== creature.name ? `${creature.basicName} · ` : ""}
                     {creature.unique ? `${creature.initiativeTurns} iniciativa(s)` : creature.category}

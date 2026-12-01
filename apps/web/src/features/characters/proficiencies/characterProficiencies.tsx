@@ -214,7 +214,7 @@ export function CharacterProficienciesTab({
         updateCharacter={updateCharacter}
       />
 
-      <section className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
+      <section className="rounded-lg border border-border bg-bg p-2 shadow-theme-sm">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
             <h2 className="text-base font-semibold text-textH">
@@ -270,7 +270,7 @@ export function CharacterProficienciesTab({
       </section>
 
       {groupedProficiencies.length > 0 ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
           {groupedProficiencies.map(({ category, entries }) => (
             <ProficiencyGroup
               key={category.value}
@@ -359,7 +359,7 @@ function OccupiedHandsSpellcastingProficiency({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
+    <section className="rounded-lg border border-border bg-bg p-2 shadow-theme-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-subtle text-accent">
@@ -410,7 +410,7 @@ function ProficiencyGroup({
   onRemove: (proficiencyId: string) => void
 }) {
   return (
-    <section className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
+    <section className="rounded-lg border border-border bg-bg p-2 shadow-theme-sm">
       <div className="mb-3">
         <h3 className="text-sm font-semibold text-textH">
           {category.label}
@@ -425,16 +425,16 @@ function ProficiencyGroup({
         {entries.map(({ proficiency, source, sourceName }) => (
           <div
             key={`${source}:${proficiency.id}`}
-            className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border border-border bg-bg-subtle px-3 py-2.5"
+            className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border border-border bg-bg-subtle px-2 py-1.5"
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="truncate text-sm font-medium text-textH">
+                <div className="break-words text-sm font-medium text-textH">
                   {getProficiencyDisplayName(proficiency)}
                 </div>
 
                 {source === "race" || source === "ability" ? (
-                  <span className="rounded-full bg-accentBg px-2 py-0.5 text-[10px] font-semibold text-accent">
+                  <span className="rounded-full game-state-info border px-2 py-0.5 text-[10px] font-semibold">
                     {source === "race" ? "Raça" : sourceName || "Habilidade"}
                   </span>
                 ) : null}

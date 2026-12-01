@@ -335,7 +335,7 @@ export function PartyInventoryView() {
               <span className="text-xs">{depot.accessible ? "Acessível" : "Indisponível"} · {depot.items.length} item(ns){depot.accessible && depot.useForDailySupplies ? " · Suprimentos" : ""}</span>
             </button>)}
           </div>
-          {isMaster ? <>
+          {isMaster ? <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">Gerenciar depósitos</summary><div className="mt-2 grid gap-2">
             <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); addDepot() }}>
               <Input aria-label="Nome do novo depósito" maxLength={80} placeholder="Ex.: Casa em Luskan, Carroça, Navio…" value={newDepotName} onChange={event => setNewDepotName(event.target.value)} />
               <button type="submit" disabled={!newDepotName.trim() || Boolean(runtime && runtime.status !== "connected")} className="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Criar depósito</button>
@@ -350,7 +350,7 @@ export function PartyInventoryView() {
               <input type="checkbox" checked={selectedDepot.useForDailySupplies} onChange={event => patchDepot({ useForDailySupplies: event.target.checked })} />
               Usar este estoque no consumo diário e nos descansos, enquanto acessível
             </label>
-          </> : selectedDepot.description ? <p className="text-xs text-textMuted">{selectedDepot.description}</p> : null}
+          </div></details> : selectedDepot.description ? <p className="text-xs text-textMuted">{selectedDepot.description}</p> : null}
         </CardContent>
       </Card>
 
@@ -369,7 +369,7 @@ export function PartyInventoryView() {
 
         <CardContent className="grid gap-4">
           {canEditInventoryAccessible ? (
-            <label className="grid gap-1.5 rounded-xl border border-border bg-bg-subtle p-3">
+            <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">Permissões de acesso</summary><label className="grid gap-1.5 rounded-lg border border-border bg-bg-subtle p-2">
               <span className="text-xs font-semibold text-textH">
                 Acesso dos jogadores
               </span>
@@ -393,11 +393,11 @@ export function PartyInventoryView() {
                 consumir itens e suprimentos daqui. Descansos usam apenas o
                 inventário pessoal se nenhum estoque acessível estiver selecionado para suprimentos.
               </span>
-            </label>
+            </label></details>
           ) : null}
 
           {canUseSharedInventory ? (
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
               <SummaryCard
                 label="Itens diferentes"
                 value={String(partyInventory.length)}
@@ -447,8 +447,23 @@ export function PartyInventoryView() {
         {partyInventory.map(item => <div key={item.id} className="rounded-xl border border-border p-3 text-sm text-textH">{item.name} · ×{item.quantity ?? 1}</div>)}
         {!partyInventory.length ? <p className="text-xs text-textMuted">Depósito vazio.</p> : null}
       </CardContent></Card> : null}
-      <>
-      <Card>
+      <div className="w-full min-w-0 max-w-full overflow-hidden">
+        {canUseSharedInventory ? <InventoryEditor
+          title={selectedDepot.name}
+          description={hasCapacity
+            ? `Peso compartilhado: ${formatNumber(totalWeight)} de ${formatNumber(carryCapacity)}.`
+            : `Peso compartilhado: ${formatNumber(totalWeight)}. A capacidade ainda não foi definida pelo mestre.`}
+          items={partyInventory}
+          emptyMessage="O inventário do grupo não possui outros itens."
+          onAddItem={addItem}
+          onUpdateItem={updateItem}
+          onRemoveItem={removeItem}
+          onConsumeItem={consumePartyItem}
+          onTransferItem={setTransferringItem}
+          transferLabel="Transferir item"
+        /> : null}
+      </div>
+      <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-sm font-semibold text-textH">Transporte e autonomia de suprimentos</summary><div className="mt-2 grid gap-2">      <Card>
         <CardHeader>
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-textH">
             <Truck className="h-4 w-4 shrink-0 text-accent" />
@@ -474,7 +489,7 @@ export function PartyInventoryView() {
               <span className="text-[11px] leading-4 text-textMuted">Use 0 enquanto a capacidade ainda não estiver definida.</span>
             </label>
           ) : (
-            <div className="rounded-xl border border-border bg-bg-subtle p-3 text-sm text-text">
+            <div className="rounded-lg border border-border bg-bg-subtle p-2 text-sm text-text">
               {hasCapacity
                 ? `O mestre definiu a capacidade como ${formatNumber(carryCapacity)}.`
                 : "O mestre ainda não definiu a capacidade do transporte."}
@@ -535,7 +550,7 @@ export function PartyInventoryView() {
             {dailyConsumptionNotice ? <p role="status" className="text-xs text-textH">{dailyConsumptionNotice}</p> : null}
           </div> : null}
           {canEditAdditionalSupplyConsumption && supplySettings.enabled ? (
-            <div className="rounded-xl border border-border bg-bg-subtle p-3">
+            <div className="rounded-lg border border-border bg-bg-subtle p-2">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-textH">
@@ -569,7 +584,7 @@ export function PartyInventoryView() {
 
           {supplySettings.enabled ? (
             <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {supplySettings.food.enabled ? (
                   <SupplyMetric
                     label={`${supplySettings.food.label} disponível`}
@@ -654,7 +669,7 @@ export function PartyInventoryView() {
                 return (
                   <div
                     key={consumer.characterId}
-                    className="min-w-0 rounded-xl border border-border bg-bg-subtle p-3"
+                    className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2"
                   >
                     <div className="truncate text-sm font-semibold text-textH">
                       {consumer.name}
@@ -718,25 +733,7 @@ export function PartyInventoryView() {
         </CardContent>
       </Card>
 
-      <div className="w-full min-w-0 max-w-full overflow-hidden">
-        {canUseSharedInventory ? <InventoryEditor
-          title={selectedDepot.name}
-          description={hasCapacity
-            ? `Peso compartilhado: ${formatNumber(totalWeight)} de ${formatNumber(carryCapacity)}.`
-            : `Peso compartilhado: ${formatNumber(totalWeight)}. A capacidade ainda não foi definida pelo mestre.`}
-          items={partyInventory}
-          emptyMessage="O inventário do grupo não possui outros itens."
-          onAddItem={addItem}
-          onUpdateItem={updateItem}
-          onRemoveItem={removeItem}
-          onConsumeItem={consumePartyItem}
-          onTransferItem={setTransferringItem}
-          transferLabel="Transferir item"
-        /> : null}
-      </div>
-
-
-      </>
+</div></details>
 
       <TransferItemDialog
         open={canUseSharedInventory && transferringItem !== null}
@@ -754,7 +751,7 @@ export function PartyInventoryView() {
 
 function SummaryCard({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
   return (
-    <div className={danger ? "min-w-0 rounded-xl border border-danger bg-dangerBg p-3" : "min-w-0 rounded-xl border border-border bg-bg-subtle p-3"}>
+    <div className={danger ? "min-w-0 rounded-xl border border-danger bg-dangerBg p-3" : "min-w-0 rounded-lg border border-border bg-bg-subtle p-2"}>
       <div className="break-words text-[10px] font-semibold uppercase tracking-wide text-textMuted">{label}</div>
       <div className={danger ? "mt-1 break-words text-base font-semibold text-danger" : "mt-1 break-words text-base font-semibold text-textH"}>{value}</div>
     </div>
@@ -763,7 +760,7 @@ function SummaryCard({ label, value, danger = false }: { label: string; value: s
 
 function SupplyMetric({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-bg-subtle p-3">
+    <div className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2">
       <div className="break-words text-[10px] font-semibold uppercase tracking-wide text-textMuted">{label}</div>
       <div className="mt-1 break-words text-lg font-bold text-textH">{value}</div>
       <div className="mt-1 break-words text-[11px] leading-4 text-textMuted">{detail}</div>

@@ -10,12 +10,12 @@ export function CreaturePortraitCard({ name, imageUrl, onOpen, children, actions
   actions?: ReactNode
 }) {
   const content = <>
-    <div className="aspect-[16/9] w-full overflow-hidden border-b border-border bg-bg-subtle">
+    <div className="aspect-[16/7] w-full overflow-hidden border-b border-border bg-bg-subtle">
       {imageUrl ? <img src={imageUrl} alt={name} className="h-full w-full object-contain object-center" />
         : <div className="flex h-full items-center justify-center"><FileImage className="h-10 w-10 text-textMuted" /></div>}
     </div>
-    <div className="grid gap-3 p-4">
-      <h2 className="font-heading text-base font-semibold text-textH">{name}</h2>
+    <div className="grid min-w-0 gap-2 p-2">
+      <h2 className="break-words font-heading text-base font-semibold text-textH">{name}</h2>
       {children}
     </div>
   </>

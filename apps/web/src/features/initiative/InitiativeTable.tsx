@@ -80,11 +80,11 @@ function TableEntryRows({
       <tr
         className={[
           "border-t border-border transition-colors",
-          active ? "bg-accentBg" : "hover:bg-bg-subtle",
+          active ? "bg-accentBg ring-1 ring-inset ring-accentBorder" : "hover:bg-bg-subtle",
           entry.defeated ? "opacity-55" : "",
         ].join(" ")}
       >
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           <div className="flex items-center gap-2">
             {onSelectEntry ? (
               <input
@@ -103,15 +103,15 @@ function TableEntryRows({
           )}
           </div>
         </td>
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           {readOnly ? <span className="font-semibold text-textH">{entry.initiative}</span> : (
             <InitiativeEditor entry={entry} started={started} patchEntry={patchEntry} />
           )}
         </td>
-        <td className="px-3 py-3">
-          <EntryIdentity entry={entry} onOpen={canOpen ? () => onOpen(entry.id) : undefined} showTemporaryHp={showPrivateStats} viewer={readOnly ? "player" : "master"} />
+        <td className="px-2 py-2">
+          <EntryIdentity entry={entry} onOpen={canOpen ? () => onOpen(entry.id) : undefined} showTemporaryHp={showPrivateStats} viewer={readOnly ? "player" : "master"} />{!readOnly && <span className={`text-[10px] font-medium ${entry.side==="enemy"?"text-danger":entry.side==="ally"?"text-success":"text-textMuted"}`}>{entry.defeated?"Derrotado":entry.side==="enemy"?"Inimigo":entry.side==="ally"?"Aliado":"Neutro"}</span>}
         </td>
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           {showPrivateStats ? (
             <div className="grid gap-2">
               {readOnly ? (
@@ -121,6 +121,7 @@ function TableEntryRows({
               ) : (
                 <HitPointEditor entry={entry} patchEntry={patchEntry} />
               )}
+              {!readOnly && entry.currentHp !== undefined && entry.maxHp !== undefined && entry.maxHp > 0 && <div className="h-1.5 overflow-hidden rounded-full bg-bg-subtle" aria-hidden="true"><div className={`h-full ${entry.currentHp/entry.maxHp<=.25?"bg-danger":entry.currentHp/entry.maxHp<=.5?"bg-warning":"bg-success"}`} style={{width:`${Math.max(0,Math.min(100,entry.currentHp/entry.maxHp*100))}%`}}/></div>}
               {!readOnly && onHpAction ? (
                 <div className="flex gap-1">
                   <Button size="sm" variant="danger" title="Aplicar dano" disabled={entry.currentHp === undefined} onClick={() => onHpAction(entry.id, "damage")}>
@@ -141,12 +142,12 @@ function TableEntryRows({
             </div>
           ) : <span className="text-textMuted">—</span>}
         </td>
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           {showPrivateStats ? (
             readOnly ? <span className="font-semibold text-textH">{entry.armorClass ?? "—"}</span> : <ArmorClassEditor entry={entry} patchEntry={patchEntry} />
           ) : <span className="text-textMuted">—</span>}
         </td>
-        <td className="max-w-sm px-3 py-3">
+        <td className="max-w-sm px-2 py-2">
           {readOnly ? (
             <div className="flex flex-wrap gap-1.5">
               {entry.conditions.map((condition) => (
@@ -159,10 +160,10 @@ function TableEntryRows({
             <ConditionChips entry={entry} onAdd={() => onCondition(entry.id)} onRemove={(conditionId) => onRemoveCondition(entry.id, conditionId)} />
           )}
         </td>
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           {readOnly ? null : <TradeControls entry={entry} onTrade={onTrade} canTrade={canTrade} />}
         </td>
-        <td className="px-3 py-3">
+        <td className="px-2 py-2">
           {!readOnly ? <div className="flex justify-end gap-1">
             {entry.sourceType !== "character" ? <InitiativeVisibilityButton entry={entry} onChange={hidden => patchEntry(entry.id, { hidden })} /> : null}
             {onRename ? (

@@ -172,9 +172,10 @@ export function CreatureQuickSheet({
 }
 
 function QuickSheetSummary({ data, compact = false, onRestoreSpellSlot }: Pick<CreatureQuickSheetProps, "data" | "compact" | "onRestoreSpellSlot">) {
+  const [tab,setTab]=useState<"actions"|"spells"|"details"|"all">("all")
   return (
     <div className="grid gap-4">
-      <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}`}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] gap-1.5">
         <StatCard
           label="Iniciativa"
           value={signed(data.initiativeBonus)}
@@ -207,6 +208,7 @@ function QuickSheetSummary({ data, compact = false, onRestoreSpellSlot }: Pick<C
         <StatCard label="ND" value={data.challengeRating || "—"} />
       </div>
 
+      {data.currentHp !== undefined && data.maxHp !== undefined && data.maxHp>0 && <div className="h-2 overflow-hidden rounded-full bg-bg-subtle" aria-label={`Pontos de vida ${data.currentHp} de ${data.maxHp}`}><div className={`h-full ${data.currentHp/data.maxHp<=.25?"bg-danger":data.currentHp/data.maxHp<=.5?"bg-warning":"bg-success"}`} style={{width:`${Math.max(0,Math.min(100,data.currentHp/data.maxHp*100))}%`}}/></div>}
       {data.abilityScores ? (
         <div className={`grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6"}`}>
           {ATTRIBUTE_ORDER.map((attribute) => {
@@ -261,8 +263,10 @@ function QuickSheetSummary({ data, compact = false, onRestoreSpellSlot }: Pick<C
         />
       ) : null}
 
+      <nav className="flex flex-wrap gap-1 border-b border-border pb-1" aria-label="Seções da criatura">{(["all","actions","spells","details"] as const).filter(value=>value!=="spells"||data.spellcasting).map(value=><button key={value} type="button" aria-pressed={tab===value} onClick={()=>setTab(value)} className={`rounded-md px-2 py-2 text-xs font-medium ${tab===value?"game-selected":"text-textMuted hover:bg-bg-subtle"}`}>{({all:"Completa",actions:"Habilidades e ações",spells:"Magias",details:"Defesas e perícias"})[value]}</button>)}</nav>
+      {(tab==="all"||tab==="details") && <>
       {data.damageAffinities?.length ? (
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+        <section className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2">
           <div className="mb-2 text-sm font-semibold text-textH">Defesas de dano</div>
           <div className="flex flex-wrap gap-2">
             {data.damageAffinities.map((rule, index) => (
@@ -314,7 +318,8 @@ function QuickSheetSummary({ data, compact = false, onRestoreSpellSlot }: Pick<C
         <OptionalInfo title="Idiomas" content={data.languages} />
       </div>
 
-      {data.spellcasting ? (
+      </>}
+      {(tab==="all"||tab==="spells") && data.spellcasting ? (
         <CreatureSpellcastingSection
           spellcasting={data.spellcasting}
           saveDc={data.spellSaveDc}
@@ -325,7 +330,7 @@ function QuickSheetSummary({ data, compact = false, onRestoreSpellSlot }: Pick<C
         />
       ) : null}
 
-      {data.sections
+      {(tab==="all"||tab==="actions") && data.sections
         .filter(sectionHasContent)
         .map((section) =>
           section.entries?.length ? (
@@ -396,7 +401,7 @@ function CreatureSpellcastingSection({
     .sort(([left], [right]) => Number(left) - Number(right))
 
   return (
-    <section className="rounded-xl border border-border bg-bg-subtle p-4">
+    <section className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-textH">Conjuração</h4>
@@ -766,7 +771,7 @@ function FeatureSection({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-bg-subtle p-4">
+    <section className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2">
       <h4 className="text-sm font-semibold text-textH">{title}</h4>
       <div className="mt-3 grid gap-2">
         {entries.map((entry) => (
@@ -960,7 +965,7 @@ function CreatureRollList({
   rollContext: CreatureQuickSheetRollContext
 }) {
   return (
-    <section className="rounded-xl border border-border bg-bg-subtle p-4">
+    <section className="min-w-0 rounded-lg border border-border bg-bg-subtle p-2">
       <div className="mb-2 text-sm font-semibold text-textH">{title}</div>
       <div className="flex flex-wrap gap-2">
         {entries.map((entry) => (

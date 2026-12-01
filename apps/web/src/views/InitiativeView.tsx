@@ -543,7 +543,7 @@ export function InitiativeView() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-2">
       <InitiativeHeader
         round={session.round}
         activeName={activeEntry ? initiativeEntryDisplayName(activeEntry, "master") : undefined}
@@ -558,7 +558,7 @@ export function InitiativeView() {
         onClear={clearCombat}
       />
 
-      <section className="grid gap-4 xl:grid-cols-2">
+      <details className="rounded-lg border border-border bg-bg p-2" open={!session.started}><summary className="cursor-pointer text-sm font-semibold text-textH">Preparar combate · adicionar participantes</summary><div className="mt-2 grid gap-2">      <section className="grid gap-4 xl:grid-cols-2">
         <div className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-textH">
@@ -694,7 +694,8 @@ export function InitiativeView() {
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
+</div></details>
+      <details className="rounded-lg border border-border bg-bg p-2" open={selectedEntryIds.size>0}><summary className="cursor-pointer text-sm font-semibold text-textH">Ações em massa · {selectedEntryIds.size} selecionados</summary>      <section className="rounded-xl border border-border bg-bg p-4 shadow-theme-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-textH">Ações em massa</div>
@@ -747,49 +748,10 @@ export function InitiativeView() {
         ) : null}
       </section>
 
-      <section className="grid gap-3 rounded-xl border border-border bg-bg p-4 shadow-theme-sm md:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
-          <div className="text-sm font-semibold text-textH">Saves de morte na iniciativa</div>
-          <p className="mt-1 text-xs text-textMuted">
-            Personagens em 0 PV ficam como Caídos; criaturas não-jogadoras são marcadas como derrotadas automaticamente.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <SharedSelect
-            className={selectClassName}
-            value={session.deathSaveVisibility}
-            onChange={(event) =>
-              updateSession((current) => ({
-                ...current,
-                deathSaveVisibility: event.target.value as typeof current.deathSaveVisibility,
-                updatedAt: Date.now(),
-              }))
-            }
-          >
-            <option value="masterOnly">Oculto dos jogadores</option>
-            <option value="owner">Visível apenas ao dono</option>
-            <option value="everyone">Visível para todos</option>
-          </SharedSelect>
-          <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3 text-xs text-textH">
-            <input
-              type="checkbox"
-              checked={session.deathSaveOwnerCanEdit}
-              onChange={(event) =>
-                updateSession((current) => ({
-                  ...current,
-                  deathSaveOwnerCanEdit: event.target.checked,
-                  updatedAt: Date.now(),
-                }))
-              }
-            />
-            Dono pode editar
-          </label>
-        </div>
-      </section>
-
-      <div className={`grid items-start gap-4 ${inspectorCollapsed ? "grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_26rem]"}`}>
+</details>
+      <div className={`grid min-w-0 items-start gap-2 ${inspectorCollapsed ? "grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]"}`}>
         <section className="min-w-0 rounded-xl border border-border bg-bg shadow-theme-sm">
-          <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="sticky top-0 z-10 flex flex-col gap-2 rounded-t-xl border-b border-border bg-bg p-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="text-sm font-semibold text-textH">
@@ -805,7 +767,7 @@ export function InitiativeView() {
                 A ficha à direita acompanha o turno; clique em outro participante para inspecioná-lo ou fixe a ficha.
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-semibold text-accent">Rodada {session.round}</span>
               <Button size="icon" title="Turno anterior" onClick={() => updateSession(rewindInitiativeTurn)} disabled={!session.started}>
                 <ArrowLeft className="h-4 w-4" />
               </Button>
@@ -845,6 +807,48 @@ export function InitiativeView() {
         ) : null}
       </div>
 
+
+      <details className="rounded-lg border border-border bg-bg p-2"><summary className="cursor-pointer text-sm font-semibold text-textH">Configurações de combate</summary>      <section className="grid gap-3 rounded-xl border border-border bg-bg p-4 shadow-theme-sm md:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <div className="text-sm font-semibold text-textH">Saves de morte na iniciativa</div>
+          <p className="mt-1 text-xs text-textMuted">
+            Personagens em 0 PV ficam como Caídos; criaturas não-jogadoras são marcadas como derrotadas automaticamente.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SharedSelect
+            className={selectClassName}
+            value={session.deathSaveVisibility}
+            onChange={(event) =>
+              updateSession((current) => ({
+                ...current,
+                deathSaveVisibility: event.target.value as typeof current.deathSaveVisibility,
+                updatedAt: Date.now(),
+              }))
+            }
+          >
+            <option value="masterOnly">Oculto dos jogadores</option>
+            <option value="owner">Visível apenas ao dono</option>
+            <option value="everyone">Visível para todos</option>
+          </SharedSelect>
+          <label className="flex h-10 items-center gap-2 rounded-lg border border-border bg-bg px-3 text-xs text-textH">
+            <input
+              type="checkbox"
+              checked={session.deathSaveOwnerCanEdit}
+              onChange={(event) =>
+                updateSession((current) => ({
+                  ...current,
+                  deathSaveOwnerCanEdit: event.target.checked,
+                  updatedAt: Date.now(),
+                }))
+              }
+            />
+            Dono pode editar
+          </label>
+        </div>
+      </section>
+
+</details>
       {bulkConditionOpen && selectedEntryIds.size ? (
         <ConditionDialog
           targetName={`${selectedEntryIds.size} participantes`}

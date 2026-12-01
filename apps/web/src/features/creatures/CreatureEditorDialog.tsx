@@ -68,6 +68,7 @@ export function CreatureEditorDialog({
   onSave,
 }: CreatureEditorDialogProps) {
   const [draft, setDraft] = useState(() => normalizeCompendiumCreature(creature))
+  const [section,setSection]=useState(0)
   const [uploading, setUploading] = useState(false)
   const [jsonOpen, setJsonOpen] = useState(false)
   const [jsonText, setJsonText] = useState("")
@@ -197,8 +198,8 @@ export function CreatureEditorDialog({
       onClose={onClose}
       className="max-w-5xl"
     >
-      <div className="grid gap-5">
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+      <div className="grid gap-2"><nav aria-label="Seções da criatura" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-bg-elevated py-2">{["Identidade","Combate","Defesas e perícias","Magias","Habilidades e ações","Notas","Importar JSON"].map((label,index)=><button key={label} type="button" aria-pressed={section===index} onClick={()=>setSection(index)} className={`rounded-md px-3 py-2 text-xs font-medium ${section===index?"game-selected":"text-textMuted hover:bg-bg-subtle"}`}>{label}</button>)}</nav>
+        <div hidden={section!==6}>        <section className="rounded-xl border border-border bg-bg-subtle p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-sm font-semibold text-textH">
@@ -282,7 +283,8 @@ export function CreatureEditorDialog({
           ) : null}
         </section>
 
-        <section className="grid gap-4 rounded-xl border border-border bg-bg-subtle p-4 lg:grid-cols-[240px_1fr]">
+</div>
+        <div hidden={section!==0}>        <section className="grid gap-4 rounded-xl border border-border bg-bg-subtle p-4 lg:grid-cols-[240px_1fr]">
           <div className="grid content-start gap-3">
             <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-bg">
               {draft.sheetImageUrl ? (
@@ -547,7 +549,8 @@ export function CreatureEditorDialog({
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+</div>
+        <div hidden={section!==1}>        <section className="rounded-xl border border-border bg-bg-subtle p-4">
           <SectionTitle
             title="Combate"
             description="Valores usados ao adicionar a criatura à iniciativa."
@@ -606,7 +609,8 @@ export function CreatureEditorDialog({
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+</div>
+        <div hidden={section!==2}>        <section className="rounded-xl border border-border bg-bg-subtle p-4">
           <SectionTitle title="Referência rápida" />
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <TextInput
@@ -649,12 +653,14 @@ export function CreatureEditorDialog({
           </div>
         </section>
 
-        <CreatureSpellcastingEditor
+</div>
+        <div hidden={section!==3}>        <CreatureSpellcastingEditor
           creature={draft}
           onChange={(spellcasting) => patch({ spellcasting })}
         />
 
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+</div>
+        <div hidden={section!==4}>        <section className="rounded-xl border border-border bg-bg-subtle p-4">
           <SectionTitle
             title="Habilidades e ações"
             description="Adicione cada traço, ação ou reação separadamente, com nome e descrição próprios."
@@ -675,7 +681,8 @@ export function CreatureEditorDialog({
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-bg-subtle p-4">
+</div>
+        <div hidden={section!==5}>        <section className="rounded-xl border border-border bg-bg-subtle p-4">
           <SectionTitle
             title="Notas de combate"
             description="Observações gerais que não representam uma habilidade independente."
@@ -686,9 +693,10 @@ export function CreatureEditorDialog({
             onChange={(event) => patch({ combatNotes: event.target.value })}
           />
         </section>
+</div>
       </div>
 
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="sticky bottom-0 z-10 mt-3 flex justify-end gap-2 border-t border-border bg-bg-elevated py-2">
         <Button onClick={onClose}>Cancelar</Button>
         <Button variant="primary" onClick={save} disabled={!draft.name.trim()}>
           Salvar criatura

@@ -72,7 +72,7 @@ export function SpellLibraryView({
   const [saveFilter, setSaveFilter] = useState<BooleanFilter>("all")
   const [castingTimeFilter, setCastingTimeFilter] = useState<CastingTimeFilter>("all")
   const [sortMode, setSortMode] = useState<SortMode>("level-name")
-  const [advancedOpen, setAdvancedOpen] = useState(true)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [creatorOpen, setCreatorOpen] = useState(false)
   const [editingSpell, setEditingSpell] = useState<Spell | null>(null)
   const [viewingSpell, setViewingSpell] = useState<Spell | null>(null)
@@ -508,7 +508,7 @@ export function SpellLibraryView({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             <Input value={query} placeholder="Nome, descrição, escola..." onChange={(event) => setQuery(event.target.value)} />
             <FilterSelect value={sourceFilter} onChange={setSourceFilter}>
               <option value="all">Todas as origens</option>
@@ -532,7 +532,7 @@ export function SpellLibraryView({
           </div>
 
           {advancedOpen ? (
-            <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
               <FilterSelect value={classFilter} onChange={setClassFilter}>
                 <option value="all">Todas as classes</option>
                 {SPELL_CLASS_OPTIONS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
