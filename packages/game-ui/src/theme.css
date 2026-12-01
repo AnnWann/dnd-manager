@@ -478,7 +478,9 @@
 }
 
 /* Shared responsive layout containers; available panel width drives wrapping. */
-.custom-layout-root { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:8px; align-items:start; container-type:inline-size; min-width:0; }
+.custom-layout-root { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; container-type:inline-size; min-width:0; }
+.custom-layout-root > * { flex:1 1 12rem; min-width:0; }
+.custom-layout-root > .custom-layout-full { flex:0 0 100%; }
 .custom-layout-full { grid-column:1/-1; min-width:0; }
 .custom-layout-children { min-width:0; }
 .custom-layout-row { display:flex; flex-wrap:wrap; }
@@ -500,3 +502,16 @@ button.game-state-success:hover,button.game-state-danger:hover,button.game-state
 /* Spell metadata follows available card width rather than viewport width. */
 .spell-card-metadata { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:2px 12px; margin:0; }
 .spell-card-metadata dd { margin:0; }
+
+/* Group width is independent from the layout of its children. */
+.custom-layout-root > .custom-layout-group,.custom-layout-row > .custom-layout-group { flex:0 0 var(--group-basis,100%); max-width:100%; }
+.custom-layout-width-full { --group-basis:100%; grid-column:1/-1; }
+.custom-layout-width-half { --group-basis:calc((100% - 8px)/2); }
+.custom-layout-width-third { --group-basis:calc((100% - 16px)/3); }
+.custom-layout-width-twoThirds { --group-basis:calc((200% - 8px)/3); }
+.custom-layout-root > .custom-layout-width-auto,.custom-layout-row > .custom-layout-width-auto { flex:1 1 12rem; }
+.custom-layout-column > .custom-layout-group { width:100%; }
+.custom-layout-column > div { width:100%; }
+.custom-layout-group { container-type:inline-size; }
+.custom-layout-grid > .custom-layout-width-full,.custom-layout-auto > .custom-layout-width-full { grid-column:1/-1; }
+@container (max-width:560px) { .custom-layout-root > .custom-layout-group,.custom-layout-row > .custom-layout-group { flex-basis:100%; } .custom-layout-responsive > .custom-layout-group { grid-column:1/-1; width:100%; } }
