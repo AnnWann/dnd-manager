@@ -118,7 +118,7 @@ export function CharacterResourcePanel({ character, updateCharacter }: Props) {
 
   const hasSpells = Object.values(slots).some(slot => slot && slot.max > 0) || Boolean(pact?.max) || customSlots.length > 0
   const hasClassResources = sorcery.max > 0 || Boolean(ki?.max) || Boolean(channel?.max)
-  if (!hasSpells && !hasClassResources && !pools.size && !itemSpellPools.length && !ownSpellPools.length) return null
+  if (!hasSpells && !hasClassResources && !pools.size && !itemSpellPools.length && !ownSpellPools.length && !(character.get("sheet").customSystems ?? []).some(state => state.enabled !== false)) return null
 
   return <section className="rounded-xl border border-border bg-bg p-3 shadow-theme-sm">
     <h2 className="text-xs font-semibold uppercase tracking-wide text-textH">Recursos</h2>

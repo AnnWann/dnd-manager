@@ -92,6 +92,7 @@ export function CustomSystemsTabWithLibrary({
   const definitions = useCustomSystemDefinitions()
   const states = (character.get('sheet').customSystems ?? []) as CharacterCustomSystemState[]
   const [open, setOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState("")
   const allowedIds = useMemo(
     () => (systemIds ? new Set(systemIds) : undefined),
     [systemIds],
@@ -103,6 +104,7 @@ export function CustomSystemsTabWithLibrary({
   )
 
   if (!activeStates.length) return null
+  const activeId = activeStates.some(state => state.systemId === selectedId) ? selectedId : activeStates[0].systemId
 
   const installedDefinitions = definitions.filter((definition) =>
     activeStates.some((state) => state.systemId === definition.id),
@@ -127,7 +129,8 @@ export function CustomSystemsTabWithLibrary({
         </div>
       ) : null}
 
-      {activeStates.map((state) => (
+      {activeStates.length > 1 && <nav aria-label="Sistemas personalizados" className="flex flex-wrap gap-1 rounded-lg border border-border bg-bg p-1">{activeStates.map(state => <button key={state.systemId} type="button" aria-pressed={activeId === state.systemId} onClick={() => setSelectedId(state.systemId)} className={`rounded-md px-3 py-2 text-xs font-semibold ${activeId === state.systemId ? "bg-accentBg text-textH" : "text-textMuted hover:bg-bg-subtle"}`}>{definitions.find(definition => definition.id === state.systemId)?.name ?? "Sistema"}</button>)}</nav>}
+      {activeStates.filter(state => state.systemId === activeId).map((state) => (
         <div
           key={state.systemId}
           className="[&>div]:!grid-cols-1 [&>div>aside]:hidden"

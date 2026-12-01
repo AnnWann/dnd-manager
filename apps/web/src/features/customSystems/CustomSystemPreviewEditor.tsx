@@ -1,3 +1,4 @@
+import { EntityAppearanceEditor } from "../../components/ui/EntityAppearanceEditor"
 import { Select as SharedSelect } from "../../components/ui/Select"
 import { useMemo, useState } from 'react'
 import {
@@ -41,21 +42,19 @@ export function CustomSystemPreviewEditor({
   function move(index: number, direction: -1 | 1) {
     const target = index + direction
     if (target < 0 || target >= resolved.length) return
-    const next = resolved.map(({ key, hiddenForMaster, hiddenForPlayer }) => ({ key, hiddenForMaster, hiddenForPlayer }))
+    const next = resolved.map(({ key, hiddenForMaster, hiddenForPlayer, width, visual, appearance }) => ({ key, hiddenForMaster, hiddenForPlayer, width, visual, appearance }))
     ;[next[index], next[target]] = [next[target], next[index]]
     commit(next)
   }
 
   function toggleVisibility(index: number) {
-    const next = resolved.map(({ key, hiddenForMaster, hiddenForPlayer }, current) => {
-      if (current !== index) return { key, hiddenForMaster, hiddenForPlayer }
-      return role === 'master'
-        ? { key, hiddenForPlayer, hiddenForMaster: !hiddenForMaster }
-        : { key, hiddenForMaster, hiddenForPlayer: !hiddenForPlayer }
-    })
+    const next = resolved.map(({ kind, id, name, ...item }, current) => current !== index ? item : role === "master" ? { ...item, hiddenForMaster: !item.hiddenForMaster } : { ...item, hiddenForPlayer: !item.hiddenForPlayer })
     commit(next)
   }
 
+  function patchItem(key: string, patch: Partial<CustomSystemPresentationItem>) {
+    commit(resolved.map(({ kind, id, name, ...item }) => item.key === key ? { ...item, ...patch } : item))
+  }
   function reset() {
     if (!window.confirm('Restaurar a ordem padrão e tornar todos os itens visíveis para jogador e mestre?')) return
     setDraft({ ...draft, presentation: undefined })
@@ -91,7 +90,7 @@ export function CustomSystemPreviewEditor({
             {resolved.map((item, index) => {
               const itemVisible = isPresentationItemVisible(item, role)
               return (
-                <article key={item.key} className={`flex items-center gap-2 rounded-lg border p-2 ${itemVisible ? 'border-border' : 'border-dashed border-border opacity-60'}`}>
+                <article key={item.key} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${itemVisible ? 'border-border' : 'border-dashed border-border opacity-60'}`}>
                   <GripVertical className="h-4 w-4 shrink-0 text-text" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-textH">{item.name}</div>
@@ -104,6 +103,7 @@ export function CustomSystemPreviewEditor({
                       {itemVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                     </IconButton>
                   </div>
+                  {item.kind !== "ability" && <details className="w-full text-xs text-textMuted"><summary className="cursor-pointer">Apresentação</summary><div className="mt-2 grid gap-2"><label>Largura<SharedSelect value={item.width ?? "compact"} onChange={event => patchItem(item.key, { width: event.target.value as CustomSystemPresentationItem["width"] })}><option value="compact">Compacta</option><option value="full">Completa</option></SharedSelect></label>{item.kind === "resource" && <label>Indicador<SharedSelect value={item.visual ?? "auto"} onChange={event => patchItem(item.key, { visual: event.target.value as CustomSystemPresentationItem["visual"] })}><option value="auto">Automático</option><option value="number">Somente número</option><option value="progress">Barra</option><option value="charges">Cargas</option></SharedSelect></label>}<EntityAppearanceEditor value={item.appearance} onChange={appearance => patchItem(item.key, { appearance })} fallback={item.kind === "resource" ? "zap" : "sparkles"} />{item.kind === "resource" && <label className="flex items-center gap-2"><input type="checkbox" checked={draft.resources.find(resource => resource.id === item.id)?.showInActions === true} onChange={event => setDraft({ ...draft, resources: draft.resources.map(resource => resource.id === item.id ? { ...resource, showInActions: event.target.checked } : resource) })} /> Exibir em Recursos da ficha</label>}</div></details>}
                 </article>
               )
             })}
@@ -128,7 +128,7 @@ export function CustomSystemPreviewEditor({
               </div>
             </header>
 
-            {visible.map((item) => <PreviewItem key={item.key} definition={draft} item={item} role={role} />)}
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">{visible.map((item) => <div key={item.key} className={item.kind === "ability" || item.width === "full" ? "col-span-full min-w-0" : "min-w-0"}><PreviewItem definition={draft} item={item} role={role} /></div>)}</div>
             {!visible.length ? <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text">Todos os itens estão escondidos nesta visualização.</div> : null}
           </section>
         </main>
