@@ -1,3 +1,5 @@
+import { PreparedEncounterLoader } from "../features/initiative/PreparedEncounterLoader"
+import type { EncounterPhase,PreparedEncounter } from "../shared/campaign/preparation"
 import { Select as SharedSelect } from "../components/ui/Select"
 import {
   ArrowLeft,
@@ -51,6 +53,7 @@ import { useInitiativeSession } from "../hooks/useInitiativeSession"
 import type { CompendiumCreature } from "../models/creatures/CompendiumCreature"
 import { createCreatureInitiativeEntries } from "../models/initiative/creatureInitiativeEntries"
 import { getEffectiveArmorClassWithShield } from "../models/items/equipment/Shield"
+import { playerInitiativeEntry } from "../models/initiative/playerInitiativeEntry"
 import {
   addInitiativeEntries,
   advanceInitiativeTurn,
@@ -240,32 +243,7 @@ export function InitiativeView() {
 
       const entries = playerCharacters
         .filter((character) => !existingSourceIds.has(character.get("id")))
-        .map((character) => {
-          const sourceId = character.get("id")
-          const initiativeBonus = character.getEffectiveInitiative()
-          const name = character.get("name")
-          const sheet = character.get("sheet")
-
-          return {
-            sourceId,
-            sourceType: "character" as const,
-            name,
-            realName: name,
-            basicName: name,
-            revealRealName: true,
-            imageUrl: character.get("profile").imageUrl,
-            initiative: digitalDiceEnabled
-              ? rollInitiative(initiativeBonus)
-              : 0,
-            initiativeBonus,
-            dexterity: character.getEffectiveAttribute("dex"),
-            side: "ally" as const,
-            armorClass: getEffectiveArmorClassWithShield(character),
-            currentHp: sheet.HP.current,
-            maxHp: character.getEffectiveMaxHp(),
-            temporaryHp: character.getEffectiveTemporaryHp(),
-          }
-        })
+        .map(character => playerInitiativeEntry(character, digitalDiceEnabled))
 
       return entries.length
         ? addInitiativeEntries(current, entries)
@@ -332,6 +310,19 @@ export function InitiativeView() {
         ))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
+    })
+  }
+
+  function loadPreparedPhase(phase:EncounterPhase,encounter:PreparedEncounter,first:boolean){
+    if(first&&encounter.addPlayers)addAllPlayers()
+    updateSession(current=>{
+      const entries:Array<Parameters<typeof addInitiativeEntries>[1][number]>=[]
+      for(const member of phase.members){
+        const creature=creatures.find(c=>c.id===member.creatureId)
+        if(!creature)continue
+        entries.push(...createCreatureInitiativeEntries({...creature,defaultSide:member.side},[...current.entries,...entries],{quantity:member.quantity,hidden:member.hidden,sharedInitiative:encounter.sharedInitiative,digitalDiceEnabled,rollHp:!runtime&&current.rollCreatureHp===true}))
+      }
+      return entries.length?addInitiativeEntries(current,entries):current
     })
   }
 
@@ -544,6 +535,7 @@ export function InitiativeView() {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
+      <PreparedEncounterLoader creatures={creatures} onLoad={loadPreparedPhase}/>
       <InitiativeHeader
         round={session.round}
         activeName={activeEntry ? initiativeEntryDisplayName(activeEntry, "master") : undefined}

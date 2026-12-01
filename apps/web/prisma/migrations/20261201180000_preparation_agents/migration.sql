@@ -1,0 +1,3 @@
+CREATE TABLE "campaign_preparation_agent" ("id" TEXT NOT NULL PRIMARY KEY, "campaignId" TEXT NOT NULL REFERENCES "campaign"("id") ON DELETE CASCADE, "name" TEXT NOT NULL, "tokenHash" TEXT NOT NULL, "createdById" TEXT NOT NULL, "writeEnabled" BOOLEAN NOT NULL DEFAULT false, "expiresAt" TIMESTAMP(3) NOT NULL, "revokedAt" TIMESTAMP(3), "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX "campaign_preparation_agent_tokenHash_key" ON "campaign_preparation_agent"("tokenHash");
+CREATE INDEX "campaign_preparation_agent_campaignId_idx" ON "campaign_preparation_agent"("campaignId");

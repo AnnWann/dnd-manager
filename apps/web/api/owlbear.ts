@@ -1,3 +1,5 @@
+import { parsePreparationInput } from "../src/shared/campaign/preparation.js"
+import type { RunProgress, RunSnapshot } from "../src/shared/campaign/preparationRuns.js"
 import { signOwlbearRoomBinding, verifyOwlbearRoomBinding } from "../server/owlbearRoomBinding.js"
 import { GET as getOfficialSpellPage } from "./compendium/spells.js"
 import { createHmac, timingSafeEqual } from "node:crypto"
@@ -81,6 +83,54 @@ export async function GET(request: Request): Promise<Response> {
     query.searchParams.set("pageSize", "100")
     const response = await getOfficialSpellPage(new Request(query))
     return json(await response.json(), response.status, headers)
+  }
+  if (op === "prepared-encounters") {
+    const roomId = url.searchParams.get("roomId") ?? ""
+    let binding: unknown
+    try { binding = JSON.parse(url.searchParams.get("binding") ?? "") } catch {}
+    if (!SECRET || !verifyOwlbearRoomBinding(binding, roomId, SECRET)) {
+      return json({ error: "Invalid room binding" }, 400, headers)
+    }
+    const campaignId = binding.sessionId
+    const campaign = await prisma.campaign.findFirst({
+      where: {
+        id: campaignId,
+        OR: [{ ownerId: grant.userId }, { members: { some: {
+          userId: grant.userId, status: CampaignMemberStatus.ACTIVE, role: CampaignRole.MASTER,
+        } } }],
+      },
+      select: { id: true },
+    })
+    if (!campaign) return json({ error: "Master access required" }, 403, headers)
+    const runs = await prisma.campaignPreparationRun.findMany({
+      where: { campaignId, status: "ACTIVE" },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+      select: { id: true, snapshot: true, progress: true },
+    })
+    const references = runs.map(run => {
+      const snapshot = run.snapshot as unknown as RunSnapshot
+      const progress = run.progress as unknown as RunProgress
+      const blocks = snapshot.plan.blocks
+      const activeBlock = blocks.find(block => block.id === progress.activeBlockId)
+      const ids = [...new Set([activeBlock, ...blocks].flatMap(block => block?.referenceId ? [block.referenceId] : []))]
+      return { id: run.id, title: snapshot.title, ids }
+    })
+    const ids = [...new Set(references.flatMap(run => run.ids))]
+    const entries = ids.length ? await prisma.campaignPreparationEntry.findMany({
+      where: { campaignId, id: { in: ids }, kind: "encounter", archived: false },
+    }) : []
+    const encounters = new Map(entries.flatMap(entry => {
+      const encounter = parsePreparationInput(entry)?.data.encounter
+      return encounter ? [[entry.id, { id: entry.id, title: entry.title, encounter }] as const] : []
+    }))
+    return json({ runs: references.flatMap(({ ids, ...run }) => {
+      const linked = ids.flatMap(id => {
+        const encounter = encounters.get(id)
+        return encounter ? [encounter] : []
+      })
+      return linked.length ? [{ ...run, encounters: linked }] : []
+    }) }, 200, headers)
   }
   if (op === "creature-compendium") {
     const campaignId = url.searchParams.get("sessionId") ?? ""

@@ -1,3 +1,5 @@
+import { PreparationRunView } from "./views/user/PreparationRunView"
+import { CampaignPreparationView } from "./views/user/CampaignPreparationView"
 import { lazy, Suspense } from "react"
 import {
   Navigate,
@@ -63,6 +65,8 @@ export function AppRouter() {
 
           <Route element={<UserMagicRouteBoundary />}>
             <Route path="campaigns" element={<UserCampaignsRouteView />} />
+            <Route path="campaigns/:campaignId/preparation" element={<CampaignPreparationView />} />
+            <Route path="campaigns/:campaignId/preparation/run/:runId" element={<PreparationRunView />} />
             <Route path="characters/create" element={<UserCharacterCreateView />} />
             <Route path="characters/:characterId" element={<Navigate to="sheet" replace />} />
             <Route path="characters/:characterId/level-up" element={<UserCharacterLevelUpView />} />
@@ -94,6 +98,8 @@ export function AppRouter() {
           <Route path="missions" element={<MissionsView />} />
           <Route path="panels" element={<SessionPanelsView />} />
           <Route path="initiative" element={<InitiativeRoleView />} />
+          <Route path="preparation" element={<CampaignPreparationView />} />
+          <Route path="preparation/run/:runId" element={<PreparationRunView />} />
           <Route path="creatures" element={<OwnedCreaturesView />} />
           <Route path="companions" element={<CompanionsView />} />
 

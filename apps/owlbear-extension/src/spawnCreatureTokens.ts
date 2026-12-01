@@ -9,7 +9,7 @@ const CATALOG_KEY="com.dnd-manager.owlbear/compendium-creature"
 const CREATURE_KEY="com.dnd-manager.owlbear/creature-link"
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"?value as Record<string,unknown>:{}
 
-type Services = {
+export type Services = {
   obr: Pick<typeof OBR,"scene"|"viewport"|"player">
   buildImage: typeof buildImage
   imageLoader?: typeof loadCreatureImage

@@ -27,6 +27,18 @@ export function AuthView() {
       ? requestedReturnTo
       : "/user/characters"
 
+  const oauthContinuation = new URLSearchParams(location.search).get("preparationOAuth")
+  const oauthPath = oauthContinuation?.split("?")[0] ?? ""
+  const validOAuthContinuation = /^\/api\/campaigns\/[a-zA-Z0-9_-]+\/preparation\/oauth\/authorize$/.test(oauthPath)
+
+  function completeSignIn() {
+    if (validOAuthContinuation && oauthContinuation) {
+      window.location.replace(oauthContinuation)
+      return
+    }
+    navigate(returnTo, { replace: true })
+  }
+
   async function confirmSession(): Promise<boolean> {
     await refetchSession()
 
@@ -63,7 +75,7 @@ export function AuthView() {
 
         if (!(await confirmSession())) return
 
-        navigate(returnTo, { replace: true })
+        completeSignIn()
         return
       }
 
@@ -79,7 +91,7 @@ export function AuthView() {
 
       if (!(await confirmSession())) return
 
-      navigate(returnTo, { replace: true })
+      completeSignIn()
     } catch {
       setMessage(
         "Não foi possível acessar o servidor de autenticação.",

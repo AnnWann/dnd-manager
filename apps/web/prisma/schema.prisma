@@ -192,6 +192,10 @@ model Campaign {
   ownerId String
   owner   User   @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
+  preparationRuns CampaignPreparationRun[]
+  preparationProposals CampaignPreparationProposal[]
+  preparationAgents CampaignPreparationAgent[]
+  preparationEntries CampaignPreparationEntry[]
   members    CampaignMember[]
   characters CampaignCharacter[]
   homebrewSpells CampaignHomebrewSpell[]
@@ -381,4 +385,88 @@ model CampaignItemCompendium {
   @@index([campaignId, visibility], map: "campaign_item_compendium_campaign_visibility_idx")
   @@index([createdById], map: "campaign_item_compendium_created_by_idx")
   @@map("campaign_item_compendium")
+}
+
+model CampaignPreparationEntry {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  kind String
+  title String
+  body String @default("")
+  data Json @default("{}")
+  revision Int @default(1)
+  archived Boolean @default(false)
+  createdById String
+  updatedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  versions CampaignPreparationVersion[]
+  @@index([campaignId, archived, kind])
+  @@map("campaign_preparation_entry")
+}
+model CampaignPreparationVersion {
+  id String @id @default(uuid())
+  entryId String
+  entry CampaignPreparationEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  revision Int
+  snapshot Json
+  actorId String
+  createdAt DateTime @default(now())
+  @@unique([entryId, revision])
+  @@map("campaign_preparation_version")
+}
+
+model CampaignPreparationAgent {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name String
+  tokenHash String @unique
+  createdById String
+  writeEnabled Boolean @default(false)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([campaignId])
+  @@map("campaign_preparation_agent")
+}
+
+model CampaignPreparationProposal {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title String
+  description String @default("")
+  agentId String
+  agentName String
+  createdById String
+  status String @default("PENDING")
+  changes Json
+  approvedChangeIds Json @default("[]")
+  publishedEntries Json @default("[]")
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([campaignId, status, createdAt])
+  @@map("campaign_preparation_proposal")
+}
+
+model CampaignPreparationRun {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  planId String
+  planRevision Int
+  snapshot Json
+  progress Json
+  revision Int @default(1)
+  status String @default("ACTIVE")
+  createdById String
+  updatedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  finishedAt DateTime?
+  @@index([campaignId, planId, createdAt])
+  @@map("campaign_preparation_run")
 }

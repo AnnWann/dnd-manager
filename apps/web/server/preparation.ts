@@ -1,0 +1,79 @@
+import type { Prisma } from "../generated/prisma/client.js"
+import { prisma } from "./prisma.js"
+import { ApiError } from "./api.js"
+import { randomInt } from "node:crypto"
+import { parsePreparationInput, preparationTargets, selectTableRow, type TableRollResult } from "../src/shared/campaign/preparation.js"
+export async function requirePreparationAccess(campaignId:string,userId:string){
+ const campaign=await prisma.campaign.findUnique({where:{id:campaignId},select:{ownerId:true,members:{where:{userId,status:"ACTIVE",role:"MASTER"},select:{id:true}}}})
+ if(!campaign||campaign.ownerId!==userId&&!campaign.members.length)throw new ApiError(403,"PREPARATION_ACCESS_DENIED","A preparação é exclusiva do mestre.")
+}
+export async function listPreparation(campaignId:string,userId:string){
+ await requirePreparationAccess(campaignId,userId)
+ return prisma.campaignPreparationEntry.findMany({where:{campaignId},orderBy:{updatedAt:"desc"},take:500})
+}
+export async function savePreparation(campaignId:string,userId:string,raw:unknown,id?:string,revision?:number){
+ await requirePreparationAccess(campaignId,userId)
+ const input=parsePreparationInput(raw)
+ if(!input)throw new ApiError(400,"INVALID_PREPARATION","Conteúdo inválido.")
+ return prisma.$transaction(tx=>savePreparationInTransaction(tx,campaignId,userId,input,id,revision))
+}
+/** Caller must authorize the campaign before opening the transaction. */
+export async function savePreparationInTransaction(tx:Prisma.TransactionClient,campaignId:string,userId:string,input:NonNullable<ReturnType<typeof parsePreparationInput>>,id?:string,revision?:number){
+  const targets=preparationTargets(input.data)
+  if(id&&targets.includes(id))throw new ApiError(400,"SELF_LINK","Um registro não pode referenciar a si mesmo.")
+  if(targets.length){
+   const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:targets}}})
+   if(count!==targets.length)throw new ApiError(400,"INVALID_LINKS","Referências devem pertencer à campanha.")
+  }
+  if(input.data.dungeon?.rooms.length){
+   const roomIds=input.data.dungeon.rooms.map(r=>r.roomId)
+   const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:roomIds},kind:"room"}})
+   if(count!==roomIds.length)throw new ApiError(400,"INVALID_DUNGEON_ROOMS","A dungeon deve referenciar registros de sala da campanha.")
+  }
+  for(const row of input.data.table?.rows??[]){
+   if(row.rollReference){
+    const target=await tx.campaignPreparationEntry.findFirst({where:{id:row.referenceId,campaignId,kind:"table",archived:false},select:{id:true}})
+    if(!target)throw new ApiError(400,"INVALID_NESTED_TABLE","A rolagem aninhada exige uma tabela ativa da campanha.")
+   }
+  }
+  if(id){
+   if(!Number.isSafeInteger(revision)||!revision)throw new ApiError(400,"REVISION_REQUIRED","Informe a revisão.")
+   const previous=await tx.campaignPreparationEntry.findFirst({where:{id,campaignId}})
+   if(!previous)throw new ApiError(404,"NOT_FOUND","Registro não encontrado.")
+   const result=await tx.campaignPreparationEntry.updateMany({where:{id,campaignId,revision},data:{...input,updatedById:userId,revision:{increment:1}}})
+   if(!result.count)throw new ApiError(409,"REVISION_CONFLICT","O registro mudou. Recarregue antes de salvar.")
+   const saved=await tx.campaignPreparationEntry.findUniqueOrThrow({where:{id}})
+   await tx.campaignPreparationVersion.create({data:{entryId:id,revision:saved.revision,snapshot:input,actorId:userId}})
+   return saved
+  }
+  const saved=await tx.campaignPreparationEntry.create({data:{...input,campaignId,createdById:userId,updatedById:userId}})
+  await tx.campaignPreparationVersion.create({data:{entryId:saved.id,revision:saved.revision,snapshot:input,actorId:userId}})
+  return saved
+}
+export async function preparationHistory(campaignId:string,userId:string,id:string){
+ await requirePreparationAccess(campaignId,userId)
+ return prisma.campaignPreparationVersion.findMany({where:{entryId:id,entry:{campaignId}},orderBy:{revision:"desc"},take:100})
+}
+
+export async function rollPreparationTable(campaignId:string,userId:string,id:string):Promise<TableRollResult>{
+ await requirePreparationAccess(campaignId,userId)
+ async function roll(tableId:string,visited:Set<string>):Promise<TableRollResult>{
+  if(visited.has(tableId)||visited.size>=8)throw new ApiError(400,"TABLE_RECURSION","Ciclo de tabelas ou limite de oito níveis atingido.")
+  const entry=await prisma.campaignPreparationEntry.findFirst({where:{id:tableId,campaignId,kind:"table",archived:false}})
+  const table=entry&&parsePreparationInput(entry)?.data.table
+  if(!entry||!table)throw new ApiError(404,"TABLE_NOT_FOUND","Tabela indisponível ou sem resultados configurados.")
+  const totalWeight=table.rows.reduce((sum,row)=>sum+row.weight,0)
+  const value=randomInt(1,totalWeight+1)
+  const row=selectTableRow(table,value)
+  if(!row)throw new ApiError(400,"INVALID_TABLE","Resultado inválido.")
+  const result:TableRollResult={tableId,tableTitle:entry.title,rowId:row.id,roll:value,totalWeight,title:row.title,body:row.body}
+  if(row.referenceId){
+   const target=await prisma.campaignPreparationEntry.findFirst({where:{id:row.referenceId,campaignId,archived:false},select:{id:true,title:true}})
+   if(!target)throw new ApiError(404,"TABLE_REFERENCE_MISSING","O resultado referencia um registro indisponível.")
+   result.referenceId=target.id;result.referenceTitle=target.title
+   if(row.rollReference)result.nested=await roll(target.id,new Set([...visited,tableId]))
+  }
+  return result
+ }
+ return roll(id,new Set())
+}

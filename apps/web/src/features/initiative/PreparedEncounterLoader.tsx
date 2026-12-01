@@ -1,0 +1,14 @@
+import {useEffect,useState} from "react"
+import {useParams,useSearchParams} from "react-router-dom"
+import {apiClient} from "../../api/api-client"
+import type {CompendiumCreature} from "../../models/creatures/CompendiumCreature"
+import type {PreparationEntry,PreparedEncounter,EncounterPhase} from "../../shared/campaign/preparation"
+export function PreparedEncounterLoader({creatures,onLoad}:{creatures:CompendiumCreature[];onLoad:(phase:EncounterPhase,encounter:PreparedEncounter,first:boolean)=>void}){
+ const {campaignId}=useParams();const [params,setParams]=useSearchParams();const id=params.get("preparedEncounter"),phaseId=params.get("phase")
+ const [entry,setEntry]=useState<PreparationEntry>();const [error,setError]=useState("")
+ useEffect(()=>{let active=true;setEntry(undefined);setError("");if(campaignId&&id)void apiClient.get<{entries:PreparationEntry[]}>("/campaigns/"+encodeURIComponent(campaignId)+"/preparation").then(r=>{if(active){const e=r.data.entries.find(e=>e.id===id&&!e.archived&&e.kind==="encounter");if(e)setEntry(e);else setError("Encontro não encontrado.")}}).catch(()=>{if(active)setError("Não foi possível consultar o encontro.")});return()=>{active=false}},[campaignId,id])
+ if(!id)return null
+ const encounter=entry?.id===id?entry.data.encounter:undefined;const phase=encounter?.phases.find(p=>p.id===phaseId);const missing=phase?.members.filter(m=>!creatures.some(c=>c.id===m.creatureId))??[]
+ function close(){const next=new URLSearchParams(params);next.delete("preparedEncounter");next.delete("phase");setParams(next,{replace:true})}
+ return <section className="grid gap-2 rounded-lg border border-accentBorder bg-bg p-3"><strong className="text-sm">Carregar encontro preparado</strong>{error?<p className="text-xs text-danger">{error}</p>:!entry?<p className="text-xs">Consultando preparação...</p>:!phase?<p className="text-xs text-danger">Fase indisponível.</p>:<><p className="text-sm">{entry.title} · {phase.title}</p><p className="text-xs text-textMuted">As criaturas serão adicionadas à iniciativa existente, sem limpar nem iniciar automaticamente o combate.</p>{phase.members.map((m,i)=><p key={i} className="text-xs">{m.quantity} × {creatures.find(c=>c.id===m.creatureId)?.name??m.creatureId}</p>)}{missing.length>0&&<p className="text-xs text-danger">Há criaturas ausentes no compêndio ativo. Atualize o conteúdo antes de executar.</p>}<button type="button" disabled={missing.length>0||!encounter} className="rounded border border-border p-2 text-sm text-accent" onClick={()=>{if(encounter&&window.confirm("Adicionar esta fase ao combate atual?")){onLoad(phase,encounter,encounter.phases[0]?.id===phase.id);close()}}}>Adicionar fase à iniciativa</button></>}<button type="button" className="text-xs text-textMuted" onClick={close}>Cancelar</button></section>
+}
