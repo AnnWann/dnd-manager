@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource/api/campaigns/:campaignId/preparation/mcp",
+      "destination": "/api/campaigns?__campaignPath=:campaignId/preparation/oauth/resource-metadata"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/api/campaigns/:campaignId/preparation/oauth",
+      "destination": "/api/campaigns?__campaignPath=:campaignId/preparation/oauth/server-metadata"
+    },
+    {
       "source": "/api/auth/(.*)",
       "destination": "/api/auth?__betterAuthPath=$1"
     },

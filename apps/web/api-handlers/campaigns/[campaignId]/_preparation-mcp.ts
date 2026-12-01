@@ -1,3 +1,4 @@
+import {preparationOAuthEndpoints,preparationScopes} from "../../../server/preparationOAuth.js"
 import {searchPreparationCatalogue,getPreparationCatalogueEntry} from "../../../server/preparationCatalogue.js"
 import {listRuns,getRun} from "../../../server/preparationRuns.js"
 import {authenticateAgent} from "../../../server/preparationAgents.js"
@@ -30,7 +31,16 @@ export async function POST(request:Request,context?:Context){
  try{
   const origin=request.headers.get("origin");if(origin&&origin!==new URL(request.url).origin)throw new ApiError(403,"ORIGIN_DENIED","Origem não autorizada.")
   const campaignId=(await context?.params)?.campaignId;if(!campaignId)throw new ApiError(400,"CAMPAIGN_REQUIRED","Informe a campanha.")
-  const agent=await authenticateAgent(request,campaignId)
+  const oauth=preparationOAuthEndpoints(request,campaignId)
+  const agent=await authenticateAgent(request,campaignId,oauth?.resource).catch(error=>{
+   if(oauth&&error instanceof ApiError&&error.status===401){
+    const response=handleApiError(error)
+    const invalidToken=request.headers.has("authorization")?', error="invalid_token"':""
+    response.headers.set("WWW-Authenticate",`Bearer resource_metadata="${oauth.resourceMetadata}", scope="${preparationScopes.join(" ")}"${invalidToken}`)
+    throw response
+   }
+   throw error
+  })
   const raw=await request.text();if(raw.length>150000)throw new ApiError(413,"REQUEST_TOO_LARGE","Requisição muito grande.")
   let msg;try{msg=JSON.parse(raw)}catch{return fail(null,-32700,"Parse error")}
   if(!msg||Array.isArray(msg)||msg.jsonrpc!=="2.0"||typeof msg.method!=="string")return fail(null,-32600,"Invalid request")
@@ -38,7 +48,7 @@ export async function POST(request:Request,context?:Context){
   if(msg.id===undefined)return new Response(null,{status:202})
   if(msg.method==="initialize"){const requested=msg.params?.protocolVersion;return rpc(id,{protocolVersion:["2025-03-26","2025-06-18","2025-11-25"].includes(requested)?requested:"2025-11-25",capabilities:{tools:{}},serverInfo:{name:"dnd-manager-preparation",version:"0.1.0"}})}
   if(msg.method==="ping")return rpc(id,{})
-  if(msg.method==="tools/list")return rpc(id,{tools:agent.writeEnabled?[...readTools,...writeTools]:readTools})
+  if(msg.method==="tools/list")return rpc(id,{tools:[...readTools.map(tool=>({...tool,annotations:{readOnlyHint:true}})),...(agent.writeEnabled?writeTools.map(tool=>({...tool,annotations:{readOnlyHint:false,destructiveHint:false}})):[])]})
   if(msg.method!=="tools/call")return fail(id,-32601,"Method not found")
   const name=msg.params?.name;const args=msg.params?.arguments??{}
   if(![...readTools,...(agent.writeEnabled?writeTools:[])].some(tool=>tool.name===name))return fail(id,-32602,"Tool unavailable")
@@ -57,5 +67,5 @@ export async function POST(request:Request,context?:Context){
    if(name==="submit_preparation_proposal"){const proposal=await submitPreparationProposal(campaignId,userId,agent,args.title,args.description,args.changes);return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status}))}
    return fail(id,-32602,"Tool unavailable")
   }catch(error){return rpc(id,content({error:error instanceof ApiError?error.message:"Falha na operação."},true))}
- }catch(error){return handleApiError(error)}
+ }catch(error){return error instanceof Response?error:handleApiError(error)}
 }

@@ -63,6 +63,12 @@ function matchRoute(request: Request): MatchedRoute | null {
   if (segments.length === 3 && segments[1] === "preparation" && segments[2] === "agents") {
     return {load: async () => (await import("../api-handlers/campaigns/[campaignId]/_preparation-agents.js")) as RouteModule, params}
   }
+  if (segments.length === 4 && segments[1] === "preparation" && segments[2] === "oauth") {
+    return {
+      load: async () => (await import("../api-handlers/campaigns/[campaignId]/_preparation-oauth.js")) as RouteModule,
+      params: { ...params, operation: segments[3] },
+    }
+  }
   if (segments.length === 3 && segments[1] === "preparation" && segments[2] === "mcp") {
     return {load: async () => (await import("../api-handlers/campaigns/[campaignId]/_preparation-mcp.js")) as RouteModule, params}
   }

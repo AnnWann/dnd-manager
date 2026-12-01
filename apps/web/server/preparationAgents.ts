@@ -3,6 +3,7 @@ import {prisma} from "./prisma.js"
 import {ApiError} from "./api.js"
 import {requirePreparationAccess} from "./preparation.js"
 const hash=(token:string)=>createHash("sha256").update(token).digest("hex")
+export const hashOAuthAccessToken=(token:string,resource:string)=>hash(JSON.stringify(["preparation-oauth-token",token,resource]))
 const selection={id:true,name:true,writeEnabled:true,expiresAt:true,revokedAt:true,createdAt:true} as const
 export async function listAgents(campaignId:string,userId:string){
  await requirePreparationAccess(campaignId,userId)
@@ -19,10 +20,11 @@ export async function revokeAgent(campaignId:string,userId:string,id:string){
  await requirePreparationAccess(campaignId,userId)
  await prisma.campaignPreparationAgent.updateMany({where:{campaignId,id,revokedAt:null},data:{revokedAt:new Date()}})
 }
-export async function authenticateAgent(request:Request,campaignId:string){
- const token=request.headers.get("authorization")?.match(/^Bearer (dndprep_[a-f0-9]{64})$/i)?.[1]
+export async function authenticateAgent(request:Request,campaignId:string,resource?:string){
+ const token=request.headers.get("authorization")?.match(/^Bearer (dnd(?:prep|oauth)_[a-f0-9]{64})$/i)?.[1]
  if(!token)throw new ApiError(401,"AGENT_AUTH_REQUIRED","Credencial necessária.")
- const agent=await prisma.campaignPreparationAgent.findUnique({where:{tokenHash:hash(token)}})
+ const tokenHash=token.startsWith("dndoauth_")&&resource?hashOAuthAccessToken(token,resource):hash(token)
+ const agent=await prisma.campaignPreparationAgent.findUnique({where:{tokenHash}})
  if(!agent||agent.campaignId!==campaignId||agent.revokedAt||agent.expiresAt<=new Date())throw new ApiError(401,"INVALID_AGENT","Credencial inválida ou expirada.")
  await requirePreparationAccess(campaignId,agent.createdById)
  return agent
