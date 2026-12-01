@@ -53,6 +53,8 @@ export function CustomAbilityLibraryEditor({
   const [localTypeIndex, setTypeIndex] = useState(0)
   const typeIndex = selectedIndex ?? localTypeIndex
   const [abilityIndex, setAbilityIndex] = useState(0)
+  const [query,setQuery]=useState('')
+  const [detailTab,setDetailTab]=useState<'data'|'rules'>('data')
   const [jsonOpen, setJsonOpen] = useState(false)
   const [jsonText, setJsonText] = useState('')
   const [importMode, setImportMode] = useState<ImportMode>('append')
@@ -277,7 +279,8 @@ export function CustomAbilityLibraryEditor({
               </button>
             </div>
             <div className="mt-3 grid gap-2">
-              {abilities.map((entry, index) => (
+              <input className="input-base" aria-label="Buscar habilidade" placeholder="Buscar habilidade..." value={query} onChange={event=>setQuery(event.target.value)}/>
+              {abilities.map((entry, index) => !(`${presetTitle(type,entry)} ${entry.id}`).toLowerCase().includes(query.toLowerCase()) ? null : (
                 <button
                   key={`preset-${index}`}
                   type="button"
@@ -320,7 +323,8 @@ export function CustomAbilityLibraryEditor({
                   </button>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2">
+                <nav className="flex gap-2">{(["data","rules"] as const).map(tab=><button key={tab} type="button" aria-pressed={detailTab===tab} className={`rounded-md px-3 py-2 text-xs ${detailTab===tab?"game-selected":"text-textMuted"}`} onClick={()=>setDetailTab(tab)}>{tab==="data"?"Dados":"Exceções e herança"}</button>)}</nav>
+                {detailTab==="data" && <><div className="grid gap-3 md:grid-cols-2">
                   <Input
                     label="ID estável"
                     value={ability.id}
@@ -357,14 +361,15 @@ export function CustomAbilityLibraryEditor({
                   {!type.fields.some((field) => field.type !== 'formula') ? (
                     <p className="mt-3 text-sm text-text">Este tipo ainda não possui campos editáveis.</p>
                   ) : null}
-                </section>
+                </section></>}
 
-                <CustomAbilitySpecificActivationEditor
+                {detailTab==="rules" && <div className="grid gap-2 rounded-lg border border-border p-2"><h4 className="text-sm font-semibold text-textH">Origem das regras</h4>{[["Categoria",ability.activation?.actionKind!==undefined],["Tipo",ability.activation?.kind!==undefined],["Usos",ability.activation?.usage!==undefined],["Recursos",ability.activation?.resourceChanges!==undefined],["Condições",ability.activation?.conditionChanges!==undefined],["Rolagem",ability.activation?.roll!==undefined||ability.activation?.rollDisabled===true]].map(([label,specific])=><div key={String(label)} className="flex justify-between gap-2 text-xs"><span>{label}</span><span className={specific?"text-warning":"text-textMuted"}>{specific?"Personalizado":"Herdado do tipo"}</span></div>)}</div>}
+                {detailTab==="rules" && <CustomAbilitySpecificActivationEditor
                   definition={draft}
                   abilityType={type}
                   ability={ability}
                   onChange={replaceAbility}
-                />
+                />}
 
                 <label className="flex items-center gap-2 text-sm text-textH">
                   <input

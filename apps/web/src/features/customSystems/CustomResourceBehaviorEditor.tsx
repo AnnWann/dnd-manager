@@ -9,7 +9,7 @@ import type {
   CustomResourceRecoveryRule,
 } from '../../models/customSystems/CustomResourceDefinition'
 import type { CustomSystemDefinition } from '../../models/customSystems/CustomSystemDefinition'
-import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
 
 const MAXIMUM_MODES: Array<[CustomResourceMaximumMode, string]> = [
   ['fixed', 'Fixo para todos'],
@@ -187,11 +187,7 @@ function FormulaField({ label, value, definition, variables, onChange }: {
   onChange: (value: string) => void
 }) {
   const error = value.trim() ? validateCustomFormula(value, definition) : undefined
-  return <div className="mt-3 rounded-lg border border-accentBorder bg-accentBg/20 p-3">
-    <label className="grid gap-1"><span className="label">{label}</span><input className="input-base" value={value} onChange={(event) => onChange(event.target.value)} /></label>
-    <div className="mt-2"><FormulaVariablePicker variables={variables} onSelect={(path) => onChange(`${value}${value.trim() ? ' ' : ''}${path}`)} /></div>
-    {value ? <div className={`mt-2 text-xs ${error ? 'text-red-300' : 'text-emerald-300'}`}>{error ?? 'Fórmula válida.'}</div> : null}
-  </div>
+  return <SharedFormulaEditor label={label} value={value} variables={variables} onChange={onChange} error={error} showStatus/>
 }
 
 function newRule(): CustomResourceRecoveryRule {

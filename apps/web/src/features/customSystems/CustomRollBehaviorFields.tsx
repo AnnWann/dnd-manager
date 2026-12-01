@@ -1,3 +1,4 @@
+import { SharedFormulaEditor } from "./SharedFormulaEditor"
 import { Plus, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -962,29 +963,7 @@ function FormulaField({
   error?: string
   onChange: (value: string) => void
 }) {
-  return (
-    <div className="grid gap-2">
-      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <Field label={label}>
-          <input
-            className="input-base font-mono"
-            value={value}
-            placeholder={placeholder}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        </Field>
-        <FormulaVariablePicker
-          variables={variables}
-          onSelect={(path) =>
-            onChange(`${value}${value.trim() ? " + " : ""}${path}`)
-          }
-        />
-      </div>
-      {error ? (
-        <div className="text-xs text-red-300">{error}</div>
-      ) : null}
-    </div>
-  )
+  return <SharedFormulaEditor label={label} value={value} placeholder={placeholder} variables={variables} error={error} onChange={onChange} separator=" + "/>
 }
 
 function Field({

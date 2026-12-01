@@ -62,7 +62,7 @@ export function CustomSystemPreviewEditor({
     commit(resolved.map(({ kind, id, name, ...item }) => item.key === key ? { ...item, ...patch } : item))
   }
   const groups = draft.presentation?.groups ?? []
-  function depth(id?:string){let count=0;const seen=new Set<string>();while(id&&!seen.has(id)&&count<6){seen.add(id);count++;id=groups.find(group=>group.id===id)?.parentId}return count}
+  function effectiveParent(id?:string):string|undefined{if(!id)return undefined;const seen=new Set<string>();let cursor:string|undefined=id;while(cursor){if(seen.has(cursor))return undefined;seen.add(cursor);const group=groups.find(entry=>entry.id===cursor);if(!group)return undefined;cursor=group.parentId}return id}
   function patchGroup(id: string, patch: Partial<CustomSystemLayoutGroup>) {
     setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:groups.map(group=>group.id===id?{...group,...patch}:group)}})
   }
@@ -81,6 +81,41 @@ export function CustomSystemPreviewEditor({
     setDraft({ ...draft, presentation: undefined })
   }
 
+  function renderTree(parent?:string):import("react").ReactNode{return <div className="grid min-w-0 gap-1">{groups.map((group,index)=> effectiveParent(group.parentId)!==parent ? null :<section key={group.id} style={{marginLeft:parent?4:0}} className="rounded-lg border border-accentBorder bg-bg-subtle p-2"><button type="button" onClick={()=>setFocus(focus===`group:${group.id}`?"":`group:${group.id}`)} className="w-full break-words text-left text-sm font-semibold text-textH">{group.title} · {group.layout}</button>{focus===`group:${group.id}` && <div className="mt-2 grid gap-2 text-xs text-textMuted">
+              <label>Título<input className="w-full rounded border border-border bg-bg p-1.5" value={group.title} onChange={event=>patchGroup(group.id,{title:event.target.value})}/></label>
+              <label>Descrição<textarea className="w-full rounded border border-border bg-bg p-1.5" value={group.description ?? ""} onChange={event=>patchGroup(group.id,{description:event.target.value})}/></label>
+              <label>Agrupamento pai<SharedSelect value={group.parentId ?? ""} onChange={event=>patchGroup(group.id,{parentId:event.target.value || undefined})}><option value="">Raiz</option>{validParents(group.id).map(parent=><option key={parent.id} value={parent.id}>{parent.title}</option>)}</SharedSelect></label>
+              <label>Largura do agrupamento<SharedSelect value={group.width ?? "full"} onChange={event=>patchGroup(group.id,{width:event.target.value as CustomSystemLayoutGroup["width"]})}><option value="full">Completa (100%)</option><option value="half">Metade (50%)</option><option value="third">Um terço (33%)</option><option value="twoThirds">Dois terços (67%)</option><option value="auto">Automática</option></SharedSelect></label>
+              <label>Disposição<SharedSelect value={group.layout} onChange={event=>patchGroup(group.id,{layout:event.target.value as CustomSystemLayoutGroup["layout"]})}><option value="row">Linha</option><option value="column">Coluna</option><option value="grid">Grade fixa</option><option value="auto">Grade automática</option></SharedSelect></label>
+              {group.layout==="grid" && <label>Colunas<input type="number" min={1} max={6} className="w-full rounded border border-border bg-bg p-1.5" value={group.columns ?? 3} onChange={event=>patchGroup(group.id,{columns:Math.min(6,Math.max(1,Number(event.target.value)||1))})}/></label>}
+              <label>Espaçamento<SharedSelect value={group.gap ?? "normal"} onChange={event=>patchGroup(group.id,{gap:event.target.value as CustomSystemLayoutGroup["gap"]})}>{["none","compact","normal","wide"].map(value=><option key={value} value={value}>{({none:"Nenhum",compact:"Compacto",normal:"Normal",wide:"Amplo"})[value as "none"|"compact"|"normal"|"wide"]}</option>)}</SharedSelect></label>
+              <label>Alinhamento<SharedSelect value={group.align ?? "stretch"} onChange={event=>patchGroup(group.id,{align:event.target.value as CustomSystemLayoutGroup["align"]})}><option value="stretch">Esticar</option><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option></SharedSelect></label>
+              <label>Distribuição<SharedSelect value={group.justify ?? "start"} onChange={event=>patchGroup(group.id,{justify:event.target.value as CustomSystemLayoutGroup["justify"]})}><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option><option value="between">Distribuída</option></SharedSelect></label>
+              {([{key:"showTitle",label:"Exibir título",default:true},{key:"border",label:"Borda",default:true},{key:"background",label:"Fundo destacado",default:false},{key:"collapsible",label:"Recolhível",default:false},{key:"initiallyCollapsed",label:"Inicialmente recolhido",default:false},{key:"narrowColumn",label:"Coluna em painel estreito",default:true},{key:"hiddenForPlayer",label:"Ocultar do jogador",default:false},{key:"hiddenForMaster",label:"Ocultar do mestre",default:false}] as const).map(option=><label key={option.key} className="flex items-center gap-2"><input type="checkbox" checked={group[option.key] ?? option.default} onChange={event=>patchGroup(group.id,{[option.key]:event.target.checked})}/>{option.label}</label>)}
+              <EntityAppearanceEditor value={group.appearance} onChange={appearance=>patchGroup(group.id,{appearance})} fallback="sparkles"/>
+              <div className="flex gap-1">{([-1,1] as const).map(direction=><button key={direction} type="button" disabled={index+direction<0||index+direction>=groups.length} onClick={()=>{const next=[...groups];[next[index],next[index+direction]]=[next[index+direction],next[index]];setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:next}})}} className="rounded border border-border px-2 py-1">{direction===-1?"↑":"↓"}</button>)}<button type="button" onClick={()=>removeGroup(group.id)} className="ml-auto text-danger">Desagrupar</button></div>
+            </div>}{renderTree(group.id)}</section>)}{resolved.map((item, index) => {
+              if(effectiveParent(item.groupId)!==parent)return null
+              const itemVisible = isPresentationItemVisible(item, role)
+              return (
+                <article key={item.key} style={{marginLeft:parent?4:0}} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${itemVisible ? 'border-border' : 'border-dashed border-border opacity-60'}`}>
+                  <GripVertical className="h-4 w-4 shrink-0 text-text" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <button type="button" onClick={()=>setFocus(focus===item.key?"":item.key)} className="w-full break-words text-left text-sm font-medium text-textH">{item.name}</button>
+                    <div className="mt-0.5 text-[11px] text-text">{kindLabel(item.kind)}</div>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <IconButton label="Mover para cima" disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp className="h-4 w-4" /></IconButton>
+                    <IconButton label="Mover para baixo" disabled={index === resolved.length - 1} onClick={() => move(index, 1)}><ChevronDown className="h-4 w-4" /></IconButton>
+                    <IconButton label={itemVisible ? `Esconder para ${roleLabel(role)}` : `Mostrar para ${roleLabel(role)}`} onClick={() => toggleVisibility(index)}>
+                      {itemVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </IconButton>
+                  </div>
+                  {focus===item.key && groups.length > 0 && <label className="w-full text-xs text-textMuted">Agrupamento<SharedSelect value={item.groupId ?? ""} onChange={event=>patchItem(item.key,{groupId:event.target.value || undefined})}><option value="">Sem agrupamento</option>{groups.map(group=><option key={group.id} value={group.id}>{group.title}</option>)}</SharedSelect></label>}
+                  {focus===item.key && item.kind !== "ability" && <details open className="w-full text-xs text-textMuted"><summary className="cursor-pointer">Apresentação</summary><div className="mt-2 grid gap-2"><label>Largura<SharedSelect value={item.width ?? "compact"} onChange={event => patchItem(item.key, { width: event.target.value as CustomSystemPresentationItem["width"] })}><option value="compact">Compacta</option><option value="full">Completa</option></SharedSelect></label>{item.kind === "resource" && <label>Indicador<SharedSelect value={item.visual ?? "auto"} onChange={event => patchItem(item.key, { visual: event.target.value as CustomSystemPresentationItem["visual"] })}><option value="auto">Automático</option><option value="number">Somente número</option><option value="progress">Barra</option><option value="charges">Cargas</option></SharedSelect></label>}<EntityAppearanceEditor value={item.appearance} onChange={appearance => patchItem(item.key, { appearance })} fallback={item.kind === "resource" ? "zap" : "sparkles"} />{item.kind === "resource" && <label className="flex items-center gap-2"><input type="checkbox" checked={draft.resources.find(resource => resource.id === item.id)?.showInActions === true} onChange={event => setDraft({ ...draft, resources: draft.resources.map(resource => resource.id === item.id ? { ...resource, showInActions: event.target.checked } : resource) })} /> Exibir em Recursos da ficha</label>}</div></details>}
+                </article>
+              )
+            })}</div>}
   return (
     <div className="grid gap-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -108,41 +143,7 @@ export function CustomSystemPreviewEditor({
             </p>
           </div>
           <div className="grid gap-2">
-            {groups.map((group,index)=><section key={group.id} style={{marginLeft:depth(group.parentId)*8}} className="rounded-lg border border-accentBorder bg-bg-subtle p-2"><button type="button" onClick={()=>setFocus(focus===`group:${group.id}`?"":`group:${group.id}`)} className="w-full break-words text-left text-sm font-semibold text-textH">{group.title} · {group.layout}</button>{focus===`group:${group.id}` && <div className="mt-2 grid gap-2 text-xs text-textMuted">
-              <label>Título<input className="w-full rounded border border-border bg-bg p-1.5" value={group.title} onChange={event=>patchGroup(group.id,{title:event.target.value})}/></label>
-              <label>Descrição<textarea className="w-full rounded border border-border bg-bg p-1.5" value={group.description ?? ""} onChange={event=>patchGroup(group.id,{description:event.target.value})}/></label>
-              <label>Agrupamento pai<SharedSelect value={group.parentId ?? ""} onChange={event=>patchGroup(group.id,{parentId:event.target.value || undefined})}><option value="">Raiz</option>{validParents(group.id).map(parent=><option key={parent.id} value={parent.id}>{parent.title}</option>)}</SharedSelect></label>
-              <label>Largura do agrupamento<SharedSelect value={group.width ?? "full"} onChange={event=>patchGroup(group.id,{width:event.target.value as CustomSystemLayoutGroup["width"]})}><option value="full">Completa (100%)</option><option value="half">Metade (50%)</option><option value="third">Um terço (33%)</option><option value="twoThirds">Dois terços (67%)</option><option value="auto">Automática</option></SharedSelect></label>
-              <label>Disposição<SharedSelect value={group.layout} onChange={event=>patchGroup(group.id,{layout:event.target.value as CustomSystemLayoutGroup["layout"]})}><option value="row">Linha</option><option value="column">Coluna</option><option value="grid">Grade fixa</option><option value="auto">Grade automática</option></SharedSelect></label>
-              {group.layout==="grid" && <label>Colunas<input type="number" min={1} max={6} className="w-full rounded border border-border bg-bg p-1.5" value={group.columns ?? 3} onChange={event=>patchGroup(group.id,{columns:Math.min(6,Math.max(1,Number(event.target.value)||1))})}/></label>}
-              <label>Espaçamento<SharedSelect value={group.gap ?? "normal"} onChange={event=>patchGroup(group.id,{gap:event.target.value as CustomSystemLayoutGroup["gap"]})}>{["none","compact","normal","wide"].map(value=><option key={value} value={value}>{({none:"Nenhum",compact:"Compacto",normal:"Normal",wide:"Amplo"})[value as "none"|"compact"|"normal"|"wide"]}</option>)}</SharedSelect></label>
-              <label>Alinhamento<SharedSelect value={group.align ?? "stretch"} onChange={event=>patchGroup(group.id,{align:event.target.value as CustomSystemLayoutGroup["align"]})}><option value="stretch">Esticar</option><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option></SharedSelect></label>
-              <label>Distribuição<SharedSelect value={group.justify ?? "start"} onChange={event=>patchGroup(group.id,{justify:event.target.value as CustomSystemLayoutGroup["justify"]})}><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option><option value="between">Distribuída</option></SharedSelect></label>
-              {([{key:"showTitle",label:"Exibir título",default:true},{key:"border",label:"Borda",default:true},{key:"background",label:"Fundo destacado",default:false},{key:"collapsible",label:"Recolhível",default:false},{key:"initiallyCollapsed",label:"Inicialmente recolhido",default:false},{key:"narrowColumn",label:"Coluna em painel estreito",default:true},{key:"hiddenForPlayer",label:"Ocultar do jogador",default:false},{key:"hiddenForMaster",label:"Ocultar do mestre",default:false}] as const).map(option=><label key={option.key} className="flex items-center gap-2"><input type="checkbox" checked={group[option.key] ?? option.default} onChange={event=>patchGroup(group.id,{[option.key]:event.target.checked})}/>{option.label}</label>)}
-              <EntityAppearanceEditor value={group.appearance} onChange={appearance=>patchGroup(group.id,{appearance})} fallback="sparkles"/>
-              <div className="flex gap-1">{([-1,1] as const).map(direction=><button key={direction} type="button" disabled={index+direction<0||index+direction>=groups.length} onClick={()=>{const next=[...groups];[next[index],next[index+direction]]=[next[index+direction],next[index]];setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:next}})}} className="rounded border border-border px-2 py-1">{direction===-1?"↑":"↓"}</button>)}<button type="button" onClick={()=>removeGroup(group.id)} className="ml-auto text-danger">Desagrupar</button></div>
-            </div>}</section>)}
-            {resolved.map((item, index) => {
-              const itemVisible = isPresentationItemVisible(item, role)
-              return (
-                <article key={item.key} style={{marginLeft:depth(item.groupId)*8}} className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${itemVisible ? 'border-border' : 'border-dashed border-border opacity-60'}`}>
-                  <GripVertical className="h-4 w-4 shrink-0 text-text" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <button type="button" onClick={()=>setFocus(focus===item.key?"":item.key)} className="w-full break-words text-left text-sm font-medium text-textH">{item.name}</button>
-                    <div className="mt-0.5 text-[11px] text-text">{kindLabel(item.kind)}</div>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <IconButton label="Mover para cima" disabled={index === 0} onClick={() => move(index, -1)}><ChevronUp className="h-4 w-4" /></IconButton>
-                    <IconButton label="Mover para baixo" disabled={index === resolved.length - 1} onClick={() => move(index, 1)}><ChevronDown className="h-4 w-4" /></IconButton>
-                    <IconButton label={itemVisible ? `Esconder para ${roleLabel(role)}` : `Mostrar para ${roleLabel(role)}`} onClick={() => toggleVisibility(index)}>
-                      {itemVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                    </IconButton>
-                  </div>
-                  {focus===item.key && groups.length > 0 && <label className="w-full text-xs text-textMuted">Agrupamento<SharedSelect value={item.groupId ?? ""} onChange={event=>patchItem(item.key,{groupId:event.target.value || undefined})}><option value="">Sem agrupamento</option>{groups.map(group=><option key={group.id} value={group.id}>{group.title}</option>)}</SharedSelect></label>}
-                  {focus===item.key && item.kind !== "ability" && <details open className="w-full text-xs text-textMuted"><summary className="cursor-pointer">Apresentação</summary><div className="mt-2 grid gap-2"><label>Largura<SharedSelect value={item.width ?? "compact"} onChange={event => patchItem(item.key, { width: event.target.value as CustomSystemPresentationItem["width"] })}><option value="compact">Compacta</option><option value="full">Completa</option></SharedSelect></label>{item.kind === "resource" && <label>Indicador<SharedSelect value={item.visual ?? "auto"} onChange={event => patchItem(item.key, { visual: event.target.value as CustomSystemPresentationItem["visual"] })}><option value="auto">Automático</option><option value="number">Somente número</option><option value="progress">Barra</option><option value="charges">Cargas</option></SharedSelect></label>}<EntityAppearanceEditor value={item.appearance} onChange={appearance => patchItem(item.key, { appearance })} fallback={item.kind === "resource" ? "zap" : "sparkles"} />{item.kind === "resource" && <label className="flex items-center gap-2"><input type="checkbox" checked={draft.resources.find(resource => resource.id === item.id)?.showInActions === true} onChange={event => setDraft({ ...draft, resources: draft.resources.map(resource => resource.id === item.id ? { ...resource, showInActions: event.target.checked } : resource) })} /> Exibir em Recursos da ficha</label>}</div></details>}
-                </article>
-              )
-            })}
+            {renderTree()}
             {!resolved.length ? <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-text">Crie campos, recursos ou tipos de habilidade para montar a prévia.</div> : null}
           </div>
         </aside>

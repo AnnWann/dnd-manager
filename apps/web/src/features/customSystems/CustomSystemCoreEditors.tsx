@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Select as UiSelect } from '../../components/ui/Select'
-import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
 import { listCustomFormulaVariables, validateCustomFormula } from '../../lib/customSystems'
 import type { CustomFieldDefinition, CustomSelectOption } from '../../models/customSystems/CustomFieldDefinition'
 import type { Attribute } from '../../models/sheet/Attribute'
@@ -191,11 +191,11 @@ function FormulaEditor({ definition, formula, resultType, onChange }: {
         ]}
         onChange={(value) => onChange(formula, value as FormulaResultType)}
       />
-      <Input label="Expressão" value={formula} onChange={(value) => onChange(value, resultType)} />
+      <SharedFormulaEditor label="Expressão" value={formula} onChange={value=>onChange(value,resultType)} variables={variables} error={error} showStatus/>
     </div>
-    <div className="mt-3"><FormulaVariablePicker variables={variables} onSelect={(path) => onChange(`${formula}${formula.trim() ? ' ' : ''}${path}`, resultType)} /></div>
+
     <div className="mt-3 text-xs text-text">Funções: <code>min</code>, <code>max</code>, <code>round</code>, <code>floor</code>, <code>ceil</code>, <code>abs</code>, <code>clamp</code> e <code>if</code>. Para resultado Dado, a expressão deve produzir algo como <code>d6</code> ou <code>2d8+1</code>.</div>
-    <div className={`mt-2 text-xs ${error ? 'text-red-300' : 'text-emerald-300'}`}>{error ?? 'Fórmula válida.'}</div>
+
   </div>
 }
 
@@ -237,8 +237,7 @@ function ResourceRow({ definition, resource, onChange, onRemove }: {
     </div>
 
     <div className="mt-3 rounded-lg border border-border p-3">
-      <Input label="Fórmula do máximo" value={formula} onChange={(value) => onChange({ ...resource, maximumFormula: value || undefined })} />
-      <div className="mt-2"><FormulaVariablePicker variables={variables} onSelect={(path) => onChange({ ...resource, maximumFormula: `${formula}${formula.trim() ? ' ' : ''}${path}` })} /></div>
+      <SharedFormulaEditor label="Fórmula do máximo" value={formula} onChange={value=>onChange({...resource,maximumFormula:value||undefined})} variables={variables} />
       {formula ? <div className={`mt-2 text-xs ${formulaError ? 'text-red-300' : 'text-emerald-300'}`}>{formulaError ?? 'Fórmula válida.'}</div> : null}
     </div>
 

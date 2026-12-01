@@ -20,6 +20,7 @@ import type {
 } from '../../models/customSystems/CustomPanelDefinition'
 import type { CustomSystemDefinition } from '../../models/customSystems/CustomSystemDefinition'
 import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
 
 export function AdvancedSystemEditors({
   draft,
@@ -176,6 +177,7 @@ export function AutomationsEditor({ draft, setDraft }: EditorProps) {
 
   return <MasterDetail title="Automações" description="Execute efeitos automaticamente quando eventos da ficha ou do combate acontecerem." items={draft.automations} selected={selected} onSelect={setSelected} onAdd={add} empty="Nenhuma automação criada.">
     {current ? <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-xs"><span className="text-info">QUANDO · {EVENT_LABELS[current.event] ?? current.event}</span><span aria-hidden="true">→</span><span className="text-warning">SE · {(current.conditions??[]).length} condição(ões)</span><span aria-hidden="true">→</span><span className="text-success">ENTÃO · {current.effects.length} efeito(s)</span></div>
       <Section title="Informações gerais">
         <div className="grid gap-3 md:grid-cols-2">
           <Input label="Nome" value={current.name} onChange={(name) => replace({ ...current, name })} />
@@ -410,10 +412,7 @@ function FormulaInput({ label, value, variables, onChange }: {
   variables: CustomFormulaVariable[]
   onChange: (value: string) => void
 }) {
-  return <div className="grid gap-2">
-    <Input label={label} value={value} onChange={onChange} />
-    <div><FormulaVariablePicker variables={variables} buttonLabel="Inserir variável" onSelect={(path) => onChange(`${value}${value.trim() ? ' ' : ''}${path}`)} /></div>
-  </div>
+  return <SharedFormulaEditor label={label} value={value} variables={variables} onChange={onChange}/>
 }
 
 function SystemSelect({ value, definitions, onChange }: {
