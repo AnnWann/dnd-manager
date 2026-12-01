@@ -1,3 +1,5 @@
+import { Modal } from "../../../components/ui/Modal"
+import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { Select as SharedSelect } from "../../../components/ui/Select"
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pencil, Play, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
@@ -68,9 +70,10 @@ export function CustomSystemsTab({ character, updateCharacter, actor, systemIds 
     states[0]?.systemId ?? definitions[0]?.id ?? '',
   )
 
-  const selectedState = states.find((state) => state.systemId === selectedSystemId)
+  const activeId = states.some(state => state.systemId === selectedSystemId) ? selectedSystemId : states[0]?.systemId ?? selectedSystemId
+  const selectedState = states.find((state) => state.systemId === activeId)
   const selectedDefinition = definitions.find(
-    (definition) => definition.id === selectedSystemId,
+    (definition) => definition.id === activeId,
   )
 
   function replaceState(nextState: CharacterCustomSystemState) {
@@ -146,10 +149,10 @@ export function CustomSystemsTab({ character, updateCharacter, actor, systemIds 
       )
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="rounded-xl border border-border bg-bg p-3">
+    <div className="grid min-w-0 gap-2">
+      <aside className="rounded-lg border border-border bg-bg p-2">
         <div className="mb-3 text-sm font-semibold text-textH">Sistemas</div>
-        <div className="grid gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {states.map((state) => {
             const definition = definitions.find(
               (entry) => entry.id === state.systemId,
@@ -159,9 +162,10 @@ export function CustomSystemsTab({ character, updateCharacter, actor, systemIds 
               <button
                 key={state.systemId}
                 type="button"
+                aria-pressed={activeId === state.systemId}
                 onClick={() => setSelectedSystemId(state.systemId)}
                 className={`rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                  selectedSystemId === state.systemId
+                  activeId === state.systemId
                     ? 'bg-accentBg font-medium text-textH'
                     : 'text-text hover:bg-[color:var(--social-bg)]'
                 }`}
@@ -195,7 +199,7 @@ export function CustomSystemsTab({ character, updateCharacter, actor, systemIds 
 
       <main className="min-w-0">
         {selectedState && selectedDefinition ? (
-          <CustomSystemEditor
+          <CustomSystemEditor key={selectedState.systemId}
             character={character}
             definition={selectedDefinition}
             state={selectedState}
@@ -231,6 +235,7 @@ function CustomSystemEditor({
   onUseAbility: (abilityId: string) => void
 }) {
   const [error, setError] = useState('')
+  const [record, setRecord] = useState<{ collectionId: string; entryId: string } | null>(null)
   const role = actor === 'master' ? 'master' : 'player'
   const items = listCustomSystemPresentationItems(definition).filter((item) =>
     isPresentationItemVisible(item, role),
@@ -255,8 +260,8 @@ function CustomSystemEditor({
   }
 
   return (
-    <section className="grid gap-4">
-      <header className="rounded-xl border border-border bg-bg p-4">
+    <section className="grid min-w-0 gap-2">
+      <header className="rounded-lg border border-border bg-bg p-2.5">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accentBorder bg-accentBg text-accent">
             <CustomSystemIcon icon={definition.icon} className="h-5 w-5" />
@@ -264,7 +269,7 @@ function CustomSystemEditor({
           <div>
             <h2 className="text-lg font-semibold text-textH">{definition.name}</h2>
             {definition.description ? (
-              <p className="mt-1 text-sm text-text">{definition.description}</p>
+              <details className="mt-1 text-xs text-textMuted"><summary className="cursor-pointer">Sobre o sistema</summary><p className="mt-1 whitespace-pre-wrap">{definition.description}</p></details>
             ) : null}
             <div className="mt-2 text-xs text-text">Versão {definition.version}</div>
           </div>
@@ -277,20 +282,21 @@ function CustomSystemEditor({
         </div>
       ) : null}
 
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-start gap-2">
       {items.map((item) => {
         if (item.kind === 'resource') {
           const resource = definition.resources.find((entry) => entry.id === item.id)
           const resourceState = state.resources[item.id]
           if (!resource || !resourceState) return null
           return (
-            <ResourceSection
-              key={item.key}
+            <div key={item.key} style={item.width === "full" ? { gridColumn: "1 / -1" } : item.width === "medium" ? { minWidth: 0 } : undefined}><ResourceSection
+              presentation={item}
               definition={definition}
               state={state}
               actor={actor}
               resourceId={item.id}
               onRun={run}
-            />
+            /></div>
           )
         }
 
@@ -298,10 +304,11 @@ function CustomSystemEditor({
           const field = definition.fields.find((entry) => entry.id === item.id)
           if (!field) return null
           const masterOnly =
-            field.editPermission === 'masterOnly' && actor !== 'master'
+            field.editPermission === 'automaticOnly' || (field.editPermission === 'masterOnly' && actor !== 'master')
 
           return (
-            <section key={item.key} className="rounded-xl border border-border bg-bg p-4">
+            <section key={item.key} className="min-w-0 rounded-lg border border-border bg-bg p-2" style={item.width === "full" || field.type === "richText" || field.type === "reference" || field.type === "multiSelect" ? { gridColumn: "1 / -1" } : undefined}>
+              {item.appearance && <EntityVisual appearance={item.appearance} fallback="sparkles" />}
               <FieldEditor
                 field={field}
                 value={state.fields[field.id]}
@@ -309,7 +316,7 @@ function CustomSystemEditor({
                 definition={definition}
                 state={state}
                 disabled={field.type === 'formula' || masterOnly}
-                onReset={() =>
+                onReset={masterOnly || field.type === "formula" ? undefined : () =>
                   run(() =>
                     resetCustomFieldValue(definition, state, field.id, actor),
                   )
@@ -331,8 +338,7 @@ function CustomSystemEditor({
         }
 
         return (
-          <AbilityTypeSection
-            key={item.key}
+          <div key={item.key} className="col-span-full min-w-0"><AbilityTypeSection
             character={character}
             definition={definition}
             state={state}
@@ -340,9 +346,10 @@ function CustomSystemEditor({
             actor={actor}
             onRun={run}
             onUseAbility={useAbility}
-          />
+          /></div>
         )
       })}
+      </div>
 
       {(definition.collections ?? []).map((collection) => (
         <section key={collection.id} className="rounded-xl border border-border bg-bg p-4">
@@ -352,16 +359,17 @@ function CustomSystemEditor({
           </div>
           <div className="grid gap-3">
             {(state.collections?.[collection.id] ?? []).map((entry) => (
-              <article key={entry.id} className="rounded-lg border border-border p-3">
+              <article key={entry.id} className="rounded-lg border border-border p-2">
                 <div className="mb-3 flex items-start justify-between gap-2">
-                  <strong className="text-sm text-textH">{displayJsonValue(entry.values[collection.display?.titleFieldId ?? ""]) || collection.name}</strong>
+                  <button type="button" onClick={() => setRecord({ collectionId: collection.id, entryId: entry.id })} className="min-w-0 flex-1 break-words text-left text-sm font-semibold text-textH hover:text-accent">{displayJsonValue(entry.values[collection.display?.titleFieldId ?? ""]) || collection.name} <span className="text-xs font-normal text-textMuted">· Detalhes</span></button>
                   <button type="button" onClick={() => run(() => removeCustomCollectionEntry(definition, state, collection.id, entry.id, actor))} className="rounded p-1.5 text-red-300 hover:bg-red-500/10"><Trash2 className="h-4 w-4"/></button>
                 </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {collection.fields.map((field) => field.type === "number" && field.display?.type && field.display.type !== "number"
+                <div className="grid gap-1.5">
+                  {collection.fields.filter(field => field.type === "number" && field.display?.type && field.display.type !== "number").map((field) => field.type === "number" && field.display?.type && field.display.type !== "number"
                     ? <CollectionProgressField key={field.id} field={field} values={entry.values}/>
                     : <FieldEditor key={field.id} field={field} value={entry.values[field.id]} character={character} definition={definition} state={state} disabled={field.type === "formula" || field.editPermission === "automaticOnly" || (field.editPermission === "masterOnly" && actor !== "master")} onChange={(value) => run(() => updateCustomCollectionEntryField(definition, state, collection.id, entry.id, field.id, value, actor))}/>)}
                 </div>
+                {record?.collectionId === collection.id && record.entryId === entry.id && <Modal title={displayJsonValue(entry.values[collection.display?.titleFieldId ?? ""]) || collection.name} onClose={() => setRecord(null)}><div className="grid min-w-0 gap-3 sm:grid-cols-2">{collection.fields.map(field => <FieldEditor key={field.id} field={field} value={entry.values[field.id]} character={character} definition={definition} state={state} disabled={field.type === "formula" || field.editPermission === "automaticOnly" || (field.editPermission === "masterOnly" && actor !== "master")} onChange={value => run(() => updateCustomCollectionEntryField(definition, state, collection.id, entry.id, field.id, value, actor))} />)}</div></Modal>}
               </article>
             ))}
             {!(state.collections?.[collection.id] ?? []).length ? <div className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-text">Nenhum registro.</div> : null}
@@ -396,11 +404,13 @@ function ResourceSection({
   actor,
   resourceId,
   onRun,
+  presentation,
 }: {
   definition: CustomSystemDefinition
   state: CharacterCustomSystemState
   actor: CustomSystemActor
   resourceId: string
+  presentation?: CustomSystemDefinition["presentation"] extends infer P ? NonNullable<P> extends { items: Array<infer I> } ? I : never : never
   onRun: (operation: () => CharacterCustomSystemState) => void
 }) {
   const resource = definition.resources.find((entry) => entry.id === resourceId)!
@@ -411,7 +421,7 @@ function ResourceSection({
   const displayedCurrent = resourceState.current
   const canEdit =
     resource.allowManualAdjustment !== false &&
-    !(resource.editPermission === 'masterOnly' && actor !== 'master')
+    resource.editPermission !== 'automaticOnly' && !(resource.editPermission === 'masterOnly' && actor !== 'master')
   const canDecrease =
     canEdit && (resource.minimum === undefined || displayedCurrent > resource.minimum)
   const canIncrease =
@@ -446,12 +456,13 @@ function ResourceSection({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-bg p-4">
+    <section className="min-w-0 rounded-lg border border-border bg-bg p-2">
       <div className="flex items-start justify-between gap-2">
+        {presentation?.appearance && <EntityVisual appearance={presentation.appearance} fallback="zap" />}
         <div>
-          <h3 className="font-medium text-textH">{resource.name}</h3>
+          <h3 className="break-words text-xs font-semibold text-textH">{resource.name}</h3>
           {resource.description ? (
-            <p className="mt-1 text-xs text-text">{resource.description}</p>
+            <details className="text-[10px] text-textMuted"><summary>Descrição</summary>{resource.description}</details>
           ) : null}
         </div>
         <button
@@ -465,7 +476,7 @@ function ResourceSection({
         </button>
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-1.5 flex items-center gap-1">
         <button
           type="button"
           disabled={!canDecrease}
@@ -480,7 +491,7 @@ function ResourceSection({
           max={maximum}
           disabled={!canEdit}
           onCommit={stageSet}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-center text-textH"
+          className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-1 py-1 text-center text-lg font-semibold tabular-nums text-textH"
         />
         <button
           type="button"
@@ -492,7 +503,7 @@ function ResourceSection({
         </button>
       </div>
       {maximum !== undefined ? (
-        <div className="mt-2 text-center text-xs text-text">Máximo: {maximum}</div>
+        <div className="mt-1 grid gap-1"><div className="text-center text-[10px] text-textMuted">{displayedCurrent} / {maximum}{resourceState.temporary ? ` · +${resourceState.temporary} temporário` : ""}</div>{presentation?.visual !== "number" && <div className="flex gap-0.5" aria-hidden="true">{presentation?.visual !== "progress" && Number.isInteger(maximum) && maximum > 0 && maximum <= 12 && (resource.minimum ?? 0) === 0 ? Array.from({length: maximum}, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-sm ${i < displayedCurrent ? "bg-accent" : "bg-bg-subtle border border-border"}`} style={i < displayedCurrent && /^#[0-9a-f]{6}$/i.test(presentation?.appearance?.iconColor ?? "") ? { backgroundColor: presentation?.appearance?.iconColor } : undefined} />) : <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle"><div className="h-full bg-accent" style={{width: `${Math.max(0, Math.min(100, (displayedCurrent - (resource.minimum ?? 0)) / Math.max(1, maximum - (resource.minimum ?? 0)) * 100))}%`}} /></div>}</div>}</div>
       ) : null}
     </section>
   )
@@ -972,7 +983,7 @@ function FieldEditor({
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
         <label className="text-xs font-medium text-textH">{field.name}</label>
-        {onReset && field.type !== 'formula' ? (
+        {onReset && !disabled && field.type !== 'formula' ? (
           <button
             type="button"
             title="Restaurar valor padrão"
@@ -1068,7 +1079,7 @@ function FieldEditor({
       ) : field.type === 'reference' ? (
         <ReferencePicker field={field} value={value} disabled={disabled} character={character} definition={definition} state={state} onChange={onChange} />
       ) : field.type === 'formula' ? (
-        <div className="rounded-lg border border-border bg-[color:var(--social-bg)] px-3 py-2 text-sm text-text">
+        <div className="break-words text-center text-xl font-semibold tabular-nums text-textH">
           {computed && computed.ok
             ? displayJsonValue(computed.value)
             : displayJsonValue(value) || field.formula}

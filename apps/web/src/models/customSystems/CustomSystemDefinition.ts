@@ -1,3 +1,4 @@
+import type { EntityAppearance } from "../EntityAppearance"
 import type { AbilityActionKind } from "../abilities/Ability"
 import type { Attribute } from "../sheet/Attribute"
 import type { ClassName } from "../sheet/Class"
@@ -119,6 +120,9 @@ export interface CustomSystemPresentationDefinition {
 
 export interface CustomSystemPresentationItem {
   key: string
+  width?: "compact" | "medium" | "full"
+  visual?: "auto" | "number" | "progress" | "charges"
+  appearance?: EntityAppearance
   hiddenForPlayer?: boolean
   hiddenForMaster?: boolean
 }
