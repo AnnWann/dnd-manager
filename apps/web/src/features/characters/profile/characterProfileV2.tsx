@@ -101,14 +101,8 @@ export function CharacterProfileTab({
 function ProfileContent({ character, updateCharacter }: Props) {
   return (
     <div className="grid gap-4">
-      <CharacterBackgroundSection
-        character={character}
-        updateCharacter={updateCharacter}
-      />
-      <BaseCharacterProfileTab
-        character={character}
-        updateCharacter={updateCharacter}
-      />
+      <BaseCharacterProfileTab character={character} updateCharacter={updateCharacter} />
+      <details className="rounded-xl border border-border bg-bg p-3"><summary className="cursor-pointer text-sm font-semibold text-textH">Antecedente · configuração</summary><div className="mt-3"><CharacterBackgroundSection character={character} updateCharacter={updateCharacter}/></div></details>
     </div>
   )
 }

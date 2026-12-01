@@ -20,6 +20,14 @@ export type CharacterAlignment =
   | "unaligned"
 
 export type CharacterProfile = {
+  age?: string
+  height?: string
+  weight?: string
+  eyes?: string
+  hair?: string
+  skin?: string
+  gender?: string
+  distinguishingMarks?: string
   traits: string
   alignment?: CharacterAlignment
   history: string
