@@ -1,3 +1,5 @@
+import { ChevronRight, Pencil } from "lucide-react"
+import { abilityCatalogueIcon } from "./AbilityCatalogue"
 import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
@@ -6,7 +8,6 @@ import { Button } from "../../../components/ui/Button"
 import type { Ability } from "../../../models/abilities/Ability"
 import {
   abilityRequiresActivation,
-  getAbilityEffectDuration,
   isAbilityBenefitsActive,
 } from "../../../models/abilities/abilityActivation"
 import { AbilityCard } from "./abilityCard"
@@ -21,6 +22,9 @@ type Props = {
   onDeactivate?: () => void
   onRestore?: () => void
   onAnnounce?: () => void
+  managing?: boolean
+  selected?: boolean
+  onToggleSelected?: () => void
 }
 
 export function CompactAbilityCard({
@@ -33,6 +37,9 @@ export function CompactAbilityCard({
   onDeactivate,
   onRestore,
   onAnnounce,
+  managing = false,
+  selected = false,
+  onToggleSelected,
 }: Props) {
   const [open, setOpen] = useState(false)
   const abilityName = ability.name || "Habilidade sem nome"
@@ -49,20 +56,6 @@ export function CompactAbilityCard({
     : null
   const requiresActivation = abilityRequiresActivation(ability)
   const benefitsActive = isAbilityBenefitsActive(ability)
-  const isInstant =
-    (ability.kind ?? "active") === "active" &&
-    getAbilityEffectDuration(ability) === "instant"
-  const canUse =
-    requiresActivation &&
-    Boolean(onUse) &&
-    !benefitsActive
-  const canRestore = Boolean(
-    usage &&
-      usage.reset !== "limited" &&
-      usage.reset !== "spellSlot" &&
-      onRestore,
-  )
-
   useEffect(() => {
     if (!open) return
     function closeOnEscape(event: KeyboardEvent) {
@@ -74,67 +67,14 @@ export function CompactAbilityCard({
 
   return (
     <>
-      <article className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2 sm:flex sm:flex-nowrap">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-          <EntityVisual appearance={ability.appearance} fallback={ability.kind === "passive" ? "book-open" : "zap"} />
-          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-textH" title={abilityName}>
-            {abilityName}
-          </div>
-          <span className="shrink-0 text-xs text-textMuted" aria-hidden="true">—</span>
-          <div className="max-w-[32%] shrink-0 truncate whitespace-nowrap text-xs text-text" title={compactLabel}>
-            {compactLabel}
-          </div>
-          <span className={benefitsActive ? "text-[10px] font-semibold text-accent" : "text-[10px] text-textMuted"}>
-            {benefitsActive ? "Ativa" : "Inativa"}
-          </span>
-          {usage && resolvedMax !== null ? (
-            <div className="shrink-0 whitespace-nowrap text-xs text-textMuted" title={`${remaining}/${resolvedMax} usos restantes`}>
-              {remaining}/{resolvedMax}
-            </div>
-          ) : null}
-        </div>
-
-        {canUse || canRestore || (requiresActivation && benefitsActive && onDeactivate) ? (
-          <div className="col-span-2 flex min-w-0 gap-2 sm:contents">
-            {canUse ? (
-              <Button
-                className="min-w-0 flex-1 sm:flex-none sm:shrink-0"
-                size="sm"
-                variant="secondary"
-                disabled={remaining !== null && remaining <= 0}
-                onClick={onUse}
-              >
-                {(ability.kind ?? "active") === "active" ? "Usar" : "Acionar"}
-              </Button>
-            ) : null}
-            {requiresActivation && benefitsActive && onDeactivate ? (
-              <Button className="min-w-0 flex-1 sm:flex-none" size="sm" variant="ghost" onClick={onDeactivate}>
-                {isInstant ? "Concluir" : "Encerrar"}
-              </Button>
-            ) : null}
-            {canRestore ? (
-              <Button
-                className="min-w-0 flex-1 sm:flex-none sm:shrink-0"
-                size="sm"
-                variant="secondary"
-                disabled={!usage || usage.used <= 0}
-                onClick={onRestore}
-              >
-                Restaurar
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {onAnnounce ? (
-          <Button className="shrink-0" size="sm" variant="primary" onClick={onAnnounce}>
-            Mostrar
-          </Button>
-        ) : null}
-
-        <Button className="shrink-0" size="sm" variant="secondary" onClick={() => setOpen(true)}>
-          Visualizar
-        </Button>
+      <article className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border bg-bg px-2 py-1.5">
+        {managing && onToggleSelected && <input type="checkbox" aria-label={`Selecionar ${abilityName}`} checked={selected} onChange={onToggleSelected} className="h-4 w-4 shrink-0" />}
+        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left hover:bg-accentBg">
+          <EntityVisual appearance={ability.appearance} fallback={abilityCatalogueIcon(ability)} />
+          <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-textH">{abilityName}</span><span className="block break-words text-[11px] text-textMuted">{compactLabel}{requiresActivation ? benefitsActive ? " · Ativa" : " · Inativa" : ""}{usage && resolvedMax !== null ? ` · ${remaining}/${resolvedMax} usos` : ""}</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-textMuted" />
+        </button>
+        {onEdit && <button type="button" aria-label={`Editar ${abilityName}`} title="Editar" onClick={onEdit} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-accentBg"><Pencil className="h-4 w-4" /></button>}
       </article>
 
       {open && typeof document !== "undefined"

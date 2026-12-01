@@ -1,3 +1,4 @@
+import { AbilityCatalogue } from "./AbilityCatalogue"
 import { abilityNeedsActivationDialog } from "../../../models/abilities/abilityActivationDialog"
 import { getInitiativeRollSelection } from "../../initiative/initiativeRollSelection"
 import { useEffect, useMemo, useState } from "react"
@@ -69,7 +70,7 @@ type AbilitySourceFilter =
 type AbilityKindFilter = "all" | "active" | "passive" | "feature"
 type AbilityListViewMode = "detailed" | "compact"
 
-const ABILITY_LIST_VIEW_STORAGE_KEY = "dnd-manager:ability-list-view"
+const ABILITY_LIST_VIEW_STORAGE_KEY = "dnd-manager:ability-catalogue-view-v2"
 
 export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
   const sessionRuntime = useOptionalSessionRuntime()
@@ -90,6 +91,9 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
   const [sourceFilter, setSourceFilter] = useState<AbilitySourceFilter>("all")
   const [kindFilter, setKindFilter] = useState<AbilityKindFilter>("all")
   const [search, setSearch] = useState("")
+  const [groupBySource, setGroupBySource] = useState(false)
+  const [managing, setManaging] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [activationChoice, setActivationChoice] = useState<Ability | null>(null)
   const [viewMode, setViewMode] = useState<AbilityListViewMode>(loadAbilityListViewMode)
 
@@ -301,6 +305,10 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
     })
   }
 
+  const manageable = filteredAbilities.filter(ability => !isEquipmentAbility(ability) && !isRaceAbility(ability) && !isConditionAbility(ability) && ability.source !== "asi")
+  const selectedManageable = manageable.filter(ability => selectedIds.includes(ability.id))
+  const catalogueSource = (ability: Ability) => getAbilitySourceLabel(ability, isEquipmentAbility(ability), isRaceAbility(ability), isConditionAbility(ability), weaponIds)
+
   return (
     <>
       <Card>
@@ -312,16 +320,14 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
                 Filtre habilidades próprias, ASIs, temporárias, raciais, de armas, equipamentos, evocações, talentos, Canalizar Divindade e habilidades marciais.
               </div>
             </div>
-            <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
-              + Adicionar habilidade
-            </Button>
+            <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => { setManaging(!managing); setSelectedIds([]) }}>{managing ? "Concluir" : "Gerenciar"}</Button><Button size="sm" variant="secondary" onClick={() => setCreating(true)}>+ Adicionar habilidade</Button></div>
           </div>
 
-          <div className="mt-4 grid gap-2 md:grid-cols-[minmax(220px,1fr)_150px_190px_150px]">
+          <div className="mt-3 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             <Input value={search} placeholder="Buscar habilidade..." onChange={(event) => setSearch(event.target.value)} />
             <Select value={viewMode} aria-label="Visualização das habilidades" onChange={(event) => setViewMode(event.target.value as AbilityListViewMode)}>
               <option value="detailed">Completa</option>
-              <option value="compact">Simplificada</option>
+              <option value="compact">Compacta</option>
             </Select>
             <Select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as AbilitySourceFilter)}>
               <option value="all">Todas as origens</option>
@@ -343,14 +349,15 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
               <option value="feature">Somente características</option>
             </Select>
           </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs text-textMuted"><input type="checkbox" checked={groupBySource} onChange={event => setGroupBySource(event.target.checked)} /> Agrupar por origem</label><span className="text-xs text-textMuted">{filteredAbilities.length} habilidades</span></div>
         </CardHeader>
 
         <CardContent>
+          {managing && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs text-textMuted"><span>{selectedManageable.length} selecionadas</span><Button size="sm" variant="secondary" disabled={!selectedManageable.length} onClick={() => { if (window.confirm(`Remover ${selectedManageable.length} habilidade(s)?`)) { selectedManageable.forEach(ability => removeAbility(ability.id)); setSelectedIds([]) } }}>Remover selecionadas</Button></div>}
           {filteredAbilities.length === 0 ? (
             <p className="text-xs text-text">Nenhuma habilidade corresponde aos filtros selecionados.</p>
           ) : (
-            <div className={viewMode === "compact" ? "grid gap-2" : "grid gap-3"}>
-              {filteredAbilities.map((ability) => {
+            <AbilityCatalogue abilities={filteredAbilities} compact={managing || viewMode === "compact"} groupBySource={groupBySource} sourceLabel={catalogueSource} render={(ability) => {
                 const equipmentAbility = isEquipmentAbility(ability)
                 const raceAbility = isRaceAbility(ability)
                 const conditionAbility = isConditionAbility(ability)
@@ -366,16 +373,19 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
                   weaponIds,
                 )
                 const editAbility = grantedAbility && !asiAbility ? undefined : () => setEditingAbility(ability)
-                const deleteAbility = grantedAbility ? undefined : () => removeAbility(ability.id)
+                const deleteAbility = grantedAbility ? undefined : () => { if (window.confirm(`Remover “${ability.name}”?`)) removeAbility(ability.id) }
                 const onUse = () => requestUseAbility(ability)
 
-                if (viewMode === "compact") {
+                if (managing || viewMode === "compact") {
                   return (
                     <CompactAbilityCard
                       key={ability.id}
                       ability={ability}
                       sourceLabel={sourceLabel}
                       usageMax={usageMax}
+                      managing={managing}
+                      selected={selectedIds.includes(ability.id)}
+                      onToggleSelected={deleteAbility ? () => setSelectedIds(ids => ids.includes(ability.id) ? ids.filter(id => id !== ability.id) : [...ids, ability.id]) : undefined}
                       onEdit={editAbility}
                       onRemove={deleteAbility}
                       onUse={onUse}
@@ -416,8 +426,7 @@ export function CharacterAbilitiesTab({ character, updateCharacter }: Props) {
                     }
                   />
                 )
-              })}
-            </div>
+              }} />
           )}
         </CardContent>
       </Card>
@@ -498,11 +507,11 @@ function getCategoryLabel(ability: Ability): string | undefined {
 }
 
 function loadAbilityListViewMode(): AbilityListViewMode {
-  if (typeof window === "undefined") return "detailed"
+  if (typeof window === "undefined") return "compact"
   try {
-    return window.localStorage.getItem(ABILITY_LIST_VIEW_STORAGE_KEY) === "compact" ? "compact" : "detailed"
+    return window.localStorage.getItem(ABILITY_LIST_VIEW_STORAGE_KEY) === "detailed" ? "detailed" : "compact"
   } catch {
-    return "detailed"
+    return "compact"
   }
 }
 
