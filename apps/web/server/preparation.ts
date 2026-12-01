@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma/client.js"
 import { prisma } from "./prisma.js"
 import { ApiError } from "./api.js"
 import { randomInt } from "node:crypto"
@@ -14,7 +15,10 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
  await requirePreparationAccess(campaignId,userId)
  const input=parsePreparationInput(raw)
  if(!input)throw new ApiError(400,"INVALID_PREPARATION","Conteúdo inválido.")
- return prisma.$transaction(async tx=>{
+ return prisma.$transaction(tx=>savePreparationInTransaction(tx,campaignId,userId,input,id,revision))
+}
+/** Caller must authorize the campaign before opening the transaction. */
+export async function savePreparationInTransaction(tx:Prisma.TransactionClient,campaignId:string,userId:string,input:NonNullable<ReturnType<typeof parsePreparationInput>>,id?:string,revision?:number){
   const targets=preparationTargets(input.data)
   if(id&&targets.includes(id))throw new ApiError(400,"SELF_LINK","Um registro não pode referenciar a si mesmo.")
   if(targets.length){
@@ -40,7 +44,6 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
   const saved=await tx.campaignPreparationEntry.create({data:{...input,campaignId,createdById:userId,updatedById:userId}})
   await tx.campaignPreparationVersion.create({data:{entryId:saved.id,revision:saved.revision,snapshot:input,actorId:userId}})
   return saved
- })
 }
 export async function preparationHistory(campaignId:string,userId:string,id:string){
  await requirePreparationAccess(campaignId,userId)

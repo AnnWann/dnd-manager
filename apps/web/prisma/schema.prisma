@@ -192,6 +192,7 @@ model Campaign {
   ownerId String
   owner   User   @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
+  preparationProposals CampaignPreparationProposal[]
   preparationAgents CampaignPreparationAgent[]
   preparationEntries CampaignPreparationEntry[]
   members    CampaignMember[]
@@ -428,4 +429,24 @@ model CampaignPreparationAgent {
   createdAt DateTime @default(now())
   @@index([campaignId])
   @@map("campaign_preparation_agent")
+}
+
+model CampaignPreparationProposal {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title String
+  description String @default("")
+  agentId String
+  agentName String
+  createdById String
+  status String @default("PENDING")
+  changes Json
+  approvedChangeIds Json @default("[]")
+  publishedEntries Json @default("[]")
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([campaignId, status, createdAt])
+  @@map("campaign_preparation_proposal")
 }
