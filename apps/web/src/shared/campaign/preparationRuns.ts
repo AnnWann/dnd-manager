@@ -2,11 +2,11 @@ import type {PreparedSession,TableRollResult} from "./preparation.js"
 export const BLOCK_STATUSES=["pending","active","completed","skipped"] as const
 export type BlockStatus=typeof BLOCK_STATUSES[number]
 export type RunSnapshot={title:string;plan:PreparedSession}
-export type RunEvent={id:string;at:string;actorId:string;blockId?:string;kind:"status"|"note"|"table"|"plot";text:string}
+export type RunEvent={id:string;at:string;actorId:string;blockId?:string;kind:"status"|"note"|"table"|"plot"|"calendar";text:string}
 export type RunProgress={activeBlockId?:string;statuses:Record<string,BlockStatus>;events:RunEvent[];summary:string}
 export type PreparationRun={id:string;planId:string;planRevision:number;snapshot:RunSnapshot;progress:RunProgress;revision:number;status:"ACTIVE"|"FINISHED";createdAt:string;updatedAt:string;finishedAt?:string|null}
-export type RunOperation={type:"plot";blockId?:string;text:string}|{type:"select";blockId:string}|{type:"status";blockId:string;status:BlockStatus}|{type:"note";blockId?:string;text:string}|{type:"summary";text:string}|{type:"finish"}|{type:"table";blockId?:string;tableId:string;result:TableRollResult}
-export function parseRunOperation(raw:unknown):Exclude<RunOperation,{type:"table"}|{type:"plot"}>|null{
+export type RunOperation={type:"calendar";blockId?:string;text:string}|{type:"plot";blockId?:string;text:string}|{type:"select";blockId:string}|{type:"status";blockId:string;status:BlockStatus}|{type:"note";blockId?:string;text:string}|{type:"summary";text:string}|{type:"finish"}|{type:"table";blockId?:string;tableId:string;result:TableRollResult}
+export function parseRunOperation(raw:unknown):Exclude<RunOperation,{type:"table"}|{type:"plot"}|{type:"calendar"}>|null{
  if(!raw||typeof raw!=="object")return null
  const o=raw as Record<string,unknown>
  const validId=(v:unknown):v is string=>typeof v==="string"&&v.length>0&&v.length<=100
@@ -24,6 +24,7 @@ export function applyRunOperation(snapshot:RunSnapshot,progress:RunProgress,op:R
  function add(kind:RunEvent["kind"],text:string){if(next.events.length>=1000)throw new Error("Limite de 1000 eventos atingido.");next.events.push({id:eventId,at,actorId,kind,text,...(blockId?{blockId}:{})})}
  if(op.type==="select")next.activeBlockId=op.blockId
  if(op.type==="status"){next.statuses[op.blockId]=op.status;add("status",op.status)}
+ if(op.type==="calendar")add("calendar",op.text)
  if(op.type==="plot")add("plot",op.text)
  if(op.type==="note")add("note",op.text)
  if(op.type==="summary")next.summary=op.text

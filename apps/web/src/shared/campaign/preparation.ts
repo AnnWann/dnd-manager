@@ -1,3 +1,4 @@
+import {parseCampaignCalendar,type CampaignCalendar} from "./preparationCalendar.js"
 export const PREPARATION_KINDS = ["document","location","npc","faction","session","scene","encounter","table","plot","dungeon","room","calendar","treasure"] as const
 export type PreparationKind = typeof PREPARATION_KINDS[number]
 export const PREPARATION_LABELS:Record<PreparationKind,string>={document:"Documentos",location:"Locais",npc:"NPCs",faction:"Facções",session:"Sessões",scene:"Cenas",encounter:"Encontros",table:"Tabelas",plot:"Tramas",dungeon:"Dungeons",room:"Salas",calendar:"Calendário",treasure:"Tesouros"}
@@ -23,8 +24,8 @@ export type TableRollResult={tableId:string;tableTitle:string;rowId:string;roll:
 export type PlotObjective={id:string;title:string;actorId?:string;status:"pending"|"achieved"|"failed";consequence:string}
 export type NarrativeClock={id:string;title:string;segments:number;filled:number;trigger:string;consequence:string}
 export type PreparedPlot={objectives:PlotObjective[];clocks:NarrativeClock[]}
-export type PreparationData={plot?:PreparedPlot;table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
-export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.plot?.objectives??[]).flatMap(o=>o.actorId?[o.actorId]:[]),...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
+export type PreparationData={calendar?:CampaignCalendar;plot?:PreparedPlot;table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.calendar?.events??[]).flatMap(e=>e.referenceId?[e.referenceId]:[]),...(data.plot?.objectives??[]).flatMap(o=>o.actorId?[o.actorId]:[]),...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
 export type PreparationEntry=PreparationInput&{id:string;revision:number;updatedAt:string}
@@ -102,7 +103,9 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
   }
   plot={objectives,clocks}
  }
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{}),...(plot?{plot}:{})}}
+ const calendar=d.calendar===undefined?undefined:parseCampaignCalendar(d.calendar)
+ if(d.calendar!==undefined&&(v.kind!=="calendar"||!calendar))return null
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{}),...(plot?{plot}:{}),...(calendar?{calendar}:{})}}
 }
 
 /** A weight represents this many equally likely outcomes in the table. */
