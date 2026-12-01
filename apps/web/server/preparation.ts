@@ -1,6 +1,6 @@
 import { prisma } from "./prisma.js"
 import { ApiError } from "./api.js"
-import { parsePreparationInput } from "../src/shared/campaign/preparation.js"
+import { parsePreparationInput, preparationTargets } from "../src/shared/campaign/preparation.js"
 export async function requirePreparationAccess(campaignId:string,userId:string){
  const campaign=await prisma.campaign.findUnique({where:{id:campaignId},select:{ownerId:true,members:{where:{userId,status:"ACTIVE",role:"MASTER"},select:{id:true}}}})
  if(!campaign||campaign.ownerId!==userId&&!campaign.members.length)throw new ApiError(403,"PREPARATION_ACCESS_DENIED","A preparação é exclusiva do mestre.")
@@ -14,9 +14,11 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
  const input=parsePreparationInput(raw)
  if(!input)throw new ApiError(400,"INVALID_PREPARATION","Conteúdo inválido.")
  return prisma.$transaction(async tx=>{
-  if(input.data.links.length){
-   const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:input.data.links}}})
-   if(count!==input.data.links.length)throw new ApiError(400,"INVALID_LINKS","Referências devem pertencer à campanha.")
+  const targets=preparationTargets(input.data)
+  if(id&&targets.includes(id))throw new ApiError(400,"SELF_LINK","Um registro não pode referenciar a si mesmo.")
+  if(targets.length){
+   const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:targets}}})
+   if(count!==targets.length)throw new ApiError(400,"INVALID_LINKS","Referências devem pertencer à campanha.")
   }
   if(id){
    if(!Number.isSafeInteger(revision)||!revision)throw new ApiError(400,"REVISION_REQUIRED","Informe a revisão.")

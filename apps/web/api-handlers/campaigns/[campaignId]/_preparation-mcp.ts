@@ -1,12 +1,13 @@
 import {authenticateAgent} from "../../../server/preparationAgents.js"
 import {ApiError,handleApiError,jsonResponse} from "../../../server/api.js"
 import {listPreparation,savePreparation,preparationHistory} from "../../../server/preparation.js"
-import {PREPARATION_KINDS} from "../../../src/shared/campaign/preparation.js"
+import {PREPARATION_KINDS,WORLD_FIELDS} from "../../../src/shared/campaign/preparation.js"
 type Context={params?:Promise<{campaignId?:string}>}
 const string={type:"string"} as const
-const inputSchema={type:"object",properties:{kind:{type:"string",enum:PREPARATION_KINDS},title:string,body:string,archived:{type:"boolean"},data:{type:"object",properties:{tags:{type:"array",items:string},links:{type:"array",items:string}},required:["tags","links"],additionalProperties:false}},required:["kind","title","body","archived","data"],additionalProperties:false}
+const inputSchema={type:"object",properties:{kind:{type:"string",enum:PREPARATION_KINDS},title:string,body:string,archived:{type:"boolean"},data:{type:"object",properties:{tags:{type:"array",items:string},links:{type:"array",items:string},fields:{type:"object",additionalProperties:string},relations:{type:"array",items:{type:"object",properties:{targetId:string,label:string,notes:string},required:["targetId","label","notes"],additionalProperties:false}}},required:["tags","links"],additionalProperties:false}},required:["kind","title","body","archived","data"],additionalProperties:false}
 const schema=(properties:Record<string,unknown>,required:string[]=[])=>({type:"object",properties,required,additionalProperties:false})
 const readTools=[
+{name:"get_preparation_schema",description:"Get allowed structured field keys and labels for each worldbuilding category.",inputSchema:schema({})},
 {name:"search_preparation",description:"Search private campaign preparation records by title, body, tags or category. Returns up to 50 summaries.",inputSchema:schema({query:string,kind:{type:"string",enum:PREPARATION_KINDS}})},
 {name:"get_preparation",description:"Read one record including Markdown and references.",inputSchema:schema({id:string},["id"])},
 {name:"preparation_history",description:"Read version history for one preparation record.",inputSchema:schema({id:string},["id"])}]
@@ -35,6 +36,7 @@ export async function POST(request:Request,context?:Context){
   if(![...readTools,...(agent.writeEnabled?writeTools:[])].some(tool=>tool.name===name))return fail(id,-32602,"Tool unavailable")
   try{
    const userId=agent.createdById
+   if(name==="get_preparation_schema")return rpc(id,content({kinds:PREPARATION_KINDS,fields:WORLD_FIELDS}))
    if(name==="search_preparation"){const query=typeof args.query==="string"?args.query.toLowerCase():"";const entries=await listPreparation(campaignId,userId);return rpc(id,content(entries.filter(e=>!e.archived&&(!args.kind||e.kind===args.kind)&&(e.title+" "+e.body+" "+JSON.stringify(e.data)).toLowerCase().includes(query)).slice(0,50).map(({id,kind,title,revision,updatedAt})=>({id,kind,title,revision,updatedAt}))))}
    if(name==="get_preparation"){const entries=await listPreparation(campaignId,userId);const entry=entries.find(e=>e.id===args.id);return rpc(id,content(entry??{error:"Registro não encontrado."},!entry))}
    if(name==="preparation_history"){if(typeof args.id!=="string")return rpc(id,content({error:"ID inválido."},true));return rpc(id,content(await preparationHistory(campaignId,userId,args.id)))}

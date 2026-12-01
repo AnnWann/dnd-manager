@@ -1,5 +1,5 @@
 import { requireSession } from "../../../server/session.js"
-import { ApiError,handleApiError,jsonResponse } from "../../../server/api.js"
+import { ApiError,handleApiError,jsonResponse,readJsonObject } from "../../../server/api.js"
 import { listPreparation,savePreparation,preparationHistory } from "../../../server/preparation.js"
 type Context={params?:Promise<{campaignId?:string}>}
 async function contextFor(request:Request,context?:Context){
@@ -14,5 +14,5 @@ export async function POST(request:Request,context?:Context){
  try{const {campaignId,userId}=await contextFor(request,context);return jsonResponse({entry:await savePreparation(campaignId,userId,await request.json())})}catch(error){return handleApiError(error)}
 }
 export async function PATCH(request:Request,context?:Context){
- try{const {campaignId,userId}=await contextFor(request,context);const body=await request.json();if(typeof body?.id!=="string")throw new ApiError(400,"ID_REQUIRED","Informe o registro.");return jsonResponse({entry:await savePreparation(campaignId,userId,body.input,body.id,body.revision)})}catch(error){return handleApiError(error)}
+ try{const {campaignId,userId}=await contextFor(request,context);const body=await readJsonObject(request);if(typeof body.id!=="string"||typeof body.revision!=="number")throw new ApiError(400,"ID_REQUIRED","Informe o registro.");return jsonResponse({entry:await savePreparation(campaignId,userId,body.input,body.id,body.revision)})}catch(error){return handleApiError(error)}
 }
