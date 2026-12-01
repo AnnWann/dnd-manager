@@ -515,3 +515,12 @@ button.game-state-success:hover,button.game-state-danger:hover,button.game-state
 .custom-layout-group { container-type:inline-size; }
 .custom-layout-grid > .custom-layout-width-full,.custom-layout-auto > .custom-layout-width-full { grid-column:1/-1; }
 @container (max-width:560px) { .custom-layout-root > .custom-layout-group,.custom-layout-row > .custom-layout-group { flex-basis:100%; } .custom-layout-responsive > .custom-layout-group { grid-column:1/-1; width:100%; } }
+
+/* Precise widths, relative to the parent panel rather than screen size. */
+.custom-layout-root > .custom-layout-percent,.custom-layout-row > .custom-layout-percent { flex:0 0 calc(var(--custom-percent) - 8px); max-width:100%; }
+.custom-layout-grid > .custom-layout-percent { width:100%; }
+.custom-layout-column > .custom-layout-percent { width:var(--custom-percent); align-self:start; }
+.custom-layout-group .custom-layout-grid.custom-layout-responsive { grid-template-columns:repeat(var(--layout-columns,3),minmax(0,1fr)); }
+@container (max-width:300px) { .custom-layout-group .custom-layout-grid.custom-layout-responsive { grid-template-columns:minmax(0,1fr); } }
+@container (max-width:560px) { .custom-layout-root > .custom-layout-percent,.custom-layout-row > .custom-layout-percent { flex-basis:100%; } }
+[data-layout-key][draggable=true] { cursor:grab; }
