@@ -13,8 +13,12 @@ export type PreparationRelation={targetId:string;label:string;notes:string}
 export type EncounterMember={creatureId:string;quantity:number;side:"ally"|"enemy"|"neutral";hidden:boolean}
 export type EncounterPhase={id:string;title:string;notes:string;members:EncounterMember[]}
 export type PreparedEncounter={sharedInitiative:boolean;addPlayers:boolean;phases:EncounterPhase[]}
-export type PreparationData={encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
-export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId)])]}
+export const SESSION_BLOCK_KINDS=["recap","narration","scene","encounter","npc","location","challenge","table","treasure","note"] as const
+export type SessionBlockKind=typeof SESSION_BLOCK_KINDS[number]
+export type SessionBlock={id:string;kind:SessionBlockKind;title:string;body:string;referenceId?:string;optional:boolean}
+export type PreparedSession={summary:string;blocks:SessionBlock[]}
+export type PreparationData={sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[])])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
 export type PreparationEntry=PreparationInput&{id:string;revision:number;updatedAt:string}
@@ -50,5 +54,17 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
   }
   encounter={sharedInitiative:x.sharedInitiative,addPlayers:x.addPlayers,phases}
  }
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{})}}
+ let sessionPlan:PreparedSession|undefined
+ if(d.sessionPlan!==undefined){
+  if(v.kind!=="session"||!d.sessionPlan||typeof d.sessionPlan!=="object")return null
+  const p=d.sessionPlan as Record<string,unknown>
+  if(typeof p.summary!=="string"||p.summary.length>20000||!Array.isArray(p.blocks)||p.blocks.length>100)return null
+  const ids=new Set<string>();const blocks:SessionBlock[]=[]
+  for(const b of p.blocks){
+   if(!b||typeof b!=="object"||typeof b.id!=="string"||!b.id||b.id.length>100||ids.has(b.id)||!SESSION_BLOCK_KINDS.includes(b.kind)||typeof b.title!=="string"||!b.title.trim()||b.title.length>200||typeof b.body!=="string"||b.body.length>20000||typeof b.optional!=="boolean"||(b.referenceId!==undefined&&(typeof b.referenceId!=="string"||!b.referenceId||b.referenceId.length>100)))return null
+   ids.add(b.id);blocks.push({id:b.id,kind:b.kind,title:b.title.trim(),body:b.body,optional:b.optional,...(b.referenceId?{referenceId:b.referenceId}:{})})
+  }
+  sessionPlan={summary:p.summary,blocks}
+ }
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{})}}
 }
