@@ -192,6 +192,7 @@ model Campaign {
   ownerId String
   owner   User   @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
+  preparationAgents CampaignPreparationAgent[]
   preparationEntries CampaignPreparationEntry[]
   members    CampaignMember[]
   characters CampaignCharacter[]
@@ -412,4 +413,19 @@ model CampaignPreparationVersion {
   createdAt DateTime @default(now())
   @@unique([entryId, revision])
   @@map("campaign_preparation_version")
+}
+
+model CampaignPreparationAgent {
+  id String @id @default(uuid())
+  campaignId String
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name String
+  tokenHash String @unique
+  createdById String
+  writeEnabled Boolean @default(false)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([campaignId])
+  @@map("campaign_preparation_agent")
 }

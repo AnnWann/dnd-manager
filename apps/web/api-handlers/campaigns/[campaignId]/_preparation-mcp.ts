@@ -1,0 +1,46 @@
+import {authenticateAgent} from "../../../server/preparationAgents.js"
+import {ApiError,handleApiError,jsonResponse} from "../../../server/api.js"
+import {listPreparation,savePreparation,preparationHistory} from "../../../server/preparation.js"
+import {PREPARATION_KINDS} from "../../../src/shared/campaign/preparation.js"
+type Context={params?:Promise<{campaignId?:string}>}
+const string={type:"string"} as const
+const inputSchema={type:"object",properties:{kind:{type:"string",enum:PREPARATION_KINDS},title:string,body:string,archived:{type:"boolean"},data:{type:"object",properties:{tags:{type:"array",items:string},links:{type:"array",items:string}},required:["tags","links"],additionalProperties:false}},required:["kind","title","body","archived","data"],additionalProperties:false}
+const schema=(properties:Record<string,unknown>,required:string[]=[])=>({type:"object",properties,required,additionalProperties:false})
+const readTools=[
+{name:"search_preparation",description:"Search private campaign preparation records by title, body, tags or category. Returns up to 50 summaries.",inputSchema:schema({query:string,kind:{type:"string",enum:PREPARATION_KINDS}})},
+{name:"get_preparation",description:"Read one record including Markdown and references.",inputSchema:schema({id:string},["id"])},
+{name:"preparation_history",description:"Read version history for one preparation record.",inputSchema:schema({id:string},["id"])}]
+const writeTools=[
+{name:"create_preparation",description:"Create a private preparation record. References must use existing record IDs from this campaign.",inputSchema:schema({input:inputSchema},["input"])},
+{name:"update_preparation",description:"Replace a record using its current revision; conflicts are rejected. This publishes directly to private preparation.",inputSchema:schema({id:string,revision:{type:"integer"},input:inputSchema},["id","revision","input"])}]
+function rpc(id:unknown,result:unknown){return jsonResponse({jsonrpc:"2.0",id,result})}
+function fail(id:unknown,code:number,message:string){return jsonResponse({jsonrpc:"2.0",id,error:{code,message}})}
+function content(value:unknown,isError=false){return {content:[{type:"text",text:JSON.stringify(value)}],isError}}
+export async function GET(){return new Response(null,{status:405,headers:{Allow:"POST"}})}
+export async function POST(request:Request,context?:Context){
+ try{
+  const origin=request.headers.get("origin");if(origin&&origin!==new URL(request.url).origin)throw new ApiError(403,"ORIGIN_DENIED","Origem não autorizada.")
+  const campaignId=(await context?.params)?.campaignId;if(!campaignId)throw new ApiError(400,"CAMPAIGN_REQUIRED","Informe a campanha.")
+  const agent=await authenticateAgent(request,campaignId)
+  const raw=await request.text();if(raw.length>150000)throw new ApiError(413,"REQUEST_TOO_LARGE","Requisição muito grande.")
+  let msg;try{msg=JSON.parse(raw)}catch{return fail(null,-32700,"Parse error")}
+  if(!msg||Array.isArray(msg)||msg.jsonrpc!=="2.0"||typeof msg.method!=="string")return fail(null,-32600,"Invalid request")
+  const id=msg.id??null
+  if(msg.id===undefined)return new Response(null,{status:202})
+  if(msg.method==="initialize"){const requested=msg.params?.protocolVersion;return rpc(id,{protocolVersion:["2025-03-26","2025-06-18","2025-11-25"].includes(requested)?requested:"2025-11-25",capabilities:{tools:{}},serverInfo:{name:"dnd-manager-preparation",version:"0.1.0"}})}
+  if(msg.method==="ping")return rpc(id,{})
+  if(msg.method==="tools/list")return rpc(id,{tools:agent.writeEnabled?[...readTools,...writeTools]:readTools})
+  if(msg.method!=="tools/call")return fail(id,-32601,"Method not found")
+  const name=msg.params?.name;const args=msg.params?.arguments??{}
+  if(![...readTools,...(agent.writeEnabled?writeTools:[])].some(tool=>tool.name===name))return fail(id,-32602,"Tool unavailable")
+  try{
+   const userId=agent.createdById
+   if(name==="search_preparation"){const query=typeof args.query==="string"?args.query.toLowerCase():"";const entries=await listPreparation(campaignId,userId);return rpc(id,content(entries.filter(e=>!e.archived&&(!args.kind||e.kind===args.kind)&&(e.title+" "+e.body+" "+JSON.stringify(e.data)).toLowerCase().includes(query)).slice(0,50).map(({id,kind,title,revision,updatedAt})=>({id,kind,title,revision,updatedAt}))))}
+   if(name==="get_preparation"){const entries=await listPreparation(campaignId,userId);const entry=entries.find(e=>e.id===args.id);return rpc(id,content(entry??{error:"Registro não encontrado."},!entry))}
+   if(name==="preparation_history"){if(typeof args.id!=="string")return rpc(id,content({error:"ID inválido."},true));return rpc(id,content(await preparationHistory(campaignId,userId,args.id)))}
+   if(name==="update_preparation"&&(typeof args.id!=="string"||!Number.isSafeInteger(args.revision)))return rpc(id,content({error:"ID e revisão obrigatórios."},true))
+   const entry=await savePreparation(campaignId,userId,args.input,name==="update_preparation"?args.id:undefined,name==="update_preparation"?args.revision:undefined)
+   return rpc(id,content({id:entry.id,title:entry.title,revision:entry.revision}))
+  }catch(error){return rpc(id,content({error:error instanceof ApiError?error.message:"Falha na operação."},true))}
+ }catch(error){return handleApiError(error)}
+}
