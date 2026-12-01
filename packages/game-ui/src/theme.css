@@ -496,3 +496,7 @@
 .game-state-info { color:var(--info); background:var(--info-surface); border-color:var(--info); }
 button.game-state-success:hover,button.game-state-danger:hover,button.game-state-info:hover { filter:brightness(1.12); }
 .game-selected { background:var(--accent-surface); color:var(--text-primary); box-shadow:inset 0 0 0 1px var(--accent-border),inset 0 -3px 0 var(--accent); }
+
+/* Spell metadata follows available card width rather than viewport width. */
+.spell-card-metadata { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:2px 12px; margin:0; }
+.spell-card-metadata dd { margin:0; }
