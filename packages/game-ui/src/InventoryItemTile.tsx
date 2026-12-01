@@ -118,15 +118,15 @@ export function InventoryItemTile(props: Props) {
     ...(onRemove ? [{ label: "Remover", action: onRemove, destructive: true }] : []),
   ]
   return (
-    <article onContextMenu={openContextMenu} className={props.children ? "h-full min-w-0" : `group relative flex min-h-[108px] min-w-0 flex-col gap-2 rounded-xl border p-3 transition-colors hover:border-accentBorder ${actions.selected || equipped ? "border-accentBorder bg-accentBg" : "border-border bg-bg-elevated"}`}>
+    <article onContextMenu={openContextMenu} className={props.children ? "h-full min-w-0" : `group relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-0.5 rounded-lg border p-2 transition-colors hover:border-accentBorder ${actions.selected || equipped ? "border-accentBorder bg-accentBg" : "border-border bg-bg-elevated"}`}>
       {props.children ?? <>
-        <div className="flex min-w-0 items-start gap-2">
+        <div className="col-span-2 grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1.5">
           {actions.canMove ? <input aria-label={`Selecionar ${item.name || "item"}`} type="checkbox" checked={actions.selected}
             onChange={actions.toggleSelected} disabled={!actions.canMove}
-            className="mt-1 h-4 w-4 shrink-0 cursor-pointer opacity-60 group-hover:opacity-100" /> : null}
+            className="h-4 w-4 shrink-0 cursor-pointer opacity-60 group-hover:opacity-100" /> : <span aria-hidden="true" /> }
           <EntityVisual appearance={item.appearance} fallback={itemIcon(item.kind, item.equipSlot)} />
           <button type="button" onClick={onDetails} title={item.name}
-            className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-5 text-textH hover:underline">
+            className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-sm font-medium leading-5 text-textH hover:underline">
             {item.name || "Item sem nome"}
           </button>
           <button ref={triggerRef} type="button" aria-label={`Ações de ${item.name || "item"}`}
@@ -134,13 +134,13 @@ export function InventoryItemTile(props: Props) {
               returnFocusRef.current = triggerRef.current
               setAnchor(previous => previous?.kind === "button" ? null : { kind: "button" })
             }}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-bg">
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-bg">
             <Ellipsis className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-auto min-w-0">
-          <div className="truncate text-[11px] text-textMuted">{location || typeLabel}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-textMuted">
+        <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pl-1 text-[11px] text-textMuted">
+          <span className="min-w-0 break-words">{location || typeLabel}</span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-textMuted">
             <span>×{item.quantity ?? 1}</span><span>{item.weight ?? 0} kg/un.</span>
             {equipped ? <span className="rounded border border-accentBorder bg-bg px-1.5 py-0.5 text-[10px] font-semibold text-textH">Equipado</span> : null}
             {item.magicItem ? <span className="rounded bg-accentBg px-1.5 py-0.5 text-[10px] text-textH">Mágico</span> : null}

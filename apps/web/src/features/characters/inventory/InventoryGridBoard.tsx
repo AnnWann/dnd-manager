@@ -195,7 +195,7 @@ export function InventoryGridBoard({
         {renderItem(item, tileActions(item), <button type="button" onClick={() => { setActiveId(item.id); setError("") }}
           aria-pressed={selected}
           aria-label={`Abrir compartimento ${item.name}`}
-          className="flex w-full min-w-0 flex-col gap-2 p-3 text-left">
+          className="flex w-full min-w-0 flex-col gap-1.5 p-2 text-left">
           <div className="flex w-full min-w-0 items-center gap-2">
             {selected ? <FolderOpen className="h-5 w-5 shrink-0 text-accent" /> : <Folder className="h-5 w-5 shrink-0 text-textMuted" />}
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-textH" title={item.name}>
@@ -252,7 +252,7 @@ export function InventoryGridBoard({
           </div>
           <span className="text-xs text-textMuted">{compartments.length + (showingPockets ? 1 : 0)} compartimento(s)</span>
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-2">
           <div onDragOver={event => accept(event)} onDrop={event => drop(event)}
             onDragLeave={event => {
               if (!event.currentTarget.contains(event.relatedTarget as Node)) setHoverTarget(null)
@@ -260,7 +260,7 @@ export function InventoryGridBoard({
             className={`rounded-xl border ${hoverTarget === ROOT ? "border-accentBorder bg-accentBg" : !currentContainerId && !pocketActive ? "border-accentBorder bg-accentBg" : "border-border bg-bg-subtle hover:border-accentBorder"}`}>
             <button type="button" onClick={() => { setActiveId(null); setError("") }}
               aria-pressed={!currentContainerId && !pocketActive}
-              className="flex h-full min-h-[94px] w-full flex-col items-start justify-between gap-2 p-3 text-left">
+              className="flex h-full min-h-[64px] w-full flex-col items-start justify-between gap-1.5 p-2 text-left">
               <div className="flex w-full items-center gap-2">
                 <Package className="h-5 w-5 shrink-0 text-textMuted" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-textH">Itens soltos</span>
@@ -279,7 +279,7 @@ export function InventoryGridBoard({
             className={`min-w-0 rounded-xl border transition-colors ${hoverTarget === POCKETS || pocketActive ? "border-accentBorder bg-accentBg" : "border-border bg-bg-subtle hover:border-accentBorder"}`}>
             <button type="button" onClick={() => { setActiveId(POCKETS); setError("") }}
               aria-pressed={pocketActive} aria-label="Abrir compartimento Bolsos"
-              className="flex h-full w-full min-w-0 flex-col gap-2 p-3 text-left">
+              className="flex h-full w-full min-w-0 flex-col gap-1.5 p-2 text-left">
               <div className="flex w-full min-w-0 items-center gap-2">
                 {pocketActive ? <FolderOpen className="h-5 w-5 shrink-0 text-accent" /> : <Folder className="h-5 w-5 shrink-0 text-textMuted" />}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-textH">Bolsos</span>
@@ -297,10 +297,10 @@ export function InventoryGridBoard({
         </div>
       </section> : null}
 
-      <section className="min-w-0 rounded-xl border border-border bg-bg-subtle p-3 sm:p-4"
+      <section className="min-w-0 rounded-lg border border-border bg-bg-subtle p-1.5 sm:p-3"
         onDragOver={event => { if (!currentContainerId && !pocketActive && !filtered) accept(event) }}
         onDrop={event => { if (!currentContainerId && !pocketActive && !filtered) drop(event) }}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {active && !filtered ? <button type="button" aria-label="Voltar ao compartimento anterior"
@@ -308,7 +308,7 @@ export function InventoryGridBoard({
                 onClick={() => setActiveId(parentId ?? null)}>
                 <ArrowLeft className="h-4 w-4" />
               </button> : null}
-              <h3 className="truncate text-sm font-semibold text-textH">
+              <h3 className="min-w-0 break-words text-sm font-semibold text-textH">
                 {filtered ? "Resultados do filtro" : pocketActive ? "Bolsos" : active?.name || "Fora de compartimentos"}
               </h3>
             </div>
@@ -334,7 +334,7 @@ export function InventoryGridBoard({
           </summary>
           <div className="mt-2 max-w-64">{tile(active)}</div>
         </details> : null}
-        {nestedFolders.length ? <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {nestedFolders.length ? <div className="mb-2 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-1.5">
           {nestedFolders.map(item => <div key={item.id}>{renderItem(item, tileActions(item), <button type="button"
             onClick={() => setActiveId(item.id)}
             className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-border bg-bg p-2 text-left text-xs text-textH hover:border-accentBorder">
