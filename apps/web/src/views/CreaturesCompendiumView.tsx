@@ -507,7 +507,7 @@ export function CreaturesCompendiumView() {
       </section>
 
       {visibleFolders.length > 0 ? (
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2">
           {visibleFolders.map((folder) => {
             const folderCreatures = creatures.filter((creature) =>
               creatureFolderWithin(creature.folder, folder),
@@ -540,7 +540,7 @@ export function CreaturesCompendiumView() {
       ) : null}
 
       {visibleCreatures.length > 0 ? (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <section className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2">
           {visibleCreatures.map((creature) => (
             <CreatureCard
               key={creature.id}
@@ -692,7 +692,7 @@ function FolderCard({
       title="Arraste para outra pasta para mover"
       onClick={onOpen}
     >
-      <div className="relative h-28 border-b border-border bg-bg-subtle">
+      <div className="relative h-16 border-b border-border bg-bg-subtle">
         {imageUrls.length > 0 ? (
           <div
             className={[
@@ -724,7 +724,7 @@ function FolderCard({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Folder className="h-4 w-4 shrink-0 text-accent" />
-            <h2 className="truncate font-heading text-base font-semibold text-textH">
+            <h2 className="break-words font-heading text-base font-semibold text-textH">
               {folder}
             </h2>
           </div>
@@ -766,7 +766,7 @@ function CreatureCard({
     <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-theme-sm transition-colors hover:border-borderStrong">
       <button
         type="button"
-        className="grid min-w-0 flex-1 gap-4 p-4 text-left"
+        className="grid min-w-0 flex-1 gap-2 p-2 text-left"
         onClick={onView}
       >
         <div className="flex items-start gap-3">
@@ -818,30 +818,10 @@ function CreatureCard({
           <MiniStat label="DES" value={String(creature.abilityScores.dex)} />
         </div>
 
-        {creature.actions.length > 0 ? (
-          <div className="grid gap-1.5">
-            {creature.actions.slice(0, 3).map((action) => (
-              <p
-                key={action.id}
-                className="truncate text-sm leading-5 text-text"
-                title={`${action.name}${action.description ? ` — ${action.description}` : ""}`}
-              >
-                <span className="font-semibold text-textH">{action.name}</span>
-                {action.description ? ` — ${action.description}` : ""}
-              </p>
-            ))}
-            {creature.actions.length > 3 ? (
-              <span className="text-xs text-textMuted">
-                +{creature.actions.length - 3} ação(ões)
-              </span>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-sm text-textMuted">Sem ações adicionadas.</p>
-        )}
+        <p className="text-xs text-textMuted">{creature.actions.length} ações · {creature.traits.length} características · {creature.reactions.length} reações</p>
       </button>
 
-      <div className="flex items-center justify-end gap-1 border-t border-border px-3 py-2">
+      <div className="flex flex-wrap items-center justify-end gap-1 border-t border-border px-2 py-1">
         <Button
           size="icon"
           variant="ghost"
@@ -890,7 +870,7 @@ function CreatureCard({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-bg-subtle p-2">
+    <div className="min-w-0 rounded-md bg-bg-subtle p-1.5">
       <div className="text-[10px] font-semibold uppercase text-textMuted">
         {label}
       </div>
