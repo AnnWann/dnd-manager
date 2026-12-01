@@ -13,7 +13,9 @@ type AbilityRollMode = "inherit" | "none" | "specific"
 export function CustomAbilityRollEditor({
   draft,
   setDraft,
+  selectedIndex,
 }: {
+  selectedIndex?:number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
 }) {
@@ -140,6 +142,7 @@ export function CustomAbilityRollEditor({
 
       <div className="mt-4 grid gap-4">
         {draft.abilityTypes.map((type, typeIndex) => {
+          if (selectedIndex !== undefined && typeIndex !== selectedIndex) return null
           const defaultTypeRoll = type.activation?.roll
 
           return (

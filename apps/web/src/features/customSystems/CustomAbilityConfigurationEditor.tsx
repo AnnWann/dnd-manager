@@ -23,7 +23,8 @@ import {
   AbilityConditionChangesEditor,
   ResourceAmountFormulaField,
 } from './CustomAbilityEffectEditors'
-import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
+import { EditorSubtabs } from './EditorCatalogue'
 
 const NATIVE_RESOURCES = [
   ['hitPoints', 'Pontos de vida'],
@@ -63,12 +64,18 @@ export function CustomAbilityConfigurationEditor({
   draft,
   setDraft,
   definitions,
+  selectedIndex,
+  onSelect,
 }: {
+  selectedIndex?:number
+  onSelect?:(index:number)=>void
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
   definitions: CustomSystemDefinition[]
 }) {
-  const [selected, setSelected] = useState(0)
+  const [localSelected, setLocalSelected] = useState(0)
+  const selected = selectedIndex ?? localSelected
+  const setSelected = onSelect ?? setLocalSelected
   const type = draft.abilityTypes[selected]
 
   useEffect(() => {
@@ -126,8 +133,8 @@ export function CustomAbilityConfigurationEditor({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="self-start rounded-xl border border-border bg-bg p-3 xl:sticky xl:top-3">
+    <div className={selectedIndex === undefined ? "grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]" : "grid gap-2"}>
+      <aside className="self-start rounded-lg border border-border bg-bg p-2">
         <div>
           <h2 className="font-semibold text-textH">Tipos de habilidade</h2>
           <p className="mt-1 text-xs leading-5 text-text">
@@ -141,7 +148,7 @@ export function CustomAbilityConfigurationEditor({
         >
           <Plus className="h-4 w-4" /> Criar tipo de habilidade
         </button>
-        <div className="mt-3 grid gap-2">
+        <div className={selectedIndex === undefined ? "mt-3 grid gap-2" : "hidden"}>
           {draft.abilityTypes.map((entry, index) => (
             <button
               key={entry.id || `type-${index}`}
@@ -360,6 +367,7 @@ function TypeEditor({
   onChange: (type: CustomAbilityTypeDefinition) => void
   onRemove: () => void
 }) {
+  const [section,setSection]=useState('1')
   const acquisition = normalizeAcquisition(type.acquisition)
   const activation = type.activation ?? {}
   const usage = activation.usage ?? { mode: 'unlimited' as const, reset: 'manual' as const }
@@ -396,16 +404,17 @@ function TypeEditor({
         </div>
       </header>
 
-      <Section title="1. Identificação" description="Nome, ID e descrição usados pelo sistema e pelo compêndio.">
+      <EditorSubtabs tabs={[{"id":"1","label":"Identificação"},{"id":"2","label":"Campos"},{"id":"3","label":"Exibição"},{"id":"4","label":"Aquisição e preparo"},{"id":"5","label":"Ativação"},{"id":"6","label":"Usos"},{"id":"7","label":"Efeitos"}]} value={section} onChange={setSection}/>
+      {section==="1" && <Section title="1. Identificação" description="Nome, ID e descrição usados pelo sistema e pelo compêndio.">
         <div className="grid gap-3 md:grid-cols-2">
           <TextField label="Nome" value={type.name} onChange={(name) => onChange({ ...type, name })} />
           <TextField label="ID" value={type.id} onChange={(id) => onChange({ ...type, id: slug(id) })} />
           <TextField label="Ícone" value={type.icon ?? ''} onChange={(icon) => onChange({ ...type, icon: icon || undefined })} />
           <TextArea label="Descrição" value={type.description ?? ''} onChange={(description) => onChange({ ...type, description: description || undefined })} />
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="2. Campos da habilidade" description="Defina os dados que cada habilidade deste tipo possui.">
+      {section==="2" && <Section title="2. Campos da habilidade" description="Defina os dados que cada habilidade deste tipo possui.">
         <AbilityFields
           fields={type.fields}
           onChange={(fields) => onChange({
@@ -414,9 +423,9 @@ function TypeEditor({
             display: normalizeDisplayAfterFields(type.display, fields),
           })}
         />
-      </Section>
+      </Section>}
 
-      <Section title="3. Exibição" description="Escolha quais campos aparecem como título, descrição, subtítulos e destaques.">
+      {section==="3" && <Section title="3. Exibição" description="Escolha quais campos aparecem como título, descrição, subtítulos e destaques.">
         <div className="grid gap-3 md:grid-cols-2">
           <ReferenceSelect
             label="Campo do título"
@@ -445,9 +454,9 @@ function TypeEditor({
             onChange={(badgeFieldIds) => onChange({ ...type, display: { ...type.display, badgeFieldIds } })}
           />
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="4. Aquisição e preparo" description="Como habilidades deste tipo entram e ficam disponíveis na ficha.">
+      {section==="4" && <Section title="4. Aquisição e preparo" description="Como habilidades deste tipo entram e ficam disponíveis na ficha.">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <SelectField
             label="Modelo"
@@ -481,9 +490,9 @@ function TypeEditor({
           definition={currentSystem}
           onChange={onChange}
         />
-      </Section>
+      </Section>}
 
-      <Section title="5. Ativação e ação" description="Esta é a regra padrão. Se houver exceção, configure-a diretamente na habilidade do compêndio.">
+      {section==="5" && <Section title="5. Ativação e ação" description="Esta é a regra padrão. Se houver exceção, configure-a diretamente na habilidade do compêndio.">
         <div className="grid gap-3 md:grid-cols-2">
           <SelectField
             label="Tipo geral"
@@ -501,9 +510,9 @@ function TypeEditor({
         <p className="mt-2 text-xs text-textMuted">
           Habilidades com categoria de ação aparecem automaticamente na seção Ações da ficha.
         </p>
-      </Section>
+      </Section>}
 
-      <Section title="6. Usos" description="Pode ser ilimitada, possuir máximo fixo ou calcular o máximo por fórmula.">
+      {section==="6" && <Section title="6. Usos" description="Pode ser ilimitada, possuir máximo fixo ou calcular o máximo por fórmula.">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <SelectField
             label="Quantidade de usos"
@@ -532,9 +541,9 @@ function TypeEditor({
             onChange={(maximumFormula) => patchUsage({ maximumFormula: maximumFormula || undefined })}
           />
         ) : null}
-      </Section>
+      </Section>}
 
-      <Section title="7. Efeitos ao usar" description="Defina recursos e condições alterados quando a habilidade é executada.">
+      {section==="7" && <Section title="7. Efeitos ao usar" description="Defina recursos e condições alterados quando a habilidade é executada.">
         <EffectSubsection title="Alterações de recurso" description="Gaste, gere ou defina recursos. Quantidade aceita número fixo ou fórmula no mesmo campo.">
           <div className="grid gap-3">
             {changes.map((change, index) => (
@@ -565,7 +574,7 @@ function TypeEditor({
             onChange={(conditionChanges) => patchActivation({ conditionChanges })}
           />
         </EffectSubsection>
-      </Section>
+      </Section>}
     </div>
   )
 }
@@ -740,7 +749,7 @@ function FormulaField({ definition, abilityType, label, value, onChange, placeho
   placeholder?: string
 }) {
   const error = value.trim() ? validateCustomFormula(value, definition, abilityType) : undefined
-  return <div className="mt-3 rounded-lg border border-accentBorder bg-accentBg/30 p-3"><label className="grid min-w-0 gap-1"><span className="label">{label}</span><input className="input-base min-w-0 w-full font-mono" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label><div className="mt-2"><FormulaVariablePicker variables={listCustomFormulaVariables(definition, abilityType)} onSelect={(path) => onChange(`${value}${value.trim() ? ' ' : ''}${path}`)} /></div>{value.trim() ? <div className={`mt-2 text-xs ${error ? 'text-red-300' : 'text-emerald-300'}`}>{error ?? 'Fórmula válida.'}</div> : null}</div>
+  return <SharedFormulaEditor label={label} value={value} onChange={onChange} variables={listCustomFormulaVariables(definition, abilityType)} error={error} placeholder={placeholder} showStatus/>
 }
 
 function SelectField({ label, value, options, onChange }: { label: string; value: string; options: ReadonlyArray<readonly [string, string]>; onChange: (value: string) => void }) {

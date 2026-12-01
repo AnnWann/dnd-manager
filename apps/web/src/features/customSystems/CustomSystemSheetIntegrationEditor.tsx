@@ -19,7 +19,7 @@ import type {
   CustomSystemDefinition,
 } from "../../models/customSystems/CustomSystemDefinition"
 import { AbilityConditionChangesEditor } from "./CustomAbilityEffectEditors"
-import { FormulaVariablePicker } from "./FormulaVariablePicker"
+import { SharedFormulaEditor } from "./SharedFormulaEditor"
 import { CustomRollBehaviorFields } from "./CustomRollBehaviorFields"
 
 const STATS: Array<[CustomNativeStatTarget, string]> = [
@@ -77,7 +77,11 @@ const NATIVE_RESOURCES = [
 export function CustomSystemSheetIntegrationEditor({
   draft,
   setDraft,
+  section = "all",
+  selectedIndex,
 }: {
+  section?: "all" | "stats" | "actions" | "abilities"
+  selectedIndex?:number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
   definitions: CustomSystemDefinition[]
@@ -88,7 +92,7 @@ export function CustomSystemSheetIntegrationEditor({
 
   return (
     <div className="grid gap-5">
-      <Section
+      {(section==="all"||section==="stats") && <>      <Section
         title="Fórmulas da ficha nativa"
         description="Substitua cálculos existentes enquanto o sistema estiver ativo. A fórmula define o cálculo-base; bônus de equipamentos, habilidades e condições são aplicados depois. Ex.: Iniciativa = SAB + DEX pode usar character.attributeModifier.wis + character.attributeModifier.dex."
         action={
@@ -129,7 +133,8 @@ export function CustomSystemSheetIntegrationEditor({
         </div>
       </Section>
 
-      <Section
+</>}
+      {(section==="all"||section==="actions") && <>      <Section
         title="Botões do sistema"
         description="Botões aparecem na seção Ações da ficha. Podem rolar dados, gastar, gerar ou definir recursos e aplicar/remover estados."
         action={
@@ -210,12 +215,13 @@ export function CustomSystemSheetIntegrationEditor({
         </div>
       </Section>
 
-      <Section
+</>}
+      {(section==="all"||section==="abilities") && <>      <Section
         title="Habilidades na seção de ações"
         description="Escolha uma categoria para transformar cada habilidade disponível desse tipo em um botão. Habilidades que exigem preparo só aparecem quando estiverem preparadas."
       >
         <div className="grid gap-3 md:grid-cols-2">
-          {draft.abilityTypes.map((type, index) => (
+          {draft.abilityTypes.map((type, index) => selectedIndex !== undefined && index !== selectedIndex ? null : (
             <div key={type.id} className="rounded-xl border border-border bg-bg-subtle p-3">
               <div className="text-sm font-semibold text-textH">{type.name}</div>
               <Select
@@ -245,6 +251,7 @@ export function CustomSystemSheetIntegrationEditor({
           {!draft.abilityTypes.length ? <Empty>Nenhum tipo de habilidade criado.</Empty> : null}
         </div>
       </Section>
+</>}
     </div>
   )
 }
@@ -268,11 +275,7 @@ function OverrideRow({ definition, value, onChange, onRemove }: {
           options={STATS}
           onChange={(target) => onChange({ ...value, target: target as CustomNativeStatTarget })}
         />
-        <TextInput
-          label="Fórmula"
-          value={value.formula}
-          onChange={(formula) => onChange({ ...value, formula })}
-        />
+        <SharedFormulaEditor label="Fórmula" value={value.formula} onChange={formula=>onChange({...value,formula})} variables={listCustomFormulaVariables(definition)} error={error} showStatus/>
         <TextInput
           label="Prioridade"
           type="number"
@@ -291,17 +294,7 @@ function OverrideRow({ definition, value, onChange, onRemove }: {
           <RemoveButton onClick={onRemove} />
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <FormulaVariablePicker
-          variables={listCustomFormulaVariables(definition)}
-          onSelect={(path) =>
-            onChange({ ...value, formula: `${value.formula}${value.formula.trim() ? " " : ""}${path}` })
-          }
-        />
-        <span className={error ? "text-xs text-red-300" : "text-xs text-emerald-300"}>
-          {error ?? "Fórmula válida."}
-        </span>
-      </div>
+
     </div>
   )
 }
@@ -631,18 +624,7 @@ function ResourceRow({ definition, value, roll, onChange, onRemove }: {
         />
         <div className="flex items-end"><RemoveButton onClick={onRemove} /></div>
       </div>
-      <div className="mt-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <TextInput
-          label="Fórmula opcional da quantidade"
-          value={value.formula ?? ""}
-          onChange={(formula) => onChange({ ...value, formula: formula || undefined })}
-        />
-        <FormulaVariablePicker
-          variables={listCustomFormulaVariables(definition, formulaAbilityType)}
-          onSelect={(path) => onChange({ ...value, formula: `${value.formula ?? ""}${value.formula?.trim() ? " " : ""}${path}` })}
-        />
-      </div>
-      {formulaError ? <div className="mt-1 text-xs text-red-300">{formulaError}</div> : null}
+      <SharedFormulaEditor label="Fórmula opcional da quantidade" value={value.formula??""} onChange={formula=>onChange({...value,formula:formula||undefined})} variables={listCustomFormulaVariables(definition,formulaAbilityType)} error={formulaError}/>
     </div>
   )
 }

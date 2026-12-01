@@ -13,7 +13,7 @@ import {
   createConditionChange,
   CustomConditionEffectDialog,
 } from './CustomConditionEffectDialog'
-import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
 
 export function ResourceAmountFormulaField({
   definition,
@@ -46,18 +46,7 @@ export function ResourceAmountFormulaField({
 
   return (
     <div className="min-w-[12rem] flex-[1_1_14rem]">
-      <label className="grid min-w-0 gap-1">
-        <span className="label">Quantidade / fórmula</span>
-        <input className="input-base min-w-0 w-full font-mono" value={value} placeholder="1 ou ability.custo" onChange={(event) => setValue(event.target.value)} />
-      </label>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        <FormulaVariablePicker variables={listCustomFormulaVariables(definition, abilityType)} onSelect={(path) => setValue(`${value}${value.trim() ? ' ' : ''}${path}`)} />
-        {change.formula?.trim() ? (
-          <span className={`text-[11px] ${formulaError ? 'text-red-300' : 'text-emerald-300'}`}>{formulaError ?? 'Fórmula válida.'}</span>
-        ) : (
-          <span className="text-[11px] text-textMuted">Aceita número fixo ou expressão.</span>
-        )}
-      </div>
+      <SharedFormulaEditor label="Quantidade / fórmula" value={value} placeholder="1 ou ability.custo" onChange={setValue} variables={listCustomFormulaVariables(definition,abilityType)} error={formulaError} showStatus={Boolean(change.formula?.trim())}/>
       {change.operation === 'spend' ? (
         <div className="mt-2 grid gap-2 rounded-lg border border-border bg-bg-subtle p-2">
           <div className="grid gap-2 sm:grid-cols-2">
