@@ -1,3 +1,4 @@
+import type { CharacterMacro } from "./characterMacros"
 import type { CharacterBackground } from "./CharacterBackground"
 
 export type CharacterRelationship = {
@@ -20,6 +21,7 @@ export type CharacterAlignment =
   | "unaligned"
 
 export type CharacterProfile = {
+  macros?: CharacterMacro[]
   age?: string
   height?: string
   weight?: string

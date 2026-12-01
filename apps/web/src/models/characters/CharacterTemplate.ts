@@ -1,3 +1,4 @@
+import { normalizeCharacterMacros } from "./characterMacros"
 import { migrateCharacterProgressionData } from "../../data/classProgression/migration"
 import type { Ability, Usage } from "../abilities/Ability"
 import type { ActionsPerTurn, ActionType } from "../actions/Actions"
@@ -205,6 +206,7 @@ export class CharacterTemplate {
       id: props.id ?? crypto.randomUUID(),
       name: props.name ?? "Personagem",
       profile: {
+        macros: normalizeCharacterMacros(props.profile?.macros),
         age: typeof props.profile?.age === "string" ? props.profile.age : undefined,
         height: typeof props.profile?.height === "string" ? props.profile.height : undefined,
         weight: typeof props.profile?.weight === "string" ? props.profile.weight : undefined,
