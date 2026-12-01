@@ -63,7 +63,7 @@ export function setCustomSystemPresentationItems(
 ): CustomSystemDefinition {
   return {
     ...definition,
-    presentation: { items },
+    presentation: { ...definition.presentation, items },
   }
 }
 

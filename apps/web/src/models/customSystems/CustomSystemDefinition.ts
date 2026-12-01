@@ -116,9 +116,32 @@ export type CustomSystemConditionChangeDefinition = CustomAbilityConditionChange
 
 export interface CustomSystemPresentationDefinition {
   items: CustomSystemPresentationItem[]
+  groups?: CustomSystemLayoutGroup[]
+}
+
+export interface CustomSystemLayoutGroup {
+  id: string
+  title: string
+  parentId?: string
+  layout: "row" | "column" | "grid" | "auto"
+  columns?: number
+  gap?: "none" | "compact" | "normal" | "wide"
+  align?: "start" | "center" | "end" | "stretch"
+  justify?: "start" | "center" | "end" | "between"
+  showTitle?: boolean
+  border?: boolean
+  background?: boolean
+  collapsible?: boolean
+  initiallyCollapsed?: boolean
+  narrowColumn?: boolean
+  hiddenForPlayer?: boolean
+  hiddenForMaster?: boolean
+  description?: string
+  appearance?: EntityAppearance
 }
 
 export interface CustomSystemPresentationItem {
+  groupId?: string
   key: string
   width?: "compact" | "medium" | "full"
   visual?: "auto" | "number" | "progress" | "charges"

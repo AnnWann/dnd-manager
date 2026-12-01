@@ -1,3 +1,4 @@
+import { CustomSystemLayout } from "../../customSystems/CustomSystemLayout"
 import { Modal } from "../../../components/ui/Modal"
 import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { Select as SharedSelect } from "../../../components/ui/Select"
@@ -282,8 +283,7 @@ function CustomSystemEditor({
         </div>
       ) : null}
 
-      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] items-start gap-2">
-      {items.map((item) => {
+      <CustomSystemLayout definition={definition} items={items} role={role} render={(item) => {
         if (item.kind === 'resource') {
           const resource = definition.resources.find((entry) => entry.id === item.id)
           const resourceState = state.resources[item.id]
@@ -348,8 +348,7 @@ function CustomSystemEditor({
             onUseAbility={useAbility}
           /></div>
         )
-      })}
-      </div>
+      }} />
 
       {(definition.collections ?? []).map((collection) => (
         <section key={collection.id} className="rounded-xl border border-border bg-bg p-4">
