@@ -1,3 +1,5 @@
+import { CustomSystemLayout } from "./CustomSystemLayout"
+import type { CustomSystemLayoutGroup } from "../../models/customSystems/CustomSystemDefinition"
 import { EntityAppearanceEditor } from "../../components/ui/EntityAppearanceEditor"
 import { Select as SharedSelect } from "../../components/ui/Select"
 import { useMemo, useState } from 'react'
@@ -42,7 +44,7 @@ export function CustomSystemPreviewEditor({
   function move(index: number, direction: -1 | 1) {
     const target = index + direction
     if (target < 0 || target >= resolved.length) return
-    const next = resolved.map(({ key, hiddenForMaster, hiddenForPlayer, width, visual, appearance }) => ({ key, hiddenForMaster, hiddenForPlayer, width, visual, appearance }))
+    const next = resolved.map(({ kind, id, name, ...item }) => item)
     ;[next[index], next[target]] = [next[target], next[index]]
     commit(next)
   }
@@ -54,6 +56,20 @@ export function CustomSystemPreviewEditor({
 
   function patchItem(key: string, patch: Partial<CustomSystemPresentationItem>) {
     commit(resolved.map(({ kind, id, name, ...item }) => item.key === key ? { ...item, ...patch } : item))
+  }
+  const groups = draft.presentation?.groups ?? []
+  function patchGroup(id: string, patch: Partial<CustomSystemLayoutGroup>) {
+    setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:groups.map(group=>group.id===id?{...group,...patch}:group)}})
+  }
+  function addGroup() {
+    setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:[...groups,{id:crypto.randomUUID(),title:"Novo agrupamento",layout:"row",border:true,narrowColumn:true}]}})
+  }
+  function removeGroup(id: string) {
+    const parentId = groups.find(group=>group.id===id)?.parentId
+    setDraft({...draft,presentation:{items:resolved.map(({kind,id: itemId,name,...item})=>item.groupId===id?{...item,groupId:parentId}:item),groups:groups.filter(group=>group.id!==id).map(group=>group.parentId===id?{...group,parentId}:group)}})
+  }
+  function validParents(id: string) {
+    return groups.filter(group=>{let cursor: string|undefined=group.id;const seen=new Set<string>();while(cursor){if(cursor===id||seen.has(cursor))return false;seen.add(cursor);cursor=groups.find(candidate=>candidate.id===cursor)?.parentId}return true})
   }
   function reset() {
     if (!window.confirm('Restaurar a ordem padrão e tornar todos os itens visíveis para jogador e mestre?')) return
@@ -81,12 +97,25 @@ export function CustomSystemPreviewEditor({
       <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="min-w-0 rounded-xl border border-border bg-bg p-3">
           <div className="mb-3">
-            <h3 className="font-medium text-textH">Organização</h3>
+            <div className="flex flex-wrap items-center justify-between gap-1"><h3 className="font-medium text-textH">Organização</h3><button type="button" onClick={addGroup} className="rounded-md border border-accentBorder px-2 py-1 text-xs text-accent">+ Agrupamento</button></div>
             <p className="mt-1 text-xs text-text">
               Use as setas para alterar a ordem e o olho para esconder apenas na visão selecionada.
             </p>
           </div>
           <div className="grid gap-2">
+            {groups.map((group,index)=><details key={group.id} className="rounded-lg border border-accentBorder bg-bg-subtle p-2"><summary className="cursor-pointer text-sm font-semibold text-textH">{group.title} · {group.layout}</summary><div className="mt-2 grid gap-2 text-xs text-textMuted">
+              <label>Título<input className="w-full rounded border border-border bg-bg p-1.5" value={group.title} onChange={event=>patchGroup(group.id,{title:event.target.value})}/></label>
+              <label>Descrição<textarea className="w-full rounded border border-border bg-bg p-1.5" value={group.description ?? ""} onChange={event=>patchGroup(group.id,{description:event.target.value})}/></label>
+              <label>Agrupamento pai<SharedSelect value={group.parentId ?? ""} onChange={event=>patchGroup(group.id,{parentId:event.target.value || undefined})}><option value="">Raiz</option>{validParents(group.id).map(parent=><option key={parent.id} value={parent.id}>{parent.title}</option>)}</SharedSelect></label>
+              <label>Disposição<SharedSelect value={group.layout} onChange={event=>patchGroup(group.id,{layout:event.target.value as CustomSystemLayoutGroup["layout"]})}><option value="row">Linha</option><option value="column">Coluna</option><option value="grid">Grade fixa</option><option value="auto">Grade automática</option></SharedSelect></label>
+              {group.layout==="grid" && <label>Colunas<input type="number" min={1} max={6} className="w-full rounded border border-border bg-bg p-1.5" value={group.columns ?? 3} onChange={event=>patchGroup(group.id,{columns:Math.min(6,Math.max(1,Number(event.target.value)||1))})}/></label>}
+              <label>Espaçamento<SharedSelect value={group.gap ?? "normal"} onChange={event=>patchGroup(group.id,{gap:event.target.value as CustomSystemLayoutGroup["gap"]})}>{["none","compact","normal","wide"].map(value=><option key={value} value={value}>{({none:"Nenhum",compact:"Compacto",normal:"Normal",wide:"Amplo"})[value as "none"|"compact"|"normal"|"wide"]}</option>)}</SharedSelect></label>
+              <label>Alinhamento<SharedSelect value={group.align ?? "stretch"} onChange={event=>patchGroup(group.id,{align:event.target.value as CustomSystemLayoutGroup["align"]})}><option value="stretch">Esticar</option><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option></SharedSelect></label>
+              <label>Distribuição<SharedSelect value={group.justify ?? "start"} onChange={event=>patchGroup(group.id,{justify:event.target.value as CustomSystemLayoutGroup["justify"]})}><option value="start">Início</option><option value="center">Centro</option><option value="end">Fim</option><option value="between">Distribuída</option></SharedSelect></label>
+              {([{key:"showTitle",label:"Exibir título",default:true},{key:"border",label:"Borda",default:true},{key:"background",label:"Fundo destacado",default:false},{key:"collapsible",label:"Recolhível",default:false},{key:"initiallyCollapsed",label:"Inicialmente recolhido",default:false},{key:"narrowColumn",label:"Coluna em painel estreito",default:true},{key:"hiddenForPlayer",label:"Ocultar do jogador",default:false},{key:"hiddenForMaster",label:"Ocultar do mestre",default:false}] as const).map(option=><label key={option.key} className="flex items-center gap-2"><input type="checkbox" checked={group[option.key] ?? option.default} onChange={event=>patchGroup(group.id,{[option.key]:event.target.checked})}/>{option.label}</label>)}
+              <EntityAppearanceEditor value={group.appearance} onChange={appearance=>patchGroup(group.id,{appearance})} fallback="sparkles"/>
+              <div className="flex gap-1">{([-1,1] as const).map(direction=><button key={direction} type="button" disabled={index+direction<0||index+direction>=groups.length} onClick={()=>{const next=[...groups];[next[index],next[index+direction]]=[next[index+direction],next[index]];setDraft({...draft,presentation:{items:resolved.map(({kind,id,name,...item})=>item),groups:next}})}} className="rounded border border-border px-2 py-1">{direction===-1?"↑":"↓"}</button>)}<button type="button" onClick={()=>removeGroup(group.id)} className="ml-auto text-danger">Desagrupar</button></div>
+            </div></details>)}
             {resolved.map((item, index) => {
               const itemVisible = isPresentationItemVisible(item, role)
               return (
@@ -103,6 +132,7 @@ export function CustomSystemPreviewEditor({
                       {itemVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                     </IconButton>
                   </div>
+                  {groups.length > 0 && <label className="w-full text-xs text-textMuted">Agrupamento<SharedSelect value={item.groupId ?? ""} onChange={event=>patchItem(item.key,{groupId:event.target.value || undefined})}><option value="">Sem agrupamento</option>{groups.map(group=><option key={group.id} value={group.id}>{group.title}</option>)}</SharedSelect></label>}
                   {item.kind !== "ability" && <details className="w-full text-xs text-textMuted"><summary className="cursor-pointer">Apresentação</summary><div className="mt-2 grid gap-2"><label>Largura<SharedSelect value={item.width ?? "compact"} onChange={event => patchItem(item.key, { width: event.target.value as CustomSystemPresentationItem["width"] })}><option value="compact">Compacta</option><option value="full">Completa</option></SharedSelect></label>{item.kind === "resource" && <label>Indicador<SharedSelect value={item.visual ?? "auto"} onChange={event => patchItem(item.key, { visual: event.target.value as CustomSystemPresentationItem["visual"] })}><option value="auto">Automático</option><option value="number">Somente número</option><option value="progress">Barra</option><option value="charges">Cargas</option></SharedSelect></label>}<EntityAppearanceEditor value={item.appearance} onChange={appearance => patchItem(item.key, { appearance })} fallback={item.kind === "resource" ? "zap" : "sparkles"} />{item.kind === "resource" && <label className="flex items-center gap-2"><input type="checkbox" checked={draft.resources.find(resource => resource.id === item.id)?.showInActions === true} onChange={event => setDraft({ ...draft, resources: draft.resources.map(resource => resource.id === item.id ? { ...resource, showInActions: event.target.checked } : resource) })} /> Exibir em Recursos da ficha</label>}</div></details>}
                 </article>
               )
@@ -128,7 +158,7 @@ export function CustomSystemPreviewEditor({
               </div>
             </header>
 
-            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">{visible.map((item) => <div key={item.key} className={item.kind === "ability" || item.width === "full" ? "col-span-full min-w-0" : "min-w-0"}><PreviewItem definition={draft} item={item} role={role} /></div>)}</div>
+            <CustomSystemLayout definition={draft} items={resolved} role={role} render={item=><PreviewItem definition={draft} item={item} role={role}/>}/>
             {!visible.length ? <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text">Todos os itens estão escondidos nesta visualização.</div> : null}
           </section>
         </main>

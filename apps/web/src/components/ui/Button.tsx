@@ -47,7 +47,7 @@ export function Button({
     primary: [
       "border-accent",
       "bg-accent",
-      "text-white",
+      "text-[color:var(--text-on-accent)]",
       "shadow-theme-sm",
       "hover:border-accentHover",
       "hover:bg-accentHover",
