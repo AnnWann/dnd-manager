@@ -56,13 +56,13 @@ export function CustomSystemGeneralEditor({ draft, setDraft }: EditorProps) {
   </div>
 }
 
-export function CustomSystemFieldsEditor({ draft, setDraft }: EditorProps) {
+export function CustomSystemFieldsEditor({ draft, setDraft, selectedIndex, onSelect }: EditorProps & {selectedIndex?:number;onSelect?:(index:number)=>void}) {
   return <Collection
     title="Campos"
-    onAdd={() => setDraft({ ...draft, fields: [...draft.fields, newField()] })}
+    onAdd={() => {setDraft({ ...draft, fields: [...draft.fields, newField()] });onSelect?.(draft.fields.length)}}
     empty="Nenhum campo criado."
   >
-    {draft.fields.map((field, index) => <FieldRow
+    {draft.fields.map((field, index) => selectedIndex !== undefined && index !== selectedIndex ? null : <FieldRow
       key={`field-row-${index}`}
       definition={draft}
       field={field}
@@ -199,13 +199,13 @@ function FormulaEditor({ definition, formula, resultType, onChange }: {
   </div>
 }
 
-export function CustomSystemResourcesEditor({ draft, setDraft }: EditorProps) {
+export function CustomSystemResourcesEditor({ draft, setDraft, selectedIndex, onSelect }: EditorProps & {selectedIndex?:number;onSelect?:(index:number)=>void}) {
   return <Collection
     title="Recursos"
-    onAdd={() => setDraft({ ...draft, resources: [...draft.resources, newResource()] })}
+    onAdd={() => {setDraft({ ...draft, resources: [...draft.resources, newResource()] });onSelect?.(draft.resources.length)}}
     empty="Nenhum recurso criado."
   >
-    {draft.resources.map((resource, index) => <ResourceRow
+    {draft.resources.map((resource, index) => selectedIndex !== undefined && index !== selectedIndex ? null : <ResourceRow
       key={`resource-row-${index}`}
       definition={draft}
       resource={resource}

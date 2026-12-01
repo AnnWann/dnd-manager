@@ -5,15 +5,15 @@ import type { CustomFieldDefinition, CustomReferenceSource } from "../../models/
 import type { CustomSystemItemTypeDefinition } from "../../models/customSystems/CustomItemTypeDefinition"
 import type { CustomSystemDefinition } from "../../models/customSystems/CustomSystemDefinition"
 
-export function CustomSystemItemTypesEditor({draft,setDraft}:{draft:CustomSystemDefinition;setDraft:(value:CustomSystemDefinition)=>void}) {
+export function CustomSystemItemTypesEditor({draft,setDraft,selectedIndex,onSelect}:{draft:CustomSystemDefinition;setDraft:(value:CustomSystemDefinition)=>void;selectedIndex?:number;onSelect?:(index:number)=>void}) {
   const types=draft.itemTypes??[]
   const setTypes=(itemTypes:CustomSystemItemTypeDefinition[])=>setDraft({...draft,itemTypes})
   const replace=(index:number,value:CustomSystemItemTypeDefinition)=>setTypes(types.map((entry,i)=>i===index?value:entry))
-  const add=()=>{const id=uniqueId("tipo-item",types.map(t=>t.id));setTypes([...types,{id,name:"Novo tipo de item",fields:[]}])}
+  const add=()=>{const id=uniqueId("tipo-item",types.map(t=>t.id));setTypes([...types,{id,name:"Novo tipo de item",fields:[]}]);onSelect?.(types.length)}
   return <div className="grid gap-4">
     <div className="rounded-lg border border-border bg-bg-subtle p-3 text-sm text-text">Tipos classificam itens sem substituir o tipo nativo do inventário. Cada tipo pode definir seus próprios campos; referências podem ser limitadas a outro tipo de item.</div>
     <div><Button onClick={add}><Plus className="h-4 w-4"/> Novo tipo de item</Button></div>
-    {types.map((type,index)=><article key={type.id} className="grid gap-4 rounded-xl border border-border p-4">
+    {types.map((type,index)=>selectedIndex !== undefined && index !== selectedIndex ? null : <article key={type.id} className="grid gap-4 rounded-xl border border-border p-4">
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <Input label="Nome" value={type.name} onChange={name=>replace(index,{...type,name})}/>
         <Input label="ID" value={type.id} onChange={id=>replace(index,{...type,id:slugify(id)})}/>

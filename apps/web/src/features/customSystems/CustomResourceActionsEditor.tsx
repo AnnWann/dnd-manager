@@ -3,7 +3,9 @@ import type { CustomSystemDefinition } from '../../models/customSystems/CustomSy
 export function CustomResourceActionsEditor({
   draft,
   setDraft,
+  selectedIndex,
 }: {
+  selectedIndex?: number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
 }) {
@@ -18,7 +20,7 @@ export function CustomResourceActionsEditor({
       </p>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {draft.resources.map((resource, index) => (
+        {draft.resources.map((resource, index) => selectedIndex !== undefined && index !== selectedIndex ? null : (
           <label
             key={resource.id || `resource-${index}`}
             className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-bg-subtle p-3 hover:border-accentBorder"

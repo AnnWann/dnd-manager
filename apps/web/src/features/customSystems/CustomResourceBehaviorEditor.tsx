@@ -44,11 +44,12 @@ const OPERATIONS: Array<[CustomNumericOperation, string]> = [
 ]
 
 type Props = {
+  selectedIndex?: number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
 }
 
-export function CustomResourceBehaviorEditor({ draft, setDraft }: Props) {
+export function CustomResourceBehaviorEditor({ draft, setDraft, selectedIndex }: Props) {
   if (!draft.resources.length) return null
 
   function updateResource(index: number, next: CustomResourceDefinition) {
@@ -64,7 +65,7 @@ export function CustomResourceBehaviorEditor({ draft, setDraft }: Props) {
       <p className="mt-1 text-sm text-text">Defina como o máximo é calculado e o que acontece em descansos e outros eventos.</p>
     </header>
 
-    {draft.resources.map((resource, index) => <ResourceBehavior
+    {draft.resources.map((resource, index) => selectedIndex !== undefined && index !== selectedIndex ? null : <ResourceBehavior
       key={resource.id || `resource-behavior-${index}`}
       definition={draft}
       resource={resource}

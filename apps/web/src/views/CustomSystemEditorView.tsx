@@ -1,3 +1,5 @@
+import { EditorCatalogue, EditorSubtabs } from "../features/customSystems/EditorCatalogue"
+import { PanelsEditor, AutomationsEditor, JsonEditor } from "../features/customSystems/AdvancedSystemEditors"
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CustomSystemItemTypesEditor } from '../features/customSystems/CustomSystemItemTypesEditor'
 import { ArrowLeft, Copy, Download, RotateCcw, Save, Trash2 } from 'lucide-react'
@@ -29,7 +31,7 @@ import { sessionCustomSystemPath } from '../lib/campaignRoutes'
 import { readLocalStorageJson, removeLocalStorage, writeLocalStorageJson } from '../lib/storage'
 import type { CustomSystemDefinition } from '../models/customSystems/CustomSystemDefinition'
 
-export type CustomSystemEditorTab = 'general' | 'fields' | 'resources' | 'abilities' | 'types' | 'collections' | 'sheet' | 'requirements' | 'library' | 'preview' | 'advanced'
+export type CustomSystemEditorTab = 'general' | 'fields' | 'resources' | 'abilities' | 'types' | 'collections' | 'sheet' | 'requirements' | 'library' | 'preview' | 'advanced' | 'placement' | 'panels' | 'automations' | 'json' | 'actions'
 
 type LocalCustomSystemDraft = {
   schema: 'dndmm.custom-system-draft'
@@ -52,6 +54,7 @@ const TABS: Array<{ id: CustomSystemEditorTab; label: string }> = [
   { id: 'library', label: 'Biblioteca de habilidades' },
   { id: 'preview', label: 'Pré-visualização' },
   { id: 'advanced', label: 'Avançado' },
+  {id:'placement',label:'Posicionamento'}, {id:'panels',label:'Painéis'}, {id:'automations',label:'Automações'}, {id:'json',label:'JSON'}, {id:'actions',label:'Ações'},
 ]
 
 export function CustomSystemEditorView() {
@@ -61,6 +64,9 @@ export function CustomSystemEditorView() {
   const creationEditor = useOptionalCreationEditor()
   const definition = systems.definitions.find((entry) => entry.id === systemId)
   const activeTab = isEditorTab(tab) ? tab : 'general'
+  const [selection,setSelection] = useState<Record<string,number>>({})
+  const [resourceTab,setResourceTab] = useState('basic')
+  const [abilityTab,setAbilityTab] = useState('type')
   const [draft, setDraft] = useState<CustomSystemDefinition | null>(null)
   const [error, setError] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
@@ -236,9 +242,18 @@ export function CustomSystemEditorView() {
     navigate(listPath, { replace: true })
   }
 
-  return <div className="mx-auto w-full max-w-7xl">
+  const selected = (key:string,length:number) => Math.max(0,Math.min(selection[key]??0,length-1))
+  const select = (key:string,index:number) => setSelection(previous=>({...previous,[key]:index}))
+  const resourceIndex=selected("resources",draft.resources.length)
+  const abilityIndex=selected("abilities",draft.abilityTypes.length)
+  const fieldIndex=selected("fields",draft.fields.length)
+  const itemIndex=selected("types",draft.itemTypes?.length??0)
+  const collectionIndex=selected("collections",draft.collections?.length??0)
+  const groups: {label:string;ids:CustomSystemEditorTab[]}[]=[{label:"Sistema",ids:["general","requirements"]},{label:"Estrutura",ids:["fields","resources","abilities","types","collections"]},{label:"Regras",ids:["automations","sheet","actions"]},{label:"Interface",ids:["placement","panels","preview"]},{label:"Ferramentas",ids:["json"]}]
+  const counts:Partial<Record<CustomSystemEditorTab,number>>={fields:draft.fields.length,resources:draft.resources.length,abilities:draft.abilityTypes.length,types:draft.itemTypes?.length??0,collections:draft.collections?.length??0,automations:draft.automations.length,panels:draft.panels.length,actions:draft.actions?.length??0}
+  return <div className="mx-auto w-full max-w-[1600px]">
     <section className="min-w-0 rounded-xl border border-border bg-bg shadow-theme-sm">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-4">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-bg p-3">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={goBack} title="Voltar para sistemas" className="rounded-lg border border-border p-2 text-textH hover:bg-accentBg"><ArrowLeft className="h-4 w-4" /></button>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accentBorder bg-accentBg text-lg text-accent"><CustomSystemIcon icon={draft.icon} className="h-5 w-5" /></div>
@@ -248,31 +263,24 @@ export function CustomSystemEditorView() {
               {dirty ? <span className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">Não salvo</span> : null}
               {restoredDraft && dirty ? <span className="shrink-0 rounded-full border border-accentBorder bg-accentBg px-2 py-0.5 text-[11px] text-textH">Rascunho restaurado</span> : null}
             </div>
-            <p className="mt-1 truncate text-xs text-text"><code>{systemId}</code> · v{draft.version}</p>
+            <p className="mt-1 truncate text-xs text-text">Versão {draft.version}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <ActionButton onClick={() => exportDefinition(draft)}><Download className="h-4 w-4" /> Exportar</ActionButton>
+          <details className="relative"><summary className="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm text-textH">Mais opções</summary><div className="absolute right-0 top-full z-30 grid min-w-56 gap-1 rounded-lg border border-borderStrong bg-bg p-2 shadow-theme-lg"><ActionButton onClick={() => exportDefinition(draft)}><Download className="h-4 w-4" /> Exportar</ActionButton>
           <ActionButton onClick={duplicateSystem}><Copy className="h-4 w-4" /> Duplicar</ActionButton>
           {dirty || restoredDraft ? (
             <ActionButton onClick={discardDraft}><RotateCcw className="h-4 w-4" /> Descartar rascunho</ActionButton>
           ) : null}
-          <ActionButton danger onClick={removeSystem}><Trash2 className="h-4 w-4" /> Remover</ActionButton>
+          <ActionButton danger onClick={removeSystem}><Trash2 className="h-4 w-4" /> Remover</ActionButton></div></details>
           <ActionButton primary onClick={() => void saveSystem()}><Save className="h-4 w-4" /> Salvar e publicar</ActionButton>
         </div>
       </header>
 
-      <nav className="flex overflow-x-auto border-b border-border p-2" aria-label="Seções do sistema">
-        {TABS.map((entry) => <button
-          key={entry.id}
-          type="button"
-          onClick={() => changeTab(entry.id)}
-          aria-current={activeTab === entry.id ? 'page' : undefined}
-          className={`shrink-0 rounded-lg px-3 py-2 text-sm transition-colors ${activeTab === entry.id ? 'bg-accentBg font-medium text-textH' : 'text-text hover:bg-bg-subtle hover:text-textH'}`}
-        >{entry.label}</button>)}
-      </nav>
-
+      <div className="grid min-w-0 lg:grid-cols-[190px_minmax(0,1fr)]">
+      <nav aria-label="Seções do sistema" className="flex flex-wrap gap-2 border-b border-border p-2 lg:block lg:border-b-0 lg:border-r">{groups.map(group=><div key={group.label} className="min-w-0 lg:mb-3"><div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wide text-textMuted">{group.label}</div><div className="flex flex-wrap gap-1 lg:grid">{group.ids.map(id=><button key={id} type="button" onClick={()=>changeTab(id)} aria-current={activeTab===id?"page":undefined} className={`flex items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs ${activeTab===id||(id==="abilities"&&activeTab==="library")?"game-selected font-semibold":"text-text hover:bg-bg-subtle"}`}><span>{id==="types"?"Tipos de itens":id==="sheet"?"Integrações":id==="requirements"?"Instalação":id==="preview"?"Layout e prévia":TABS.find(entry=>entry.id===id)?.label}</span>{counts[id]!==undefined&&<span className="text-textMuted">{counts[id]}</span>}</button>)}</div></div>)}</nav>
+      <main className="min-w-0">
       {error ? <div className="mx-4 mt-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</div> : null}
       {savedMessage && !error ? <div className="mx-4 mt-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">{savedMessage}</div> : null}
 
@@ -280,26 +288,24 @@ export function CustomSystemEditorView() {
         {activeTab === 'general' ? <div className="grid gap-5">
           <CustomSystemGeneralEditor draft={draft} setDraft={setDraft} />
           <CustomSystemIconPicker value={draft.icon} onChange={(icon) => setDraft({ ...draft, icon })} />
-          <CustomSystemPlacementEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} />
+
         </div> : null}
-        {activeTab === 'fields' ? <CustomSystemFieldsEditor draft={draft} setDraft={setDraft} /> : null}
-        {activeTab === 'resources' ? <div>
-          <CustomSystemResourcesEditor draft={draft} setDraft={setDraft} />
-          <CustomResourceBehaviorEditor draft={draft} setDraft={setDraft} />
-          <CustomResourceActionsEditor draft={draft} setDraft={setDraft} />
-        </div> : null}
-        {activeTab === 'abilities' ? <div>
-          <CustomAbilityConfigurationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} />
-          <CustomAbilityRollEditor draft={draft} setDraft={setDraft} />
-        </div> : null}
-        {activeTab === 'types' ? <CustomSystemItemTypesEditor draft={draft} setDraft={setDraft} /> : null}
-        {activeTab === 'collections' ? <CustomSystemCollectionsEditor draft={draft} setDraft={setDraft} /> : null}
-        {activeTab === 'sheet' ? <CustomSystemSheetIntegrationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} /> : null}
+        {activeTab === 'fields' ? <><EditorCatalogue entries={draft.fields} selected={fieldIndex} onSelect={index=>select("fields",index)} label="Campos"/><CustomSystemFieldsEditor draft={draft} setDraft={setDraft} selectedIndex={fieldIndex} onSelect={index=>select("fields",index)}/></> : null}
+        {activeTab === 'resources' ? <><EditorCatalogue entries={draft.resources} selected={resourceIndex} onSelect={index=>select("resources",index)} label="Recursos"/><EditorSubtabs tabs={[{id:"basic",label:"Definição e fórmula"},{id:"behavior",label:"Comportamento e recuperação"},{id:"integration",label:"Integração"}]} value={resourceTab} onChange={setResourceTab}/>{resourceTab==="basic"?<CustomSystemResourcesEditor draft={draft} setDraft={setDraft} selectedIndex={resourceIndex} onSelect={index=>select("resources",index)}/>:resourceTab==="behavior"?<CustomResourceBehaviorEditor draft={draft} setDraft={setDraft} selectedIndex={resourceIndex}/>:<CustomResourceActionsEditor draft={draft} setDraft={setDraft} selectedIndex={resourceIndex}/>}<button type="button" onClick={()=>changeTab("preview")} className="mt-3 text-xs text-accent underline">Configurar aparência no layout</button></>:null}
+        {activeTab === 'abilities' || activeTab === 'library' ? <><EditorCatalogue entries={draft.abilityTypes} selected={abilityIndex} onSelect={index=>select("abilities",index)} label="Tipos de habilidade"/><EditorSubtabs tabs={[{id:"type",label:"Configuração do tipo"},{id:"roll",label:"Rolagens"},{id:"integration",label:"Integração"},{id:"library",label:"Biblioteca"}]} value={activeTab==="library"?"library":abilityTab} onChange={id=>{setAbilityTab(id);if(activeTab==="library")changeTab("abilities")}}/>{(activeTab==="library"||abilityTab==="library")?<CustomAbilityLibraryEditor key={abilityIndex} draft={draft} setDraft={setDraft} selectedIndex={abilityIndex}/>:abilityTab==="roll"?<CustomAbilityRollEditor draft={draft} setDraft={setDraft} selectedIndex={abilityIndex}/>:abilityTab==="integration"?<CustomSystemSheetIntegrationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} section="abilities" selectedIndex={abilityIndex}/>:<CustomAbilityConfigurationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} selectedIndex={abilityIndex} onSelect={index=>select("abilities",index)}/>}</>:null}
+        {activeTab === 'types' ? <><EditorCatalogue entries={draft.itemTypes??[]} selected={itemIndex} onSelect={index=>select("types",index)} label="Tipos de itens"/><CustomSystemItemTypesEditor draft={draft} setDraft={setDraft} selectedIndex={itemIndex} onSelect={index=>select("types",index)}/></>:null}
+        {activeTab === 'collections' ? <><EditorCatalogue entries={draft.collections??[]} selected={collectionIndex} onSelect={index=>select("collections",index)} label="Coleções"/><CustomSystemCollectionsEditor draft={draft} setDraft={setDraft} selectedIndex={collectionIndex} onSelect={index=>select("collections",index)}/></>:null}
+        {activeTab === 'sheet' ? <CustomSystemSheetIntegrationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} section="stats"/>:null}
+        {activeTab === 'actions' ? <CustomSystemSheetIntegrationEditor draft={draft} setDraft={setDraft} definitions={systems.definitions} section="actions"/>:null}
+        {activeTab === 'placement' ? <CustomSystemPlacementEditor draft={draft} setDraft={setDraft} definitions={systems.definitions}/>:null}
+        {activeTab === 'panels' ? <PanelsEditor draft={draft} setDraft={setDraft}/>:null}
+        {activeTab === 'automations' ? <AutomationsEditor draft={draft} setDraft={setDraft}/>:null}
+        {activeTab === 'json' ? <JsonEditor draft={draft} setDraft={setDraft}/>:null}
         {activeTab === 'requirements' ? <CustomSystemRequirementsEditor draft={draft} setDraft={setDraft} /> : null}
-        {activeTab === 'library' ? <CustomAbilityLibraryEditor draft={draft} setDraft={setDraft} /> : null}
         {activeTab === 'preview' ? <CustomSystemPreviewEditor draft={draft} setDraft={setDraft} /> : null}
         {activeTab === 'advanced' ? <AdvancedSystemEditors draft={draft} setDraft={setDraft} /> : null}
       </div>
+      </main></div>
     </section>
   </div>
 }

@@ -7,7 +7,9 @@ import type { CustomSystemDefinition } from "../../models/customSystems/CustomSy
 
 const FIELD_TYPES: CustomFieldType[] = ["text","number","boolean","richText","reference"]
 
-export function CustomSystemCollectionsEditor({ draft, setDraft }: {
+export function CustomSystemCollectionsEditor({ draft, setDraft, selectedIndex, onSelect }: {
+  selectedIndex?:number
+  onSelect?:(index:number)=>void
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
 }) {
@@ -17,7 +19,7 @@ export function CustomSystemCollectionsEditor({ draft, setDraft }: {
 
   function addCollection() {
     const id = uniqueId("collection", collections.map(c=>c.id))
-    setCollections([...collections, { id, name: "Nova coleção", fields: [], permissions: { create: "ownerAndMaster", remove: "ownerAndMaster" }, display: { layout: "cards" } }])
+    setCollections([...collections, { id, name: "Nova coleção", fields: [], permissions: { create: "ownerAndMaster", remove: "ownerAndMaster" }, display: { layout: "cards" } }]);onSelect?.(collections.length)
   }
 
   return <div className="grid gap-4">
@@ -25,7 +27,7 @@ export function CustomSystemCollectionsEditor({ draft, setDraft }: {
       Coleções são registros repetíveis sem significado imposto pelo site. Use-as para projetos, pesquisas, ferimentos, missões, tripulação ou qualquer outra estrutura que precise de várias instâncias.
     </div>
     <div><Button onClick={addCollection}><Plus className="h-4 w-4"/> Nova coleção</Button></div>
-    {collections.map((collection,index)=><article key={collection.id} className="grid gap-4 rounded-xl border border-border p-4">
+    {collections.map((collection,index)=>selectedIndex !== undefined && index !== selectedIndex ? null : <article key={collection.id} className="grid gap-4 rounded-xl border border-border p-4">
       <div className="flex gap-3">
         <div className="grid flex-1 gap-3 md:grid-cols-2">
           <Input label="Nome" value={collection.name} onChange={name=>replace(index,{...collection,name})}/>

@@ -52,7 +52,7 @@ export function AdvancedSystemEditors({
   </div>
 }
 
-function PanelsEditor({ draft, setDraft }: EditorProps) {
+export function PanelsEditor({ draft, setDraft }: EditorProps) {
   const [selected, setSelected] = useState(0)
   const current = draft.panels[selected]
 
@@ -146,7 +146,7 @@ function PanelBlocksEditor({ blocks, draft, onChange }: { blocks: CustomPanelBlo
   </div>
 }
 
-function AutomationsEditor({ draft, setDraft }: EditorProps) {
+export function AutomationsEditor({ draft, setDraft }: EditorProps) {
   const [selected, setSelected] = useState(0)
   const registeredDefinitions = useCustomSystemDefinitions()
   const definitions = useMemo(
@@ -424,7 +424,7 @@ function SystemSelect({ value, definitions, onChange }: {
   return <Select label="Sistema" value={value} options={definitions.map((entry) => entry.id)} labels={definitions.map((entry) => entry.name)} onChange={onChange} />
 }
 
-function JsonEditor({ draft, setDraft }: EditorProps) {
+export function JsonEditor({ draft, setDraft }: EditorProps) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   useEffect(() => setText(JSON.stringify({ abilityTypes: draft.abilityTypes, panels: draft.panels, automations: draft.automations }, null, 2)), [draft.id, draft.abilityTypes, draft.panels, draft.automations])

@@ -77,7 +77,11 @@ const NATIVE_RESOURCES = [
 export function CustomSystemSheetIntegrationEditor({
   draft,
   setDraft,
+  section = "all",
+  selectedIndex,
 }: {
+  section?: "all" | "stats" | "actions" | "abilities"
+  selectedIndex?:number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
   definitions: CustomSystemDefinition[]
@@ -88,7 +92,7 @@ export function CustomSystemSheetIntegrationEditor({
 
   return (
     <div className="grid gap-5">
-      <Section
+      {(section==="all"||section==="stats") && <>      <Section
         title="Fórmulas da ficha nativa"
         description="Substitua cálculos existentes enquanto o sistema estiver ativo. A fórmula define o cálculo-base; bônus de equipamentos, habilidades e condições são aplicados depois. Ex.: Iniciativa = SAB + DEX pode usar character.attributeModifier.wis + character.attributeModifier.dex."
         action={
@@ -129,7 +133,8 @@ export function CustomSystemSheetIntegrationEditor({
         </div>
       </Section>
 
-      <Section
+</>}
+      {(section==="all"||section==="actions") && <>      <Section
         title="Botões do sistema"
         description="Botões aparecem na seção Ações da ficha. Podem rolar dados, gastar, gerar ou definir recursos e aplicar/remover estados."
         action={
@@ -210,12 +215,13 @@ export function CustomSystemSheetIntegrationEditor({
         </div>
       </Section>
 
-      <Section
+</>}
+      {(section==="all"||section==="abilities") && <>      <Section
         title="Habilidades na seção de ações"
         description="Escolha uma categoria para transformar cada habilidade disponível desse tipo em um botão. Habilidades que exigem preparo só aparecem quando estiverem preparadas."
       >
         <div className="grid gap-3 md:grid-cols-2">
-          {draft.abilityTypes.map((type, index) => (
+          {draft.abilityTypes.map((type, index) => selectedIndex !== undefined && index !== selectedIndex ? null : (
             <div key={type.id} className="rounded-xl border border-border bg-bg-subtle p-3">
               <div className="text-sm font-semibold text-textH">{type.name}</div>
               <Select
@@ -245,6 +251,7 @@ export function CustomSystemSheetIntegrationEditor({
           {!draft.abilityTypes.length ? <Empty>Nenhum tipo de habilidade criado.</Empty> : null}
         </div>
       </Section>
+</>}
     </div>
   )
 }

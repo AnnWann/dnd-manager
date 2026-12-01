@@ -44,11 +44,14 @@ type AbilityLibraryJson = {
 export function CustomAbilityLibraryEditor({
   draft,
   setDraft,
+  selectedIndex,
 }: {
+  selectedIndex?:number
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
 }) {
-  const [typeIndex, setTypeIndex] = useState(0)
+  const [localTypeIndex, setTypeIndex] = useState(0)
+  const typeIndex = selectedIndex ?? localTypeIndex
   const [abilityIndex, setAbilityIndex] = useState(0)
   const [jsonOpen, setJsonOpen] = useState(false)
   const [jsonText, setJsonText] = useState('')
@@ -227,10 +230,10 @@ export function CustomAbilityLibraryEditor({
       {jsonFeedback && !jsonOpen ? <Feedback feedback={jsonFeedback} /> : null}
 
       {!draft.abilityTypes.length ? (
-        <Empty>Crie primeiro um tipo de habilidade na aba Avançado.</Empty>
+        <Empty>Crie primeiro um tipo na área Habilidades.</Empty>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[240px_280px_minmax(0,1fr)]">
-          <aside className="rounded-xl border border-border p-3">
+        <div className={selectedIndex === undefined ? "grid gap-4 xl:grid-cols-[240px_280px_minmax(0,1fr)]" : "grid gap-3 xl:grid-cols-[220px_minmax(0,1fr)]"}>
+          <aside className={selectedIndex === undefined ? "rounded-xl border border-border p-3" : "hidden"}>
             <h3 className="font-medium text-textH">Tipos</h3>
             <p className="mt-1 text-xs text-text">Escolha a categoria da biblioteca.</p>
             <div className="mt-3 grid gap-2">

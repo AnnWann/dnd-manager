@@ -63,12 +63,18 @@ export function CustomAbilityConfigurationEditor({
   draft,
   setDraft,
   definitions,
+  selectedIndex,
+  onSelect,
 }: {
+  selectedIndex?:number
+  onSelect?:(index:number)=>void
   draft: CustomSystemDefinition
   setDraft: (definition: CustomSystemDefinition) => void
   definitions: CustomSystemDefinition[]
 }) {
-  const [selected, setSelected] = useState(0)
+  const [localSelected, setLocalSelected] = useState(0)
+  const selected = selectedIndex ?? localSelected
+  const setSelected = onSelect ?? setLocalSelected
   const type = draft.abilityTypes[selected]
 
   useEffect(() => {
@@ -126,8 +132,8 @@ export function CustomAbilityConfigurationEditor({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="self-start rounded-xl border border-border bg-bg p-3 xl:sticky xl:top-3">
+    <div className={selectedIndex === undefined ? "grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]" : "grid gap-2"}>
+      <aside className="self-start rounded-lg border border-border bg-bg p-2">
         <div>
           <h2 className="font-semibold text-textH">Tipos de habilidade</h2>
           <p className="mt-1 text-xs leading-5 text-text">
@@ -141,7 +147,7 @@ export function CustomAbilityConfigurationEditor({
         >
           <Plus className="h-4 w-4" /> Criar tipo de habilidade
         </button>
-        <div className="mt-3 grid gap-2">
+        <div className={selectedIndex === undefined ? "mt-3 grid gap-2" : "hidden"}>
           {draft.abilityTypes.map((entry, index) => (
             <button
               key={entry.id || `type-${index}`}
