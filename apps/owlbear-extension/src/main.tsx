@@ -1,3 +1,7 @@
+import { PreparedEncountersPanel } from "./PreparedEncountersPanel"
+import { launchPreparedPhase, type PreparedOwlbearRun } from "./launchPreparedPhase"
+import { playerInitiativeEntry } from "../../web/src/models/initiative/playerInitiativeEntry"
+import type { EncounterPhase } from "../../web/src/shared/campaign/preparation"
 import { getExperienceProgress } from "../../web/src/models/characters/characterExperience"
 import { normalizeCampaignProgressionSettings } from "../../web/src/shared/progression/campaignProgression"
 import { NativeSessionToolsHost, type SessionToolsArea } from "./NativeSessionToolsHost"
@@ -252,6 +256,7 @@ function App() {
  },[error])
  const grant = useRef<string | null>(null)
  const socket = useRef<SessionTransport | null>(null)
+ const sceneGeneration = useRef(0)
  const initiativeSnapshotRef = useRef<Record<string,unknown>|null>(null)
  const initiativeWaiters = useRef(new Set<(state:Record<string,unknown>|null,error?:Error)=>void>())
 
@@ -733,6 +738,43 @@ function App() {
      try{if(!send())notify(null,Error("Sessão desconectada."))}
      catch(error){notify(null,error instanceof Error?error:Error(String(error)))}
    })
+ useEffect(() => {
+   if (!ready || isDicePopover || isAssociatePopover || isInitiativePopover) return
+   return OBR.scene.onReadyChange(() => { sceneGeneration.current += 1 })
+ }, [ready])
+
+ const loadPreparedEncounters = useCallback(async () => {
+   if (!roomBinding || !roomId || roomBinding.sessionId !== sessionId) return []
+   const response = await api<{ runs: PreparedOwlbearRun[] }>(
+     "?op=prepared-encounters&roomId=" + encodeURIComponent(roomId)
+       + "&binding=" + encodeURIComponent(JSON.stringify(roomBinding)),
+   )
+   return response.runs
+ }, [api, roomBinding, roomId, sessionId])
+
+ const preparedEncounterSocket = socket.current
+ const launchEncounterPhase = (run: PreparedOwlbearRun, prepared: PreparedOwlbearRun["encounters"][number], phase: EncounterPhase) => {
+   const generation = connectionGeneration.current
+   const scene = sceneGeneration.current
+   const digitalDiceEnabled = asRecord(runtimeConfig?.config).diceRollingEnabled !== false
+   return launchPreparedPhase(run, prepared, phase, availableCreatures, {
+     obr: OBR, buildImage, sessionId, digitalDiceEnabled,
+     isMaster: role === "MASTER" && status === "Conectado à sessão" && roomBinding?.sessionId === sessionId,
+     isCurrent: () => preparedEncounterSocket === socket.current && generation === connectionGeneration.current && scene === sceneGeneration.current,
+     placeholderUrl: new URL("/icon.png", window.location.origin).href,
+     playerEntries: () => Object.values(characters).flatMap(character => {
+       if (character.active === false) return []
+       const raw = abilities[character.characterId]?.character ?? character.character
+       if (!raw) return []
+       const model = hydrateOwlbearCharacter(asRecord(raw), asRecord(hp[character.characterId]), asRecord(conditions[character.characterId]))
+       return model.get("sheet").type === "pc" ? [playerInitiativeEntry(model, digitalDiceEnabled)] : []
+     }),
+     getSnapshot: () => initiativeSnapshotRef.current,
+     send: message => socket.current?.sendRaw(JSON.stringify(message)) ?? false,
+     wait: waitForInitiative,
+   })
+ }
+
  const spawnCreatureTokens = async (creature:CompendiumCreature, quantity:number, addInitiative:boolean, hidden:boolean) => {
    const generation=connectionGeneration.current
    await spawnCompendiumTokens(creature,quantity,addInitiative,hidden,{
@@ -914,7 +956,9 @@ function App() {
    dedicatedDiceRequests.current.add(String(request.requestId))
    return socket.current?.sendRaw(JSON.stringify({type:"session.dice.roll",request}))??false
  }}/></div>
- {role==="MASTER" && owlbearRole==="GM" ? <div role="tabpanel" hidden={activeArea!=="compendium"}><CreatureSpawner creatures={availableCreatures} connected={status==="Conectado à sessão"} onSpawn={spawnCreatureTokens}/></div>:null}
+ {role==="MASTER" && owlbearRole==="GM" ? <div role="tabpanel" hidden={activeArea!=="compendium"}>{activeArea==="compendium" && status==="Conectado à sessão" && roomBinding?.sessionId===sessionId
+   ? <PreparedEncountersPanel key={roomBinding.signature} load={loadPreparedEncounters} launch={launchEncounterPhase}/>
+   : null}<CreatureSpawner creatures={availableCreatures} connected={status==="Conectado à sessão"} onSpawn={spawnCreatureTokens}/></div>:null}
  {!isDicePopover && <div role="tabpanel" hidden={activeArea!=="sheet"}>
  {activeArea !== "sheet" ? null : catalogCreature && !boundCreature ? <MagicProvider spells={sessionSpells}><div className="grid gap-3"><CreatureQuickSheet data={quickSheetFromCompendiumCreature(catalogCreature,undefined,{enableRolls:false,serverSpellIndexes})} compact/>{catalogEntries.length>0 ? <p className="text-xs text-textMuted">Há várias criaturas deste tipo na iniciativa. Associe o token à instância correta para conjurar e consumir recursos.</p> : <p className="text-xs text-textMuted">Adicione esta criatura à iniciativa para habilitar conjuração e controle de recursos.</p>}{catalogEntries.length>0
   ? <button type="button" onClick={()=>{if(selectedToken)void OBR.popover.open({id:ASSOC_POPOVER_ID,url:"/?panel=associate&tokenId="+encodeURIComponent(selectedToken.id),width:420,height:520,anchorReference:"POSITION",anchorPosition:{left:window.screen.availWidth/2,top:140},anchorOrigin:{horizontal:"CENTER",vertical:"TOP"},transformOrigin:{horizontal:"CENTER",vertical:"TOP"}}).catch(error=>setTokenLinkError(String(error)))}} className="rounded-lg border border-accentBorder bg-accentBg px-3 py-2 text-sm font-semibold">Associar token à criatura</button>

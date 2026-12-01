@@ -53,6 +53,7 @@ import { useInitiativeSession } from "../hooks/useInitiativeSession"
 import type { CompendiumCreature } from "../models/creatures/CompendiumCreature"
 import { createCreatureInitiativeEntries } from "../models/initiative/creatureInitiativeEntries"
 import { getEffectiveArmorClassWithShield } from "../models/items/equipment/Shield"
+import { playerInitiativeEntry } from "../models/initiative/playerInitiativeEntry"
 import {
   addInitiativeEntries,
   advanceInitiativeTurn,
@@ -242,32 +243,7 @@ export function InitiativeView() {
 
       const entries = playerCharacters
         .filter((character) => !existingSourceIds.has(character.get("id")))
-        .map((character) => {
-          const sourceId = character.get("id")
-          const initiativeBonus = character.getEffectiveInitiative()
-          const name = character.get("name")
-          const sheet = character.get("sheet")
-
-          return {
-            sourceId,
-            sourceType: "character" as const,
-            name,
-            realName: name,
-            basicName: name,
-            revealRealName: true,
-            imageUrl: character.get("profile").imageUrl,
-            initiative: digitalDiceEnabled
-              ? rollInitiative(initiativeBonus)
-              : 0,
-            initiativeBonus,
-            dexterity: character.getEffectiveAttribute("dex"),
-            side: "ally" as const,
-            armorClass: getEffectiveArmorClassWithShield(character),
-            currentHp: sheet.HP.current,
-            maxHp: character.getEffectiveMaxHp(),
-            temporaryHp: character.getEffectiveTemporaryHp(),
-          }
-        })
+        .map(character => playerInitiativeEntry(character, digitalDiceEnabled))
 
       return entries.length
         ? addInitiativeEntries(current, entries)
