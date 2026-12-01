@@ -50,6 +50,9 @@ function isProfile(value: unknown): value is CharacterProfile {
   const profile = value as Record<string, unknown>;
   if (typeof profile.traits !== "string" || typeof profile.history !== "string" || typeof profile.physicalAppearance !== "string") return false;
   if (profile.alignment !== undefined && (typeof profile.alignment !== "string" || !ALIGNMENTS.has(profile.alignment))) return false;
+  for (const key of ["age","height","weight","eyes","hair","skin","gender","distinguishingMarks"]) {
+    if (profile[key] !== undefined && (typeof profile[key] !== "string" || (profile[key] as string).length > 200)) return false;
+  }
   if (profile.imageUrl !== undefined && typeof profile.imageUrl !== "string") return false;
   if (!Array.isArray(profile.relationships) || !profile.relationships.every(isRelationship)) return false;
   return true;

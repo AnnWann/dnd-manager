@@ -31,9 +31,11 @@ const ALIGNMENT_OPTIONS: Array<{
 ]
 
 
-type Draft = Pick<CharacterProfile,"traits"|"physicalAppearance"|"history"|"alignment"|"imageUrl"|"relationships">
+const PHYSICAL_FIELDS = [["age","Idade","Ex.: 160 anos"],["height","Altura","Ex.: 1,60 m"],["weight","Peso","Ex.: 50 kg"],["eyes","Olhos","Ex.: verdes"],["hair","Cabelo","Ex.: preto, longo"],["skin","Pele","Ex.: bronzeada"],["gender","Gênero","Opcional"],["distinguishingMarks","Marcas distintivas","Ex.: cicatriz, tatuagem"]] as const
+
+type Draft = Pick<CharacterProfile,typeof PHYSICAL_FIELDS[number][0]|"traits"|"physicalAppearance"|"history"|"alignment"|"imageUrl"|"relationships">
 function snapshot(profile:CharacterProfile):Draft {
- return {traits:profile.traits,physicalAppearance:profile.physicalAppearance,history:profile.history,alignment:profile.alignment,imageUrl:profile.imageUrl,relationships:profile.relationships.map(entry=>({...entry}))}
+ return {age:profile.age,height:profile.height,weight:profile.weight,eyes:profile.eyes,hair:profile.hair,skin:profile.skin,gender:profile.gender,distinguishingMarks:profile.distinguishingMarks,traits:profile.traits,physicalAppearance:profile.physicalAppearance,history:profile.history,alignment:profile.alignment,imageUrl:profile.imageUrl,relationships:profile.relationships.map(entry=>({...entry}))}
 }
 export function CharacterProfileTab(props:Props){return <ProfileEditor key={props.character.get("id")} {...props}/>}
 function ProfileEditor({character,updateCharacter}:Props){
@@ -94,7 +96,8 @@ function ProfileEditor({character,updateCharacter}:Props){
         <IdentityField label="Antecedente" value={background?.name??"Não definido"}/>
         <div className="min-w-0"><dt className="text-[10px] uppercase tracking-wide text-textMuted">Alinhamento</dt><dd className="mt-1 text-sm font-semibold text-textH">{editing?<Select aria-label="Alinhamento" value={draft.alignment??""} onChange={event=>patch("alignment",event.target.value?event.target.value as CharacterAlignment:undefined)}><option value="">Não definido</option>{ALIGNMENT_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</Select>:alignment}</dd></div>
       </dl>
-      <NarrativeField label="Aparência física" value={shown.physicalAppearance} editing={editing} onChange={value=>patch("physicalAppearance",value)} placeholder="Altura, olhos, cabelo, roupas, marcas…"/>
+      <div className="grid gap-2"><h3 className="text-xs font-semibold uppercase tracking-wide text-textMuted">Características físicas</h3><dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-2">{PHYSICAL_FIELDS.map(([key,label,placeholder])=>editing?<div key={key} className="min-w-0"><dt className="text-[10px] uppercase tracking-wide text-textMuted">{label}</dt><dd className="mt-1"><Input aria-label={label} maxLength={200} value={draft[key]??""} placeholder={placeholder} onChange={event=>patch(key,event.target.value||undefined)}/></dd></div>:<IdentityField key={key} label={label} value={shown[key]??"Não informado"}/>)}</dl></div>
+      <NarrativeField label="Descrição física complementar" value={shown.physicalAppearance} editing={editing} onChange={value=>patch("physicalAppearance",value)} placeholder="Altura, olhos, cabelo, roupas, marcas…"/>
       <NarrativeField label="Traços de personalidade" value={shown.traits} editing={editing} onChange={value=>patch("traits",value)} placeholder="Como o personagem age, fala e pensa?"/>
      </div>
     </div>
