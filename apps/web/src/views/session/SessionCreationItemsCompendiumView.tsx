@@ -36,6 +36,8 @@ export function SessionCreationItemsCompendiumView() {
   const { addGroundItem } = useCharacterContext()
   const editor = useCreationEditor()
   const [query, setQuery] = useState("")
+  const [kind,setKind]=useState("all")
+  const [visibilityFilter,setVisibilityFilter]=useState("all")
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [editingEntry, setEditingEntry] = useState<SessionCompendiumItem | null>(null)
@@ -59,13 +61,12 @@ export function SessionCreationItemsCompendiumView() {
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR")
-    if (!normalized) return compendiumItems
-    return compendiumItems.filter(({ item }) =>
+    return compendiumItems.filter(({ item, visibility }) => (kind==="all"||item.kind===kind) && (visibilityFilter==="all"||visibility===visibilityFilter) &&
       `${item.name} ${item.desc} ${item.kind} ${item.category ?? ""}`
         .toLocaleLowerCase("pt-BR")
         .includes(normalized),
     )
-  }, [compendiumItems, query])
+  }, [compendiumItems, query,kind,visibilityFilter])
 
   if (!campaignCapabilities.includes("creation.items.manage")) {
     return <Navigate to="/character" replace />
@@ -169,11 +170,11 @@ export function SessionCreationItemsCompendiumView() {
               placeholder="Buscar por nome, descrição ou tipo"
               onChange={(event) => setQuery(event.target.value)}
             />
-          </label>
+          </label><div className="mt-2 flex flex-wrap items-center gap-2"><SharedSelect aria-label="Tipo de item" value={kind} onChange={event=>setKind(event.target.value)}><option value="all">Todos os tipos</option>{[...new Set(compendiumItems.map(entry=>entry.item.kind))].map(value=><option key={value} value={value}>{value}</option>)}</SharedSelect><SharedSelect aria-label="Visibilidade" value={visibilityFilter} onChange={event=>setVisibilityFilter(event.target.value)}><option value="all">Todas as visibilidades</option><option value="PUBLIC">Público</option><option value="MASTER">Somente mestre</option></SharedSelect><span className="text-xs text-textMuted">{filtered.length} itens</span></div>
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-2">
         {filtered.map((entry) => {
           const item = entry.item
           const protectedItem =
@@ -187,7 +188,7 @@ export function SessionCreationItemsCompendiumView() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-semibold text-textH">
+                      <h2 className="break-words text-base font-semibold text-textH">
                         {item.name}
                       </h2>
                       <Badge label={entry.custom ? "Personalizado" : protectedItem ? "Canônico" : "Padrão"} />
@@ -206,9 +207,9 @@ export function SessionCreationItemsCompendiumView() {
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="min-h-12 text-sm leading-6 text-text">{item.desc}</p>
+                <details className="text-xs text-text"><summary className="cursor-pointer text-textMuted">Descrição</summary><p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{item.desc}</p></details>
 
-                <label className="mt-4 grid gap-1 text-xs text-textMuted">
+                <label className="mt-2 grid gap-1 text-xs text-textMuted">
                   Visibilidade
                   <SharedSelect
                     className="h-9 rounded-lg border border-border bg-bg px-3 text-sm text-textH outline-none"
@@ -225,7 +226,7 @@ export function SessionCreationItemsCompendiumView() {
                   </SharedSelect>
                 </label>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="primary"

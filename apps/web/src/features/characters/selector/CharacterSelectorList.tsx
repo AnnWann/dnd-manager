@@ -53,6 +53,8 @@ export function CharacterSelectorList({
   )
 
   const [openCandidateId, setOpenCandidateId] = useState("")
+  const [query,setQuery]=useState("")
+  const filtered=characters.filter(character=>`${character.name} ${character.classLabel??""}`.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
 
   useEffect(() => {
     if (selectedCharacterId !== undefined) {
@@ -138,8 +140,8 @@ export function CharacterSelectorList({
             {emptyMessage}
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            {characters.map((character) => {
+          <div className="grid gap-2"><input aria-label="Buscar personagem" className="input-base" placeholder="Buscar personagem..." value={query} onChange={event=>setQuery(event.target.value)}/>{!filtered.length&&<p className="text-xs text-textMuted">Nenhum personagem encontrado.</p>}
+            {filtered.map((character) => {
               const isSelected =
                 character.id === localSelectedId
 
@@ -152,8 +154,8 @@ export function CharacterSelectorList({
                   type="button"
                   className={
                     isSelected
-                      ? "flex w-full items-center justify-between gap-4 rounded-lg border border-accentBorder bg-accentBg px-4 py-3 text-left"
-                      : "flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-bg px-4 py-3 text-left hover:bg-[color:var(--social-bg)]"
+                      ? "flex w-full items-center justify-between gap-2 rounded-lg border border-accentBorder bg-accentBg px-2 py-2 text-left"
+                      : "flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-bg px-2 py-2 text-left hover:bg-[color:var(--social-bg)]"
                   }
                   onClick={() => selectOrOpen(character.id)}
                 >
@@ -162,7 +164,7 @@ export function CharacterSelectorList({
                       <img
                         src={character.imageUrl}
                         alt=""
-                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                        className="h-12 w-12 shrink-0 rounded-xl object-cover"
                       />
                     ) : null}
 
@@ -209,7 +211,8 @@ export function CharacterSelectorList({
         )}
 
         {onDeleteCharacter && characters.length > 0 ? (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" disabled={!localSelectedId} onClick={()=>onOpenCharacter(localSelectedId)}>Abrir ficha selecionada</Button>
             <Button
               className="w-full"
               variant="secondary"

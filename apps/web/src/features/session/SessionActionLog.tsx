@@ -67,6 +67,8 @@ export function SessionActionLog() {
     runtime?.runtimeConfigSnapshot?.config.diceRollingEnabled !== false
   const isMaster = runtime?.role === "MASTER"
   const [page, setPage] = useState(0)
+  const [logQuery,setLogQuery]=useState("")
+  const [logCategory,setLogCategory]=useState("all")
   const [panelView, setPanelView] = useState<PanelView>("logs")
   const [rollFeed, setRollFeed] = useState<LiveRollFeedEntry[]>([])
   const [hiddenAbilityRollIds, setHiddenAbilityRollIds] = useState<string[]>(() => readHiddenAbilityRollIds(runtime?.sessionId))
@@ -144,10 +146,11 @@ export function SessionActionLog() {
     ...sessionLog.map((record) => ({ source: "session" as const, record })),
   ].sort((left, right) => new Date(right.record.createdAt).getTime() - new Date(left.record.createdAt).getTime()), [sessionLog, visibleLegacyRecords])
 
-  const pageCount = Math.max(1, Math.ceil(records.length / LOG_PAGE_SIZE))
+  const filteredRecords=useMemo(()=>records.filter(({record})=>{const operation=record.operation;const type=operation.type;const category=logCategory==="all"||(logCategory==="combat"&&/hp|initiative|condition/.test(type))||(logCategory==="resources"&&/ability|spellSlot|pactSlot|rest|resource|customSystem/i.test(type))||(logCategory==="inventory"&&/inventory|item|transfer/i.test(type));const id="characterId" in operation&&typeof operation.characterId==="string"?operation.characterId:"";return category&&(!logQuery.trim()||`${type} ${characterNames.get(id)??""}`.toLocaleLowerCase("pt-BR").includes(logQuery.trim().toLocaleLowerCase("pt-BR")))}),[records,logQuery,logCategory,characterNames])
+  const pageCount = Math.max(1, Math.ceil(filteredRecords.length / LOG_PAGE_SIZE))
   const visibleRecords = useMemo(
-    () => records.slice(page * LOG_PAGE_SIZE, (page + 1) * LOG_PAGE_SIZE),
-    [page, records],
+    () => filteredRecords.slice(page * LOG_PAGE_SIZE, (page + 1) * LOG_PAGE_SIZE),
+    [page, filteredRecords],
   )
 
   useEffect(() => {
@@ -208,8 +211,9 @@ export function SessionActionLog() {
   function renderPanelContent() {
     return activeView === "logs" ? (
       <>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {records.length ? (
+        <div className="grid gap-1 border-b border-border p-2"><input aria-label="Buscar logs" placeholder="Personagem ou operação" className="input-base w-full min-w-0" value={logQuery} onChange={event=>{setLogQuery(event.target.value);setPage(0)}}/><Select aria-label="Categoria do log" value={logCategory} onChange={event=>{setLogCategory(event.target.value);setPage(0)}}><option value="all">Todas as ações</option><option value="combat">Combate</option><option value="resources">Recursos e habilidades</option><option value="inventory">Inventário</option></Select><span className="text-xs text-textMuted">{filteredRecords.length} de {records.length} ações</span></div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          {filteredRecords.length ? (
             <div className="flex flex-col gap-2">
               {visibleRecords.map((entry) => entry.source === "session" ? (
                 <SessionLogEntry
@@ -231,12 +235,12 @@ export function SessionActionLog() {
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-xs leading-5 text-textMuted">
-              As ações realizadas durante a sessão aparecerão aqui.
+              {records.length ? "Nenhuma ação corresponde aos filtros." : "As ações realizadas durante a sessão aparecerão aqui."}
             </div>
           )}
         </div>
 
-        {records.length > LOG_PAGE_SIZE ? (
+        {filteredRecords.length > LOG_PAGE_SIZE ? (
           <footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-border p-3 text-[11px] text-textMuted">
             <button
               type="button"

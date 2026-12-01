@@ -71,7 +71,7 @@ export function GroundInventoryView() {
   }
 
   return (
-    <div className="grid w-full min-w-0 max-w-full gap-4 overflow-hidden">
+    <div className="grid w-full min-w-0 max-w-full gap-2 overflow-hidden">
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -102,7 +102,7 @@ export function GroundInventoryView() {
       </Card>
 
       {pendingConditionalLoot.length ? (
-        <Card>
+        <details open className="rounded-lg border border-warning p-2"><summary className="cursor-pointer text-sm font-semibold text-warning">Drops pendentes · {pendingConditionalLoot.length}</summary><Card>
           <CardHeader>
             <div className="text-sm font-semibold text-textH">Drops condicionais aguardando decisão</div>
             <p className="mt-1 text-xs leading-5 text-textMuted">Estes itens nunca caem automaticamente. Decida com base no que aconteceu na ficção.</p>
@@ -123,7 +123,7 @@ export function GroundInventoryView() {
               ))}
             </div>
           </CardContent>
-        </Card>
+        </Card></details>
       ) : null}
 
       <InventoryEditor
@@ -240,7 +240,7 @@ function buildItemAiGuide() {
 
 function Summary({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-border bg-bg-subtle p-3">
+    <div className="rounded-lg border border-border bg-bg-subtle p-2">
       <div className="text-[10px] font-semibold uppercase tracking-wide text-textMuted">{label}</div>
       <div className="mt-1 text-lg font-bold text-textH">{value}</div>
     </div>
