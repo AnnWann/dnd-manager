@@ -123,6 +123,8 @@ export interface CustomSystemLayoutGroup {
   id: string
   title: string
   parentId?: string
+  order?: number
+  widthPercent?: number
   width?: "full" | "half" | "third" | "twoThirds" | "auto"
   layout: "row" | "column" | "grid" | "auto"
   columns?: number
@@ -143,6 +145,8 @@ export interface CustomSystemLayoutGroup {
 
 export interface CustomSystemPresentationItem {
   groupId?: string
+  order?: number
+  widthPercent?: number
   key: string
   width?: "compact" | "medium" | "full"
   visual?: "auto" | "number" | "progress" | "charges"
