@@ -1,3 +1,4 @@
+import { Ellipsis, Shield, Swords } from "lucide-react"
 import { EntityVisual, spellIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { getSpellComponents, formatComponentsCompact, formatCastingTime, formatRange, formatDuration, formatTargeting, formatArea, formatAreaShape, formatAttackAndSave } from "../../../models/magic/spells/spellInformation"
 import { Select as SharedSelect } from "../../../components/ui/Select"
@@ -488,7 +489,11 @@ export function SpellCard({
       <article className="min-w-0 rounded-lg border border-border bg-bg p-2">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="min-w-0 flex-1">
-            <button type="button" onClick={() => setIsViewOpen(true)} className="flex min-w-0 w-full items-center gap-2 text-left"><EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} /><span className="min-w-0 flex-1 break-words text-sm font-semibold text-textH">{spellName}</span></button>
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" onClick={() => setIsViewOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-accent"><EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} /><span className="min-w-0 flex-1 break-words text-sm font-semibold text-textH">{spellName}</span></button>
+              {canTogglePrepared && <Button size="sm" variant="secondary" aria-pressed={prepared} onClick={onTogglePrepared}>{prepared ? "Despreparar" : "Preparar"}</Button>}
+              {(onEdit || onRemove) && <details className="relative shrink-0"><summary title="Opções da magia" aria-label="Opções da magia" className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md border border-border text-textH hover:bg-bg-subtle"><Ellipsis className="h-4 w-4" /></summary><div className="absolute right-0 top-full z-20 mt-1 grid min-w-32 gap-1 rounded-lg border border-borderStrong bg-bg-elevated p-1 shadow-theme-lg">{onEdit && <button type="button" className="rounded px-3 py-2 text-left text-xs text-textH hover:bg-bg-subtle" onClick={event => {event.currentTarget.closest("details")?.removeAttribute("open");onEdit()}}>Editar</button>}{onRemove && <button type="button" className="rounded px-3 py-2 text-left text-xs text-danger hover:bg-dangerBg" onClick={event => {event.currentTarget.closest("details")?.removeAttribute("open");onRemove()}}>Remover</button>}</div></details>}
+            </div>
 
             <div className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1.5 text-xs leading-5 text-text">
               <SpellMeta>{formatSpellLevel(spell)}</SpellMeta>
@@ -513,50 +518,13 @@ export function SpellCard({
             </div>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-1">{[["Conjuração",formatCastingTime(spell)],["Alcance",formatRange(spell)],["Duração",formatDuration(spell)],["Componentes",formatComponentsCompact(spell).replace("Componentes: ","")],["Ataque / resistência",formatAttackAndSave(spell)],["Dano base",formatDamageDice(spell)]].filter(([,value]) => value !== "Não informado").map(([label,value]) => <DetailItem key={label} label={label} value={value} />)}</div>
-          <div className="flex w-full flex-wrap gap-1 border-t border-border pt-2">
-            <Button
-              className="flex-1 sm:flex-none"
-              size="sm"
-              variant="secondary"
-              onClick={() => setIsViewOpen(true)}
-            >
-              Visualizar
-            </Button>
-
-            {canTogglePrepared ? (
-              <Button
-                className="flex-1 sm:flex-none"
-                size="sm"
-                variant="secondary"
-                onClick={onTogglePrepared}
-              >
-                {prepared ? "Despreparar" : "Preparar"}
-              </Button>
-            ) : null}
-
-            {onEdit ? (
-              <Button
-                className="flex-1 sm:flex-none"
-                size="sm"
-                variant="secondary"
-                onClick={onEdit}
-              >
-                Editar
-              </Button>
-            ) : null}
-
-            {onRemove ? (
-              <Button
-                className="flex-1 sm:flex-none"
-                size="sm"
-                variant="ghost"
-                onClick={onRemove}
-              >
-                Remover
-              </Button>
-            ) : null}
-          </div>
+          <dl className="spell-card-metadata text-xs leading-relaxed">
+            {[["Conjuração",formatCastingTime(spell)],["Alcance",formatRange(spell)],["Duração",formatDuration(spell)],["Componentes",formatComponentsCompact(spell).replace("Componentes: ","")]].map(([label,value]) => <div key={label} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5"><dt className="font-medium text-textMuted">{label}:</dt><dd className="min-w-0 break-words text-textH">{value}</dd></div>)}
+          </dl>
+          {(formatAttackAndSave(spell) !== "Nenhum" || formatDamageDice(spell) !== "Não informado") && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            {formatAttackAndSave(spell) !== "Nenhum" && <span className="flex min-w-0 items-center gap-1.5 font-medium text-info"><Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true"/><span className="break-words">{formatAttackAndSave(spell)}</span></span>}
+            {formatDamageDice(spell) !== "Não informado" && <span className="flex min-w-0 items-center gap-1.5 font-medium text-danger"><Swords className="h-3.5 w-3.5 shrink-0" aria-hidden="true"/><span className="break-words">Dano: {formatDamageDice(spell)}</span></span>}
+          </div>}
         </div>
 
         {material ? (
@@ -567,8 +535,8 @@ export function SpellCard({
           <details className="mt-2 text-xs text-text"><summary className="cursor-pointer font-semibold text-textH">Descrição</summary><p className="mt-1 whitespace-pre-wrap break-words leading-5">{stripMarkdownForPreview(spell.description)}</p></details>
         ) : null}
 
-        <details
-          className="mt-2 rounded-lg border border-border bg-bg-subtle p-2"
+        {(canEditCastingDescriptions || castingDescriptions.length > 0) && <details
+          className="mt-2 border-t border-border pt-2"
           open={castingDescriptionsOpen}
           onToggle={(event) =>
             setCastingDescriptionsOpen(event.currentTarget.open)
@@ -642,7 +610,7 @@ export function SpellCard({
               </div>
             ) : null}
           </div>
-        </details>
+        </details>}
       </article>
 
       {spellModal}
