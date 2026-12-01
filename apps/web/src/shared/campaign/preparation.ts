@@ -17,8 +17,11 @@ export const SESSION_BLOCK_KINDS=["recap","narration","scene","encounter","npc",
 export type SessionBlockKind=typeof SESSION_BLOCK_KINDS[number]
 export type SessionBlock={id:string;kind:SessionBlockKind;title:string;body:string;referenceId?:string;optional:boolean}
 export type PreparedSession={summary:string;blocks:SessionBlock[]}
-export type PreparationData={sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
-export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[])])]}
+export type PreparationTableRow={id:string;weight:number;title:string;body:string;referenceId?:string;rollReference:boolean}
+export type PreparationTable={rows:PreparationTableRow[]}
+export type TableRollResult={tableId:string;tableTitle:string;rowId:string;roll:number;totalWeight:number;title:string;body:string;referenceId?:string;referenceTitle?:string;nested?:TableRollResult}
+export type PreparationData={table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
 export type PreparationEntry=PreparationInput&{id:string;revision:number;updatedAt:string}
@@ -66,5 +69,27 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
   }
   sessionPlan={summary:p.summary,blocks}
  }
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{})}}
+ let table:PreparationTable|undefined
+ if(d.table!==undefined){
+  if(v.kind!=="table"||!d.table||typeof d.table!=="object")return null
+  const t=d.table as Record<string,unknown>
+  if(!Array.isArray(t.rows)||t.rows.length<1||t.rows.length>200)return null
+  const ids=new Set<string>();const rows:PreparationTableRow[]=[]
+  for(const r of t.rows){
+   if(!r||typeof r!=="object"||typeof r.id!=="string"||!r.id||r.id.length>100||ids.has(r.id)||!Number.isInteger(r.weight)||r.weight<1||r.weight>10000||typeof r.title!=="string"||!r.title.trim()||r.title.length>200||typeof r.body!=="string"||r.body.length>10000||typeof r.rollReference!=="boolean"||(r.referenceId!==undefined&&(typeof r.referenceId!=="string"||!r.referenceId||r.referenceId.length>100))||(r.rollReference&&!r.referenceId))return null
+   ids.add(r.id);rows.push({id:r.id,weight:r.weight,title:r.title.trim(),body:r.body,rollReference:r.rollReference,...(r.referenceId?{referenceId:r.referenceId}:{})})
+  }
+  table={rows}
+ }
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{})}}
+}
+
+/** A weight represents this many equally likely outcomes in the table. */
+export function tableRanges(table:PreparationTable){
+ let end=0
+ return table.rows.map(row=>{const start=end+1;end+=row.weight;return {row,start,end}})
+}
+export function selectTableRow(table:PreparationTable,roll:number){
+ if(!Number.isSafeInteger(roll)||roll<1)return undefined
+ return tableRanges(table).find(range=>roll>=range.start&&roll<=range.end)?.row
 }
