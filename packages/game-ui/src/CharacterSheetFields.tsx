@@ -126,7 +126,7 @@ export function CharacterSheetPlayAttributeCard({ label, name, score, check, sav
     <button type="button" title={`Rolar resistência de ${name}${proficient ? " (proficiente)" : ""}`}
       aria-label={`Rolar resistência de ${name}: ${save}${proficient ? ", proficiente" : ""}`} onClick={onSave}
       className={["flex items-center justify-between gap-1 rounded border px-1 py-1 text-[10px] focus-visible:ring-2 focus-visible:ring-accent",
-        proficient ? "border-accentBorder bg-accentBg text-textH" : "border-border bg-bg text-textH hover:border-accentBorder"].join(" ")}>
+        proficient ? "game-state-info" : "border-border bg-bg text-textH hover:border-accentBorder"].join(" ")}>
       <span>Res.{proficient ? " ✓" : ""}</span><strong>{save}</strong>
     </button>
   </div>

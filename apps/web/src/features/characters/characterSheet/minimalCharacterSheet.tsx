@@ -307,7 +307,7 @@ export function MinimalCharacterSheet({
             onClick={() => setInspiration(!(sheet.stats.inspiration ?? false))}
             className={cn(
               "min-h-16 rounded-lg border px-2 py-2 text-center transition-colors",
-              sheet.stats.inspiration ? "border-accentBorder bg-accentBg text-textH" : "border-border bg-bg-subtle text-textMuted hover:border-borderStrong",
+              sheet.stats.inspiration ? "game-state-success" : "border-border bg-bg-subtle text-textMuted hover:border-borderStrong",
             )}
           >
             <div className="text-[10px] uppercase tracking-wide">Inspiração</div>
@@ -341,13 +341,13 @@ export function MinimalCharacterSheet({
       </CompactSection>
 
       </div>
-      {getCharacterConditions(character).length > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-bg p-2"><span className="text-[10px] font-semibold uppercase text-textMuted">Efeitos ativos</span>{getCharacterConditions(character).map(condition => <button type="button" key={condition.id} onClick={() => setPlayTab("conditions")} title={condition.description || condition.name} className="rounded-md border border-accentBorder bg-accentBg px-2 py-1 text-xs text-textH">{condition.name}{condition.duration.remaining !== undefined ? ` · ${condition.duration.remaining}` : ""}</button>)}</div>}
+      {getCharacterConditions(character).length > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-bg p-2"><span className="text-[10px] font-semibold uppercase text-textMuted">Efeitos ativos</span>{getCharacterConditions(character).map(condition => <button type="button" key={condition.id} onClick={() => setPlayTab("conditions")} title={condition.description || condition.name} className={cn("rounded-md border px-2 py-1 text-xs", condition.duration.type === "concentration" || condition.tags.includes("dnd-manager:concentrating") ? "game-state-warning" : "game-state-info")}>{condition.name}{condition.duration.remaining !== undefined ? ` · ${condition.duration.remaining}` : ""}</button>)}</div>}
       <nav aria-label="Ferramentas de jogo" className="flex flex-wrap gap-1 rounded-lg border border-border bg-bg p-1">
         {playTabs.map(tab => (
           <button key={tab.id} type="button" aria-pressed={activePlayTab === tab.id}
             onClick={() => setPlayTab(tab.id)}
             className={cn("flex-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-semibold",
-              activePlayTab === tab.id ? "bg-accentBg text-textH" : "text-textMuted hover:bg-bg-subtle hover:text-textH")}>
+              activePlayTab === tab.id ? "game-selected" : "text-textMuted hover:bg-bg-subtle hover:text-textH")}>
             {tab.label}
           </button>
         ))}
