@@ -123,6 +123,7 @@ export interface CustomSystemLayoutGroup {
   id: string
   title: string
   parentId?: string
+  width?: "full" | "half" | "third" | "twoThirds" | "auto"
   layout: "row" | "column" | "grid" | "auto"
   columns?: number
   gap?: "none" | "compact" | "normal" | "wide"
