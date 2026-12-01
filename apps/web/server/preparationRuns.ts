@@ -1,3 +1,4 @@
+import {ROOM_STATES,PASSAGE_STATES,roomStateLabels,passageStateLabels,type RoomState,type PassageState} from "../src/shared/campaign/preparationDungeon.js"
 import {advanceCalendar,formatCalendarDate} from "../src/shared/campaign/preparationCalendar.js"
 import {randomUUID} from "node:crypto"
 import {prisma} from "./prisma.js"
@@ -32,6 +33,33 @@ export async function updateRun(campaignId:string,userId:string,id:string,revisi
  const progress=run.progress as unknown as RunProgress
  if(raw&&typeof raw==="object"){
   const o=raw as Record<string,unknown>
+  if(o.type==="dungeonProgress"){
+   if(typeof o.entryId!=="string"||typeof o.entryRevision!=="number"||!Number.isSafeInteger(o.entryRevision)||typeof o.targetId!=="string"||(o.blockId!==undefined&&typeof o.blockId!=="string"))throw new ApiError(400,"INVALID_DUNGEON","Alteração de exploração inválida.")
+   const entryId=o.entryId,entryRevision=o.entryRevision,targetId=o.targetId,blockId=typeof o.blockId==="string"?o.blockId:undefined
+   return prisma.$transaction(async tx=>{
+    const entry=await tx.campaignPreparationEntry.findFirst({where:{campaignId,id:entryId,kind:"dungeon",archived:false,revision:entryRevision}})
+    const input=entry&&parsePreparationInput(entry)
+    if(!input?.data.dungeon)throw new ApiError(409,"DUNGEON_CONFLICT","Dungeon indisponível ou modificada.")
+    const dungeon=input.data.dungeon,room=dungeon.rooms.find(r=>r.roomId===targetId),passage=dungeon.passages.find(p=>p.id===targetId)
+    let text:string
+    if(room&&(o.action==="visit"||ROOM_STATES.includes(o.state as RoomState))){
+     const source=await tx.campaignPreparationEntry.findFirst({where:{campaignId,id:room.roomId,kind:"room",archived:false},select:{title:true}})
+     if(!source)throw new ApiError(404,"ROOM_NOT_FOUND","Sala indisponível.")
+     if(o.action==="visit"){dungeon.currentRoomId=room.roomId;if(room.state==="unexplored")room.state="visited";text=input.title+" · grupo em "+source.title}
+     else{room.state=o.state as RoomState;text=input.title+" · "+source.title+": "+roomStateLabels[room.state]}
+    }else if(passage&&PASSAGE_STATES.includes(o.state as PassageState)){
+     passage.state=o.state as PassageState
+     const endpoints=await tx.campaignPreparationEntry.findMany({where:{campaignId,id:{in:[passage.from,passage.to]}},select:{id:true,title:true}})
+     text=input.title+" · passagem "+(endpoints.find(e=>e.id===passage.from)?.title??passage.from)+" ↔ "+(endpoints.find(e=>e.id===passage.to)?.title??passage.to)+": "+passageStateLabels[passage.state]
+    }else throw new ApiError(400,"INVALID_DUNGEON","Sala ou passagem inválida.")
+    let next:RunProgress
+    try{next=applyRunOperation(snapshot,progress,{type:"dungeon",text,...(blockId?{blockId}:{})},userId,new Date().toISOString(),randomUUID())}catch{throw new ApiError(400,"INVALID_PROGRESS","Não foi possível registrar a exploração.")}
+    const claimed=await tx.campaignPreparationRun.updateMany({where:{campaignId,id,revision,status:"ACTIVE"},data:{progress:next,revision:{increment:1},updatedById:userId}})
+    if(!claimed.count)throw new ApiError(409,"RUN_CONFLICT","Outra alteração foi registrada.")
+    await savePreparationInTransaction(tx,campaignId,userId,input,entryId,entryRevision)
+    return tx.campaignPreparationRun.findUniqueOrThrow({where:{id}})
+   })
+  }
   if(o.type==="calendarProgress"){
    if(typeof o.entryId!=="string"||typeof o.entryRevision!=="number"||!Number.isSafeInteger(o.entryRevision)||(o.blockId!==undefined&&typeof o.blockId!=="string"))throw new ApiError(400,"INVALID_CALENDAR","Alteração de calendário inválida.")
    const entryId=o.entryId,entryRevision=o.entryRevision,blockId=typeof o.blockId==="string"?o.blockId:undefined

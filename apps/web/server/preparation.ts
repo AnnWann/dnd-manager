@@ -25,6 +25,11 @@ export async function savePreparationInTransaction(tx:Prisma.TransactionClient,c
    const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:targets}}})
    if(count!==targets.length)throw new ApiError(400,"INVALID_LINKS","Referências devem pertencer à campanha.")
   }
+  if(input.data.dungeon?.rooms.length){
+   const roomIds=input.data.dungeon.rooms.map(r=>r.roomId)
+   const count=await tx.campaignPreparationEntry.count({where:{campaignId,id:{in:roomIds},kind:"room"}})
+   if(count!==roomIds.length)throw new ApiError(400,"INVALID_DUNGEON_ROOMS","A dungeon deve referenciar registros de sala da campanha.")
+  }
   for(const row of input.data.table?.rows??[]){
    if(row.rollReference){
     const target=await tx.campaignPreparationEntry.findFirst({where:{id:row.referenceId,campaignId,kind:"table",archived:false},select:{id:true}})
