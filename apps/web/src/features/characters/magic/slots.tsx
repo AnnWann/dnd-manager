@@ -1,6 +1,6 @@
 // features/characters/spells/SpellSlotsEditor.tsx
 
-import { Button } from "../../../components/ui/Button"
+import { ResourcePill } from "../../../../../../packages/game-ui/src/ResourcePill"
 import { Card, CardContent, CardHeader } from "../../../components/ui/Card"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import { getCustomSpellSlotPools } from "../../../models/characters/customClassConfig"
@@ -61,7 +61,7 @@ export function SpellSlotsEditor({ character, updateCharacter }: Props) {
         <div className="mt-1 text-xs text-text">Slots derivados das classes e pools adicionais configurados.</div>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-2">
           {SLOT_LEVELS.map((level) => {
             const slot = slots[level]
             if (!slot || slot.max <= 0) return null
@@ -69,14 +69,14 @@ export function SpellSlotsEditor({ character, updateCharacter }: Props) {
           })}
           {pactSlots ? <SlotRow label={`Pacto — Nível ${pactSlots.level}`} current={pactSlots.current} max={pactSlots.max} onSpend={spendPactSlot} onRestore={restorePactSlot} /> : null}
           {customPools.map((pool) => (
-            <div key={pool.id} className="rounded-lg border border-accentBorder bg-accentBg/20 p-3">
+            <div key={pool.id} className="col-span-full rounded-lg border border-accentBorder bg-accentBg/20 p-2">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <div className="text-sm font-semibold text-textH">{pool.name}</div>
                   <div className="text-[11px] text-textMuted">Pool independente • recupera em descanso {pool.recovery === "short" ? "curto" : "longo"}</div>
                 </div>
               </div>
-              <div className="grid gap-2">
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-2">
                 {SLOT_LEVELS.map((level) => {
                   const slot = pool.slots[level]
                   if (!slot || slot.max <= 0) return null
@@ -91,16 +91,8 @@ export function SpellSlotsEditor({ character, updateCharacter }: Props) {
   )
 }
 
-function SlotRow({ label, current, max, onSpend, onRestore, compact = false }: {
+function SlotRow({ label, current, max, onSpend, onRestore }: {
   label: string; current: number; max: number; onSpend: () => void; onRestore: () => void; compact?: boolean
 }) {
-  return (
-    <div className={`flex items-center justify-between gap-3 rounded-md border border-border ${compact ? "bg-bg px-3 py-2" : "p-3"}`}>
-      <div><div className="text-sm font-medium text-textH">{label}</div><div className="text-xs text-text">{current}/{max} disponíveis</div></div>
-      <div className="flex gap-2">
-        <Button size="sm" variant="secondary" disabled={current <= 0} onClick={onSpend}>Gastar</Button>
-        <Button size="sm" variant="secondary" disabled={current >= max} onClick={onRestore}>Restaurar</Button>
-      </div>
-    </div>
-  )
+  return <ResourcePill label={label} current={current} max={max} onDecrease={onSpend} onIncrease={onRestore} />
 }

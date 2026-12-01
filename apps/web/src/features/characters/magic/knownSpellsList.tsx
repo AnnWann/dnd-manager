@@ -1,3 +1,4 @@
+import { MAGIC_SCHOOLS_MAP } from "../../../contexts/consts"
 import { getAdditionalSpellResourceName } from "../../../models/magic/spells/additionalSpellResource"
 import { Select as SharedSelect } from "../../../components/ui/Select"
 import { useEffect, useState } from "react"
@@ -54,6 +55,8 @@ type SpellLimitInfo = {
   className: ClassName
   label: string
   reachedLimit?: boolean
+  prepared?: number
+  preparedLimit?: number
 }
 
 type DisplaySpellEntry = {
@@ -126,6 +129,9 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
     concentrationFilter,
     viewMode,
   } = preferences
+  const [grouping, setGrouping] = useState<"level" | "source" | "school" | "alphabetical">("level")
+  const [schoolFilter, setSchoolFilter] = useState("all")
+  const [ritualOnly, setRitualOnly] = useState(false)
   const classes = character.get("sheet").classes ?? []
 
   useEffect(() => {
@@ -181,7 +187,7 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
     const remaining = entry.usage
       ? Math.max(0, entry.usage.max - entry.usage.used)
       : undefined
-    const originAccessLabel = entry.additionalResourceCost ? `${spell.slotLevel === 0 ? "Truque" : "Espaços normais"} ${entry.additionalResourceCost.mode === "oneOf" ? "OU" : "+"} ${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)})` :
+    const originAccessLabel = entry.additionalResourceCost?.mode === "only" ? `${entry.additionalResourceCost.amount} carga(s) · ${getAdditionalSpellResourceName(character, entry.additionalResourceCost)}` : entry.additionalResourceCost ? `${spell.slotLevel === 0 ? "Truque" : "Espaços normais"} ${entry.additionalResourceCost.mode === "oneOf" ? "OU" : "+"} ${entry.additionalResourceCost.amount} recurso (${getAdditionalSpellResourceName(character, entry.additionalResourceCost)})` :
       entry.castingMode === "known"
         ? "Usa espaços normais"
         : entry.usage
@@ -261,7 +267,7 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
       matchesSourceType &&
       matchesSpecificSource &&
       matchesCastingTime &&
-      matchesConcentration
+      matchesConcentration && (schoolFilter === "all" || spell.school === schoolFilter) && (!ritualOnly || entry.availableAsRitual)
     )
   })
 
@@ -338,6 +344,13 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
     )
   })
 
+  const groups = new Map<string, DisplaySpellEntry[]>()
+  const ordered = grouping === "alphabetical" ? [...sortedSpells].sort((a,b) => (a.spell.displayName || a.spell.name).localeCompare(b.spell.displayName || b.spell.name,"pt-BR")) : sortedSpells
+  for (const entry of ordered) {
+    const label = grouping === "level" ? entry.spell.slotLevel === 0 ? "Truques" : `${entry.spell.slotLevel}º círculo` : grouping === "source" ? getSpecificSourceLabel(entry.source) : grouping === "school" ? MAGIC_SCHOOLS_MAP[entry.spell.school] ?? entry.spell.school : "Todas as magias"
+    groups.set(label, [...(groups.get(label) ?? []), entry])
+  }
+  const advancedCount = Number(effectiveSourceTypeFilter !== "all") + Number(castingTimeFilter !== "all") + Number(concentrationFilter !== "all") + Number(schoolFilter !== "all") + Number(ritualOnly)
   return (
     <Card>
       <CardHeader>
@@ -352,19 +365,19 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
         </div>
 
         {spellLimits.length ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2">
             {spellLimits.map((entry) => (
-              <span
+              <div
                 key={entry.className}
                 className={[
-                  "rounded-md border px-2 py-1 text-xs",
+                  "rounded-lg border bg-bg-subtle p-2 text-xs",
                   entry.reachedLimit
                     ? "border-accentBorder text-accent"
                     : "border-border text-text",
                 ].join(" ")}
               >
-                {entry.label}
-              </span>
+                <div className="font-semibold text-textH">{CLASS_NAMES[entry.className]}</div><div className="mt-1 break-words">{entry.label.split(": ").slice(1).join(": ")}</div>{entry.preparedLimit !== undefined && entry.preparedLimit > 0 && <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg"><div className="h-full bg-accent" style={{width: `${Math.min(100, (entry.prepared ?? 0)/entry.preparedLimit*100)}%`}} /></div>}
+              </div>
             ))}
           </div>
         ) : null}
@@ -384,7 +397,7 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
           />
         </label>
 
-        <div className="mt-3 grid gap-2 md:grid-cols-4">
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
           <label className="grid gap-1 text-[11px] text-textMuted">
             Visualização
             <SharedSelect
@@ -421,28 +434,6 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
           </label>
 
           <label className="grid gap-1 text-[11px] text-textMuted">
-            Forma de aquisição
-            <SharedSelect
-              className="h-10 min-w-0 rounded-xl border border-accentBorder bg-bg px-3 text-sm text-text outline-none transition-colors focus:border-accent"
-              value={effectiveSourceTypeFilter}
-              onChange={(event) =>
-                setPreferences((current) => ({
-                  ...current,
-                  sourceTypeFilter: event.target.value as SourceTypeFilter,
-                  specificSourceFilter: "all",
-                }))
-              }
-            >
-              <option value="all">Todas as formas</option>
-              {sourceTypeOptions.map((type) => (
-                <option key={type} value={type}>
-                  {getSourceTypeLabel(type)}
-                </option>
-              ))}
-            </SharedSelect>
-          </label>
-
-          <label className="grid gap-1 text-[11px] text-textMuted">
             Origem específica
             <SharedSelect
               className="h-10 min-w-0 rounded-xl border border-accentBorder bg-bg px-3 text-sm text-text outline-none transition-colors focus:border-accent disabled:opacity-60"
@@ -465,7 +456,35 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
           </label>
         </div>
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-textMuted">{sortedSpells.length} magias</span><label className="flex items-center gap-2 text-xs text-textMuted">Agrupar por <SharedSelect value={grouping} onChange={event => setGrouping(event.target.value as typeof grouping)}><option value="level">Círculo</option><option value="source">Origem</option><option value="school">Escola</option><option value="alphabetical">Nome</option></SharedSelect></label></div>
+        <details className="mt-2 rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">Filtros avançados{advancedCount ? ` (${advancedCount} ativos)` : ""}</summary>
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
+          <label className="grid gap-1 text-[11px] text-textMuted">
+            Forma de aquisição
+            <SharedSelect
+              className="h-10 min-w-0 rounded-xl border border-accentBorder bg-bg px-3 text-sm text-text outline-none transition-colors focus:border-accent"
+              value={effectiveSourceTypeFilter}
+              onChange={(event) =>
+                setPreferences((current) => ({
+                  ...current,
+                  sourceTypeFilter: event.target.value as SourceTypeFilter,
+                  specificSourceFilter: "all",
+                }))
+              }
+            >
+              <option value="all">Todas as formas</option>
+              {sourceTypeOptions.map((type) => (
+                <option key={type} value={type}>
+                  {getSourceTypeLabel(type)}
+                </option>
+              ))}
+            </SharedSelect>
+          </label>
+
+
+          <label className="grid gap-1 text-xs text-textMuted">Escola<SharedSelect value={schoolFilter} onChange={event => setSchoolFilter(event.target.value)}><option value="all">Todas</option>{[...new Set(spells.map(entry => entry.spell.school))].map(school => <option key={school} value={school}>{MAGIC_SCHOOLS_MAP[school] ?? school}</option>)}</SharedSelect></label><label className="flex items-center gap-2 text-xs text-textMuted"><input type="checkbox" checked={ritualOnly} onChange={event => setRitualOnly(event.target.checked)} /> Somente rituais disponíveis</label>
+        </div>
+        <div className="mt-2 grid gap-3 lg:grid-cols-2">
           <fieldset className="grid gap-1.5">
             <legend className="text-[11px] text-textMuted">
               Tempo de conjuração
@@ -549,14 +568,15 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
             })}
           </div>
         ) : null}
+        </details>
       </CardHeader>
 
       <CardContent>
         {sortedSpells.length === 0 ? (
           <p className="text-xs text-text">Nenhuma magia encontrada.</p>
         ) : (
-          <div className={viewMode === "compact" ? "grid gap-2" : "grid gap-3"}>
-            {sortedSpells.map((entry) => {
+          <div className="grid gap-2">{[...groups].map(([label, entries]) => <details key={label} open className="min-w-0 rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">{label} <span className="ml-2 font-normal text-textMuted">{entries.length} magias · {entries.filter(isSpellAvailable).length} disponíveis</span></summary><div className={viewMode === "compact" ? "mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-1.5" : "mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))] items-start gap-2"}>
+            {entries.map((entry) => {
               const castingDescriptions = getSpellCastingDescriptions(
                 character,
                 entry.spell.index,
@@ -615,7 +635,7 @@ export function KnownSpellsList({ character, updateCharacter }: Props) {
                 />
               )
             })}
-          </div>
+          </div></details>)}</div>
         )}
       </CardContent>
     </Card>
@@ -868,6 +888,7 @@ function getSpellClassLimits(
       return {
         className: classData.className,
         label: `${CLASS_NAMES[classData.className]}: ${parts.join(" • ")}`,
+        prepared, preparedLimit,
         reachedLimit:
           preparedLimit !== undefined && prepared >= preparedLimit,
       }
