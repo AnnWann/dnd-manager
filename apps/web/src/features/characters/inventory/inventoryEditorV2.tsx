@@ -204,7 +204,7 @@ export function InventoryEditor({
                 {equippedItems.length} equipado(s)
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-start gap-1.5 sm:gap-2">
               {equippedItems.filter(({ item, location }) =>
                 (!normalizedQuery || `${item.name} ${location}`.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").includes(normalizedQuery)) &&
                 matchesInventoryFilter(item, filter)
