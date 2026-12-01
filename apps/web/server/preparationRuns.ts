@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto"
 import {prisma} from "./prisma.js"
 import {ApiError} from "./api.js"
-import {requirePreparationAccess,rollPreparationTable} from "./preparation.js"
+import {requirePreparationAccess,rollPreparationTable,savePreparationInTransaction} from "./preparation.js"
 import {parsePreparationInput} from "../src/shared/campaign/preparation.js"
 import {applyRunOperation,parseRunOperation,type RunSnapshot,type RunProgress,type RunOperation} from "../src/shared/campaign/preparationRuns.js"
 export async function listRuns(campaignId:string,userId:string,planId?:string){
@@ -29,6 +29,38 @@ export async function updateRun(campaignId:string,userId:string,id:string,revisi
  if(run.status!=="ACTIVE"||run.revision!==revision)throw new ApiError(409,"RUN_CONFLICT","Condução encerrada ou modificada. Atualize antes de continuar.")
  const snapshot=run.snapshot as unknown as RunSnapshot
  const progress=run.progress as unknown as RunProgress
+ if(raw&&typeof raw==="object"){
+  const o=raw as Record<string,unknown>
+  if(o.type==="plotProgress"){
+   if(typeof o.entryId!=="string"||typeof o.entryRevision!=="number"||!Number.isSafeInteger(o.entryRevision)||typeof o.targetId!=="string"||(o.blockId!==undefined&&typeof o.blockId!=="string"))throw new ApiError(400,"INVALID_PLOT","Alteração de trama inválida.")
+   const entryId=o.entryId,entryRevision=o.entryRevision,targetId=o.targetId
+   const blockId=typeof o.blockId==="string"?o.blockId:undefined
+   return prisma.$transaction(async tx=>{
+    const entry=await tx.campaignPreparationEntry.findFirst({where:{campaignId,id:entryId,kind:"plot",archived:false,revision:entryRevision}})
+    const input=entry&&parsePreparationInput(entry)
+    if(!input?.data.plot)throw new ApiError(409,"PLOT_CONFLICT","Trama indisponível ou modificada.")
+    const plot=input.data.plot
+    let text=""
+    const clock=plot.clocks.find(c=>c.id===targetId)
+    const objective=plot.objectives.find(c=>c.id===targetId)
+    if(clock&&(o.delta===1||o.delta===-1)){
+     const before=clock.filled;clock.filled=Math.max(0,Math.min(clock.segments,before+o.delta))
+     if(clock.filled===before)throw new ApiError(400,"CLOCK_BOUNDARY","Relógio já está no limite.")
+     text=input.title+" · "+clock.title+": "+before+" → "+clock.filled+"/"+clock.segments
+     if(clock.filled===clock.segments)text+="\nConsequência prevista: "+clock.consequence
+    }else if(objective&&(o.status==="pending"||o.status==="achieved"||o.status==="failed")){
+     objective.status=o.status;text=input.title+" · "+objective.title+": "+o.status
+     if(o.status==="achieved")text+="\nConsequência prevista: "+objective.consequence
+    }else throw new ApiError(400,"INVALID_PLOT","Objetivo ou relógio inválido.")
+    let next:RunProgress
+    try{next=applyRunOperation(snapshot,progress,{type:"plot",text,...(blockId?{blockId}:{})},userId,new Date().toISOString(),randomUUID())}catch{throw new ApiError(400,"INVALID_PROGRESS","Não foi possível registrar o acontecimento.")}
+    const claimed=await tx.campaignPreparationRun.updateMany({where:{campaignId,id,revision,status:"ACTIVE"},data:{progress:next,revision:{increment:1},updatedById:userId}})
+    if(!claimed.count)throw new ApiError(409,"RUN_CONFLICT","Outra alteração foi registrada.")
+    await savePreparationInTransaction(tx,campaignId,userId,input,entryId,entryRevision)
+    return tx.campaignPreparationRun.findUniqueOrThrow({where:{id}})
+   })
+  }
+ }
  let operation:RunOperation|null=parseRunOperation(raw)
  if(!operation&&raw&&typeof raw==="object"){
   const o=raw as Record<string,unknown>

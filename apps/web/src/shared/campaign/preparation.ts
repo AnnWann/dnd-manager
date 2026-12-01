@@ -20,8 +20,11 @@ export type PreparedSession={summary:string;blocks:SessionBlock[]}
 export type PreparationTableRow={id:string;weight:number;title:string;body:string;referenceId?:string;rollReference:boolean}
 export type PreparationTable={rows:PreparationTableRow[]}
 export type TableRollResult={tableId:string;tableTitle:string;rowId:string;roll:number;totalWeight:number;title:string;body:string;referenceId?:string;referenceTitle?:string;nested?:TableRollResult}
-export type PreparationData={table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
-export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
+export type PlotObjective={id:string;title:string;actorId?:string;status:"pending"|"achieved"|"failed";consequence:string}
+export type NarrativeClock={id:string;title:string;segments:number;filled:number;trigger:string;consequence:string}
+export type PreparedPlot={objectives:PlotObjective[];clocks:NarrativeClock[]}
+export type PreparationData={plot?:PreparedPlot;table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.plot?.objectives??[]).flatMap(o=>o.actorId?[o.actorId]:[]),...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
 export type PreparationEntry=PreparationInput&{id:string;revision:number;updatedAt:string}
@@ -81,7 +84,25 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
   }
   table={rows}
  }
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{})}}
+ let plot:PreparedPlot|undefined
+ if(d.plot!==undefined){
+  if(v.kind!=="plot"||!d.plot||typeof d.plot!=="object")return null
+  const p=d.plot as Record<string,unknown>
+  if(!Array.isArray(p.objectives)||p.objectives.length>50||!Array.isArray(p.clocks)||p.clocks.length>30)return null
+  const objectives:PlotObjective[]=[],clocks:NarrativeClock[]=[]
+  const ids=new Set<string>()
+  const validId=(id:unknown)=>typeof id==="string"&&id.length>0&&id.length<=100&&!ids.has(id)
+  for(const o of p.objectives){
+   if(!o||!validId(o.id)||typeof o.title!=="string"||!o.title.trim()||o.title.length>200||!["pending","achieved","failed"].includes(o.status)||typeof o.consequence!=="string"||o.consequence.length>10000||(o.actorId!==undefined&&(typeof o.actorId!=="string"||!o.actorId||o.actorId.length>100)))return null
+   ids.add(o.id);objectives.push({id:o.id,title:o.title.trim(),status:o.status,consequence:o.consequence,...(o.actorId?{actorId:o.actorId}:{})})
+  }
+  for(const c of p.clocks){
+   if(!c||!validId(c.id)||typeof c.title!=="string"||!c.title.trim()||c.title.length>200||!Number.isInteger(c.segments)||c.segments<2||c.segments>24||!Number.isInteger(c.filled)||c.filled<0||c.filled>c.segments||typeof c.trigger!=="string"||c.trigger.length>10000||typeof c.consequence!=="string"||c.consequence.length>10000)return null
+   ids.add(c.id);clocks.push({id:c.id,title:c.title.trim(),segments:c.segments,filled:c.filled,trigger:c.trigger,consequence:c.consequence})
+  }
+  plot={objectives,clocks}
+ }
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{}),...(plot?{plot}:{})}}
 }
 
 /** A weight represents this many equally likely outcomes in the table. */
