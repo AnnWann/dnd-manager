@@ -10,7 +10,7 @@ export function CharacterActionTabs<T extends string>({ filters, selected, onSel
       aria-selected={selected === option.value}
       onClick={() => onSelect(option.value)}
       className={["flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
-        selected === option.value ? "bg-accentBg text-textH shadow-theme-sm" : "text-textMuted hover:bg-bg hover:text-textH"].join(" ")}>
+        selected === option.value ? "game-selected shadow-theme-sm" : "text-textMuted hover:bg-bg hover:text-textH"].join(" ")}>
       {option.label}
     </button>)}
   </div>

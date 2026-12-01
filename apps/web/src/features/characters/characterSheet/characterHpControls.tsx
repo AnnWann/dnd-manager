@@ -312,13 +312,13 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
     <>
       <div className="grid gap-2">
         <div className="grid grid-cols-3 gap-2">
-          <HpValue label="Vida atual" value={hp.current} />
+          <HpValue label="Vida atual" value={hp.current} tone={hp.current <= 0 ? "danger" : hp.current <= effectiveMax / 4 ? "danger" : hp.current <= effectiveMax / 2 ? "warning" : "success"} />
           <HpMaximumButton
             value={effectiveMax}
             reduced={currentMax < hp.max}
             onClick={() => openModal("maximum")}
           />
-          <HpValue label="Vida temporária" value={hp.temporary} />
+          <HpValue label="Vida temporária" value={hp.temporary} tone={hp.temporary > 0 ? "info" : undefined} />
         </div>
 
         <HpActionButtons compact={compact} onHeal={() => openModal("heal")} onDamage={() => openModal("damage")} />
