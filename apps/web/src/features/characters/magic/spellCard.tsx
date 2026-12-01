@@ -1,3 +1,4 @@
+import { EntityVisual, spellIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { getSpellComponents, formatComponentsCompact, formatCastingTime, formatRange, formatDuration, formatTargeting, formatArea, formatAreaShape, formatAttackAndSave } from "../../../models/magic/spells/spellInformation"
 import { Select as SharedSelect } from "../../../components/ui/Select"
 import { useEffect, useState, type ReactNode } from "react"
@@ -58,7 +59,7 @@ export function SpellCard({
 }: Props) {
   const [isViewOpen, setIsViewOpen] = useState(false)
   const [castingDescriptionsOpen, setCastingDescriptionsOpen] = useState(
-    castingDescriptions.length > 0,
+    false,
   )
   const [draftCastingDescriptions, setDraftCastingDescriptions] =
     useState(castingDescriptions)
@@ -165,10 +166,10 @@ export function SpellCard({
         >
           <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-bg shadow-xl sm:max-h-[calc(100dvh-2rem)]">
             <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-3 border-b border-accentBorder bg-bg/95 p-4 backdrop-blur sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
+              <div className="min-w-0"><div className="flex items-center gap-2"><EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} />
                 <h2 className="break-words font-heading text-lg text-textH">
                   {spellName}
-                </h2>
+                </h2></div>
 
                 {spell.displayName && spell.displayName !== spell.name ? (
                   <div className="mt-1 text-xs text-textMuted">
@@ -207,7 +208,7 @@ export function SpellCard({
                     Informações da magia
                   </h3>
 
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-1.5">
                     <DetailItem label="Nível" value={formatSpellLevel(spell)} />
                     <DetailItem
                       label="Escola"
@@ -484,24 +485,17 @@ export function SpellCard({
 
   return (
     <>
-      <article className="rounded-2xl border border-border bg-bg p-4">
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <article className="min-w-0 rounded-lg border border-border bg-bg p-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <div className="min-w-0 flex-1">
-            <h3 className="break-words text-base font-semibold leading-snug text-textH sm:text-sm">
-              {spellName}
-            </h3>
+            <button type="button" onClick={() => setIsViewOpen(true)} className="flex min-w-0 w-full items-center gap-2 text-left"><EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} /><span className="min-w-0 flex-1 break-words text-sm font-semibold text-textH">{spellName}</span></button>
 
             <div className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1.5 text-xs leading-5 text-text">
               <SpellMeta>{formatSpellLevel(spell)}</SpellMeta>
               <SpellMeta>
                 {MAGIC_SCHOOLS_MAP[spell.school] ?? spell.school}
               </SpellMeta>
-              <SpellMeta>{formatCastingTime(spell)}</SpellMeta>
-              <SpellMeta>{formatRange(spell)}</SpellMeta>
-              <SpellMeta>{formatDuration(spell)}</SpellMeta>
-              <SpellMeta className="font-medium text-textH">
-                {formatComponentsCompact(spell)}
-              </SpellMeta>
+
               {formatAreaTiles(spell) ? (
                 <SpellMeta>{formatAreaTiles(spell)}</SpellMeta>
               ) : null}
@@ -519,7 +513,8 @@ export function SpellCard({
             </div>
           </div>
 
-          <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 sm:w-auto sm:shrink-0 sm:justify-end sm:border-0 sm:pt-0">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-1">{[["Conjuração",formatCastingTime(spell)],["Alcance",formatRange(spell)],["Duração",formatDuration(spell)],["Componentes",formatComponentsCompact(spell).replace("Componentes: ","")],["Ataque / resistência",formatAttackAndSave(spell)],["Dano base",formatDamageDice(spell)]].filter(([,value]) => value !== "Não informado").map(([label,value]) => <DetailItem key={label} label={label} value={value} />)}</div>
+          <div className="flex w-full flex-wrap gap-1 border-t border-border pt-2">
             <Button
               className="flex-1 sm:flex-none"
               size="sm"
@@ -565,20 +560,15 @@ export function SpellCard({
         </div>
 
         {material ? (
-          <div className="mt-3 rounded-lg border border-border bg-bg-subtle px-3 py-2 text-xs leading-5 text-text">
-            <span className="font-semibold text-textH">Material:</span>{" "}
-            {material}
-          </div>
+          <details className="mt-2 text-xs text-text"><summary className="cursor-pointer font-semibold text-textH">Material</summary>{material}</details>
         ) : null}
 
         {spell.description?.trim() ? (
-          <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-5 text-text">
-            {stripMarkdownForPreview(spell.description)}
-          </p>
+          <details className="mt-2 text-xs text-text"><summary className="cursor-pointer font-semibold text-textH">Descrição</summary><p className="mt-1 whitespace-pre-wrap break-words leading-5">{stripMarkdownForPreview(spell.description)}</p></details>
         ) : null}
 
         <details
-          className="mt-3 rounded-xl border border-border bg-bg-subtle p-3"
+          className="mt-2 rounded-lg border border-border bg-bg-subtle p-2"
           open={castingDescriptionsOpen}
           onToggle={(event) =>
             setCastingDescriptionsOpen(event.currentTarget.open)
@@ -662,7 +652,7 @@ export function SpellCard({
 
 function DetailItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-bg px-3 py-2">
+    <div className="min-w-0 rounded-md border border-border bg-bg-subtle px-2 py-1.5">
       <div className="text-[10px] font-medium uppercase tracking-wide text-textMuted">
         {label}
       </div>

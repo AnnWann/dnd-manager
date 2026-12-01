@@ -76,12 +76,7 @@ export function CompactSpellCard({
         ) : null}
 
         <EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} />
-        <div
-          className="min-w-0 flex-1 truncate text-sm font-semibold text-textH"
-          title={spellName}
-        >
-          {spellName}
-        </div>
+        <div className="min-w-0 flex-1"><button type="button" onClick={openDetails} className="break-words text-left text-sm font-semibold text-textH">{spellName}</button>{accessLabel && <div className="break-words text-[10px] text-textMuted">{accessLabel}</div>}</div>
 
         <span className="shrink-0 text-xs text-textMuted" aria-hidden="true">
           —
