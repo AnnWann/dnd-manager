@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { Select as SharedSelect } from "../../components/ui/Select"
 import { Check, ChevronDown, Copy, Link2, LogOut, Plus, Unlink } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -531,6 +532,7 @@ export function UserCampaignsTab() {
                         </div>
                       ) : null}
 
+                      {canReviewSpells && <Link className="block rounded-lg border border-accentBorder bg-accentBg p-3 text-sm font-semibold text-accent" to={`/user/campaigns/${encodeURIComponent(campaign.id)}/preparation`}>Central do mestre · preparação</Link>}
                       <section>
                         <h3 className="text-sm font-semibold text-textH">Homebrew da campanha</h3>
                         <div className="mt-2 flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { CampaignPreparationView } from "./views/user/CampaignPreparationView"
 import { lazy, Suspense } from "react"
 import {
   Navigate,
@@ -63,6 +64,7 @@ export function AppRouter() {
 
           <Route element={<UserMagicRouteBoundary />}>
             <Route path="campaigns" element={<UserCampaignsRouteView />} />
+            <Route path="campaigns/:campaignId/preparation" element={<CampaignPreparationView />} />
             <Route path="characters/create" element={<UserCharacterCreateView />} />
             <Route path="characters/:characterId" element={<Navigate to="sheet" replace />} />
             <Route path="characters/:characterId/level-up" element={<UserCharacterLevelUpView />} />
