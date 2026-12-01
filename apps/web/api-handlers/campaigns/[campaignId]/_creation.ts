@@ -1291,3 +1291,9 @@ async function resolveCampaignId(
     "O identificador da campanha não foi informado.",
   )
 }
+
+/** Shared, permission-projected read model for trusted server integrations. */
+export async function readPublishedCreation(campaignId:string,userId:string):Promise<CreationSnapshot>{
+ const access=await requireCreationDocumentAccess(campaignId,userId)
+ return projectCreationSnapshot(await buildCreationSnapshot(campaignId),resolveCreationDomainAccess(access))
+}

@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react"
-import {Link,useParams} from "react-router-dom"
+import {Link,useParams,useLocation} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {Select} from "../../components/ui/Select"
@@ -13,6 +13,9 @@ import {WorldFieldsRead} from "./PreparationWorldFields"
 const labels:Record<BlockStatus,string>={pending:"Pendente",active:"Em andamento",completed:"Concluído",skipped:"Ignorado"}
 export function PreparationRunView(){const {campaignId="",runId=""}=useParams();return <RunWorkspace key={campaignId+":"+runId} campaignId={campaignId} runId={runId}/>}
 function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
+ const location=useLocation()
+ const preparationPath=(location.pathname.startsWith("/session/")?"/session/":"/user/campaigns/")+encodeURIComponent(campaignId)+"/preparation"
+ const sessionBase="/session/"+encodeURIComponent(campaignId)
  const base="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
  const [run,setRun]=useState<PreparationRun>()
  const [entries,setEntries]=useState<PreparationEntry[]>([])
@@ -35,8 +38,8 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const events=run?.progress.events??[]
  return <div className="grid min-w-0 gap-3">
   <header className="flex flex-wrap items-center justify-between gap-2">
-   <div><Link to={"/user/campaigns/"+encodeURIComponent(campaignId)+"/preparation"} className="text-xs text-accent">Central do mestre</Link><h1 className="text-xl font-semibold">{run?.snapshot.title??"Condução da sessão"}</h1><p className="text-xs text-textMuted">{closed?"Encerrada":"Condução narrativa"} · roteiro original revisão {run?.planRevision??"—"}</p></div>
-   <div className="flex gap-2"><Link to={"/session/"+encodeURIComponent(campaignId)+"/initiative"} target="_blank" rel="noopener noreferrer" className="rounded border border-border p-2 text-xs">Iniciativa ↗</Link><button disabled={busy} className="rounded border border-border p-2 text-xs" onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}>Atualizar</button></div>
+   <div><Link to={preparationPath} className="text-xs text-accent">Central do mestre</Link><h1 className="text-xl font-semibold">{run?.snapshot.title??"Condução da sessão"}</h1><p className="text-xs text-textMuted">{closed?"Encerrada":"Condução narrativa"} · roteiro original revisão {run?.planRevision??"—"}</p></div>
+   <div className="flex flex-wrap gap-2">{[["Missões","missions"],["Inventário do grupo","party-inventory"],["Recompensas no chão","ground-inventory"]].map(([label,path])=><Link key={path} to={sessionBase+"/"+path} target="_blank" rel="noopener noreferrer" className="rounded border border-border p-2 text-xs">{label} ↗</Link>)}<Link to={"/session/"+encodeURIComponent(campaignId)+"/initiative"} target="_blank" rel="noopener noreferrer" className="rounded border border-border p-2 text-xs">Iniciativa ↗</Link><button disabled={busy} className="rounded border border-border p-2 text-xs" onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}>Atualizar</button></div>
   </header>
   {error&&<p role="alert" className="text-sm text-danger">{error}</p>}
   {run&&<>

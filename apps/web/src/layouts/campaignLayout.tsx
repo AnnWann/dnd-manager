@@ -448,6 +448,14 @@ export function CampaignLayout() {
       active: location.pathname === toSession("companions"),
       onClick: () => navigate(toSession("companions")),
     },
+    ...(effectiveUserRole === "master"
+      ? [{
+          label: "Central do mestre",
+          icon: <IconNotes />,
+          active: location.pathname === toSession("preparation") || location.pathname.startsWith(toSession("preparation")+"/"),
+          onClick: () => navigate(toSession("preparation")),
+        }]
+      : []),
     ...(effectiveUserRole !== "master"
       ? [{
           label: "Minhas criaturas",

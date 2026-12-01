@@ -98,6 +98,8 @@ export function AppRouter() {
           <Route path="missions" element={<MissionsView />} />
           <Route path="panels" element={<SessionPanelsView />} />
           <Route path="initiative" element={<InitiativeRoleView />} />
+          <Route path="preparation" element={<CampaignPreparationView />} />
+          <Route path="preparation/run/:runId" element={<PreparationRunView />} />
           <Route path="creatures" element={<OwnedCreaturesView />} />
           <Route path="companions" element={<CompanionsView />} />
 

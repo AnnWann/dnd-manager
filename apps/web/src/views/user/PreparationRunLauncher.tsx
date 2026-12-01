@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react"
-import {Link,useNavigate} from "react-router-dom"
+import {Link,useNavigate,useLocation} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import type {PreparationEntry} from "../../shared/campaign/preparation"
 import type {PreparationRun} from "../../shared/campaign/preparationRuns"
@@ -7,7 +7,8 @@ type Summary=Pick<PreparationRun,"id"|"status"|"createdAt"|"planRevision">
 export function PreparationRunLauncher({campaignId,entry}:{campaignId:string;entry:PreparationEntry}){
  const navigate=useNavigate()
  const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation/runs"
- const path="/user/campaigns/"+encodeURIComponent(campaignId)+"/preparation/run/"
+ const location=useLocation()
+ const path=(location.pathname.startsWith("/session/")?"/session/":"/user/campaigns/")+encodeURIComponent(campaignId)+"/preparation/run/"
  const [runs,setRuns]=useState<Summary[]>([])
  const [error,setError]=useState("")
  const [busy,setBusy]=useState(false)
