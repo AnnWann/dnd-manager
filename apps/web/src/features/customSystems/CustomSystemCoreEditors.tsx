@@ -237,8 +237,7 @@ function ResourceRow({ definition, resource, onChange, onRemove }: {
     </div>
 
     <div className="mt-3 rounded-lg border border-border p-3">
-      <SharedFormulaEditor label="Fórmula do máximo" value={formula} onChange={value=>onChange({...resource,maximumFormula:value||undefined})} variables={variables} />
-      {formula ? <div className={`mt-2 text-xs ${formulaError ? 'text-red-300' : 'text-emerald-300'}`}>{formulaError ?? 'Fórmula válida.'}</div> : null}
+      <SharedFormulaEditor label="Fórmula do máximo" value={formula} onChange={value=>onChange({...resource,maximumFormula:value||undefined})} variables={variables} error={formulaError} showStatus/>
     </div>
 
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

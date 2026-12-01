@@ -177,7 +177,7 @@ export function AutomationsEditor({ draft, setDraft }: EditorProps) {
 
   return <MasterDetail title="Automações" description="Execute efeitos automaticamente quando eventos da ficha ou do combate acontecerem." items={draft.automations} selected={selected} onSelect={setSelected} onAdd={add} empty="Nenhuma automação criada.">
     {current ? <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-xs"><span className="text-info">QUANDO · {EVENT_LABELS[current.event] ?? current.event}</span><span aria-hidden="true">→</span><span className="text-warning">SE · {(current.conditions??[]).length} condição(ões)</span><span aria-hidden="true">→</span><span className="text-success">ENTÃO · {current.effects.length} efeito(s)</span></div>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-xs"><span className="text-info">QUANDO · {EVENT_LABELS[EVENTS.findIndex(event=>event===current.event)] ?? current.event}</span><span aria-hidden="true">→</span><span className="text-warning">SE · {(current.conditions??[]).length} condição(ões)</span><span aria-hidden="true">→</span><span className="text-success">ENTÃO · {current.effects.length} efeito(s)</span></div>
       <Section title="Informações gerais">
         <div className="grid gap-3 md:grid-cols-2">
           <Input label="Nome" value={current.name} onChange={(name) => replace({ ...current, name })} />

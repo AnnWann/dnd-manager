@@ -17,7 +17,7 @@ import {
   AbilityConditionChangesEditor,
   ResourceAmountFormulaField,
 } from './CustomAbilityEffectEditors'
-import { FormulaVariablePicker } from './FormulaVariablePicker'
+import { SharedFormulaEditor } from './SharedFormulaEditor'
 
 const NATIVE_RESOURCES = [
   ['hitPoints', 'Pontos de vida'],
@@ -450,21 +450,7 @@ function FormulaField({ definition, abilityType, label, value, onChange, placeho
   placeholder?: string
 }) {
   const error = value.trim() ? validateCustomFormula(value, definition, abilityType) : undefined
-  return (
-    <div className="mt-3 rounded-lg border border-accentBorder bg-accentBg/30 p-3">
-      <label className="grid min-w-0 gap-1"><span className="label">{label}</span>
-        <input className="input-base min-w-0 w-full font-mono" value={value} placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)} />
-      </label>
-      <div className="mt-2">
-        <FormulaVariablePicker variables={listCustomFormulaVariables(definition, abilityType)}
-          onSelect={(path) => onChange(`${value}${value.trim() ? ' ' : ''}${path}`)} />
-      </div>
-      {value.trim() ? <div className={`mt-2 text-xs ${error ? 'text-red-300' : 'text-emerald-300'}`}>
-        {error ?? 'Fórmula válida.'}
-      </div> : null}
-    </div>
-  )
+  return <SharedFormulaEditor label={label} value={value} onChange={onChange} placeholder={placeholder} variables={listCustomFormulaVariables(definition,abilityType)} error={error} showStatus/>
 }
 
 function FieldCell({ children }: { children: ReactNode }) {
