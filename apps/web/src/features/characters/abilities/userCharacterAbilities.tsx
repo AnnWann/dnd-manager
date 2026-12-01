@@ -1,3 +1,6 @@
+import { ChevronDown, Pencil } from "lucide-react"
+import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
+import { AbilityCatalogue, abilityCatalogueIcon } from "./AbilityCatalogue"
 import { getProficiencyDisplayName } from "../../../models/characters/applyManualProficiencies"
 import { useMemo, useState } from "react"
 import { meetsUnlockRequirements } from "../../../models/magic/spells/grantedSpellUnlocks"
@@ -59,6 +62,7 @@ export function UserCharacterAbilitiesTab({
   const [sourceFilter, setSourceFilter] = useState<AbilitySourceFilter>("all")
   const [kindFilter, setKindFilter] = useState<AbilityKindFilter>("all")
   const [search, setSearch] = useState("")
+  const [groupBySource, setGroupBySource] = useState(false)
 
   const abilities = useMemo(() => {
     const raceAbilities: Ability[] = (
@@ -128,7 +132,7 @@ export function UserCharacterAbilitiesTab({
   }
 
   function removeAbility(ability: Ability) {
-    if (!canManageAbility(ability)) return
+    if (!isEditing || !canManageAbility(ability) || !window.confirm(`Remover “${ability.name}”?`)) return
     updateCharacter(character.get("id"), (current) =>
       current.removeAbility(ability.id),
     )
@@ -157,7 +161,7 @@ export function UserCharacterAbilitiesTab({
             ) : null}
           </div>
 
-          <div className="mt-4 grid gap-2 md:grid-cols-[minmax(220px,1fr)_190px_180px]">
+          <div className="mt-3 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             <Input
               value={search}
               placeholder="Buscar habilidade..."
@@ -191,6 +195,7 @@ export function UserCharacterAbilitiesTab({
               <option value="feature">Características</option>
             </Select>
           </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-textMuted"><label className="flex items-center gap-2"><input type="checkbox" checked={groupBySource} onChange={event => setGroupBySource(event.target.checked)} /> Agrupar por origem</label><span>{filteredAbilities.length} habilidades</span></div>
         </CardHeader>
 
         <CardContent>
@@ -199,8 +204,7 @@ export function UserCharacterAbilitiesTab({
               Nenhuma habilidade corresponde aos filtros selecionados.
             </p>
           ) : (
-            <div className="grid gap-3">
-              {filteredAbilities.map((ability) => (
+            <AbilityCatalogue abilities={filteredAbilities} groupBySource={groupBySource} sourceLabel={getAbilitySourceLabel} render={(ability) => (
                 <UserAbilityCard
                   key={ability.id}
                   character={character}
@@ -210,8 +214,7 @@ export function UserCharacterAbilitiesTab({
                   onEdit={() => setEditingAbility(ability)}
                   onRemove={() => removeAbility(ability)}
                 />
-              ))}
-            </div>
+              )} />
           )}
         </CardContent>
       </Card>
@@ -256,8 +259,9 @@ function UserAbilityCard({
   const usageLabel = formatConfiguredUsage(character, ability)
 
   return (
-    <article className="rounded-2xl border border-border bg-bg p-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <article className="min-w-0 rounded-lg border border-border bg-bg p-2">
+      <div className="flex min-w-0 items-center gap-2"><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex min-w-0 flex-1 items-center gap-2 text-left"><EntityVisual appearance={ability.appearance} fallback={abilityCatalogueIcon(ability)} /><span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-textH">{ability.name || "Habilidade sem nome"}</span><span className="block break-words text-[11px] text-textMuted">{[sourceLabel, formatAbilityKind(ability), formatAbilityTiming(ability), usageLabel].filter(Boolean).join(" · ")}</span></span><ChevronDown className={`h-4 w-4 shrink-0 text-textMuted ${expanded ? "rotate-180" : ""}`} /></button>{editable && <button type="button" aria-label={`Editar ${ability.name}`} onClick={onEdit} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-accentBg"><Pencil className="h-4 w-4" /></button>}</div>
+      {expanded && <div className="mt-2 flex flex-col gap-2 border-t border-border pt-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="break-words text-sm font-semibold text-textH">
@@ -330,7 +334,7 @@ function UserAbilityCard({
             </Button>
           </div>
         ) : null}
-      </div>
+      </div>}
     </article>
   )
 }
