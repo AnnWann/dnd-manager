@@ -1,3 +1,4 @@
+import { CharacterMacrosPanel } from "./CharacterMacrosPanel"
 import { getCharacterConditions } from "../../../models/characters/characterConditionStorage"
 import { UnarmedAttackTile } from "../../../../../../packages/game-ui/src/UnarmedAttackTile"
 import { WeaponAttackTile } from "../../../../../../packages/game-ui/src/WeaponAttackTile"
@@ -119,6 +120,7 @@ export function MinimalCharacterSheet({
   const playTabs = [
     { id: "attacks", label: "Ataques" },
     { id: "actions", label: "Ações" },
+    { id: "macros", label: "Macros" },
     ...(magicActions ? [{ id: "magic", label: "Magias" }] : []),
     { id: "checks", label: "Perícias" },
     ...(resources ? [{ id: "resources", label: "Recursos" }] : []),
@@ -434,8 +436,10 @@ export function MinimalCharacterSheet({
 
       </div>
       <div hidden={activePlayTab !== "actions"} className={activePlayTab === "actions" ? "min-w-0" : "hidden"}>
+        <CharacterMacrosPanel character={character} updateCharacter={updateCharacter} favoritesOnly/>
         <MinimalCharacterActions character={character} updateCharacter={updateCharacter} />
       </div>
+      <div hidden={activePlayTab !== "macros"} className={activePlayTab==="macros"?"min-w-0":"hidden"}><CharacterMacrosPanel key={characterId} character={character} updateCharacter={updateCharacter}/></div>
       {magicActions && <div hidden={activePlayTab !== "magic"} className={activePlayTab === "magic" ? "min-w-0" : "hidden"}>{magicActions}</div>}
       <div hidden={activePlayTab !== "checks"} className={activePlayTab === "checks" ? "grid gap-2" : "hidden"}>
       <CompactSection title="Perícias">

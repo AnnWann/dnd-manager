@@ -1,3 +1,4 @@
+import { isCharacterMacro } from "../../../../../web/src/models/characters/characterMacros";
 import type { CharacterBackground } from "../../../../../web/src/models/characters/CharacterBackground";
 import type { CharacterProfile, CharacterRelationship } from "../../../../../web/src/models/characters/characterProfile";
 import type { ProficiencyCategory } from "../../../../../web/src/models/sheet/Proficiency";
@@ -53,6 +54,7 @@ function isProfile(value: unknown): value is CharacterProfile {
   for (const key of ["age","height","weight","eyes","hair","skin","gender","distinguishingMarks"]) {
     if (profile[key] !== undefined && (typeof profile[key] !== "string" || (profile[key] as string).length > 200)) return false;
   }
+  if (profile.macros !== undefined && (!Array.isArray(profile.macros) || profile.macros.length > 100 || !profile.macros.every(isCharacterMacro) || new Set(profile.macros.map(m=>m.id)).size!==profile.macros.length)) return false;
   if (profile.imageUrl !== undefined && typeof profile.imageUrl !== "string") return false;
   if (!Array.isArray(profile.relationships) || !profile.relationships.every(isRelationship)) return false;
   return true;
