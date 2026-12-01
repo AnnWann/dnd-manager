@@ -1,3 +1,5 @@
+import { CustomResourceIndicator } from "./CustomResourceIndicator"
+import { EntityVisual } from "../../../../../packages/game-ui/src/GameEntityCard"
 import { CustomSystemLayout } from "./CustomSystemLayout"
 import type { CustomSystemLayoutGroup } from "../../models/customSystems/CustomSystemDefinition"
 import { EntityAppearanceEditor } from "../../components/ui/EntityAppearanceEditor"
@@ -182,13 +184,13 @@ function PreviewItem({
     if (!resource) return null
     const maximum = resource.maximum ?? 10
     const current = Math.min(maximum, resource.initialValue ?? Math.ceil(maximum / 2))
-    return <section className="rounded-xl border border-border p-4">
+    return <section className="min-w-0 rounded-lg border border-border bg-bg p-2">
       <div className="flex items-start justify-between gap-3">
-        <div><h4 className="font-medium text-textH">{resource.name}</h4>{resource.description ? <p className="mt-1 text-xs text-text">{resource.description}</p> : null}</div>
+        {item.appearance && <EntityVisual appearance={item.appearance} fallback="zap"/>}<div className="min-w-0 flex-1"><h4 className="break-words text-xs font-semibold text-textH">{resource.name}</h4>{resource.description ? <p className="mt-1 text-xs text-text">{resource.description}</p> : null}</div>
         {resource.editPermission === 'masterOnly' ? <MasterBadge /> : null}
       </div>
-      <div className="mt-3 flex items-center gap-2"><button type="button" disabled className="h-9 w-9 rounded-lg border border-border text-textH">−</button><div className="flex-1 rounded-lg border border-border px-3 py-2 text-center text-textH">{current}</div><button type="button" disabled className="h-9 w-9 rounded-lg border border-border text-textH">+</button></div>
-      <div className="mt-2 text-center text-xs text-text">Máximo: {maximum}</div>
+      <div className="mt-1.5 flex items-center gap-1"><button type="button" disabled className="h-9 w-9 rounded-lg border border-border text-textH">−</button><div className="min-w-0 flex-1 rounded-md border border-border px-1 py-1 text-center text-lg font-semibold tabular-nums text-textH">{current}</div><button type="button" disabled className="h-9 w-9 rounded-lg border border-border text-textH">+</button></div>
+      <CustomResourceIndicator current={current} maximum={maximum} minimum={resource.minimum} presentation={item}/>
     </section>
   }
 
@@ -196,7 +198,7 @@ function PreviewItem({
     const field = definition.fields.find((entry) => entry.id === item.id)
     if (!field) return null
     return <section className="rounded-xl border border-border p-4">
-      <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-medium text-textH">{field.name}</h4>{field.editPermission === 'masterOnly' ? <MasterBadge /> : null}</div>
+      <div className="mb-2 flex items-center justify-between gap-2">{item.appearance && <EntityVisual appearance={item.appearance} fallback="sparkles"/>}<h4 className="min-w-0 flex-1 break-words text-xs font-medium text-textH">{field.name}</h4>{field.editPermission === 'masterOnly' ? <MasterBadge /> : null}</div>
       <MockField field={field} disabled={role === 'player' && field.editPermission === 'masterOnly'} />
       {field.description ? <p className="mt-2 text-xs text-text">{field.description}</p> : null}
     </section>
@@ -229,7 +231,7 @@ function MockField({ field, disabled }: { field: CustomFieldDefinition; disabled
   }
   if (field.type === 'multiSelect') return <SharedSelect className={`${className} min-h-24`} multiple disabled={disabled}>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</SharedSelect>
   if (field.type === 'richText') return <textarea className={`${className} min-h-24`} disabled={disabled} placeholder={field.placeholder || 'Texto longo'} />
-  if (field.type === 'formula') return <div className="rounded-lg border border-border bg-[color:var(--social-bg)] px-3 py-2 text-sm text-text">Resultado calculado</div>
+  if (field.type === 'formula') return <div className="break-words text-center text-lg font-semibold text-textH">Resultado calculado</div>
   if (field.type === 'number') return <input className={className} type="number" disabled={disabled} placeholder="0" />
   return <input className={className} disabled={disabled} placeholder={'placeholder' in field ? field.placeholder : field.name} />
 }

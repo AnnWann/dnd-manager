@@ -1,3 +1,4 @@
+import { CustomResourceIndicator } from "../../customSystems/CustomResourceIndicator"
 import { CustomSystemLayout } from "../../customSystems/CustomSystemLayout"
 import { Modal } from "../../../components/ui/Modal"
 import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
@@ -501,9 +502,7 @@ function ResourceSection({
           +
         </button>
       </div>
-      {maximum !== undefined ? (
-        <div className="mt-1 grid gap-1"><div className="text-center text-[10px] text-textMuted">{displayedCurrent} / {maximum}{resourceState.temporary ? ` · +${resourceState.temporary} temporário` : ""}</div>{presentation?.visual !== "number" && <div className="flex gap-0.5" aria-hidden="true">{presentation?.visual !== "progress" && Number.isInteger(maximum) && maximum > 0 && maximum <= 12 && (resource.minimum ?? 0) === 0 ? Array.from({length: maximum}, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-sm ${i < displayedCurrent ? "bg-accent" : "bg-bg-subtle border border-border"}`} style={i < displayedCurrent && /^#[0-9a-f]{6}$/i.test(presentation?.appearance?.iconColor ?? "") ? { backgroundColor: presentation?.appearance?.iconColor } : undefined} />) : <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle"><div className="h-full bg-accent" style={{width: `${Math.max(0, Math.min(100, (displayedCurrent - (resource.minimum ?? 0)) / Math.max(1, maximum - (resource.minimum ?? 0)) * 100))}%`}} /></div>}</div>}</div>
-      ) : null}
+      <CustomResourceIndicator current={displayedCurrent} maximum={maximum} minimum={resource.minimum} temporary={resourceState.temporary} presentation={presentation}/>
     </section>
   )
 }
