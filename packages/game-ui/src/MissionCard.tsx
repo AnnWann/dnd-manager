@@ -31,7 +31,7 @@ export function MissionCard({
     : 0
 
   return (
-    <article className="rounded-xl border border-border bg-bg-elevated p-3 shadow-theme-sm">
+    <article className="rounded-xl border border-border bg-bg-elevated p-2 shadow-theme-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -79,7 +79,7 @@ export function MissionCard({
       </div>
 
       {(mission.giver || mission.location || mission.deadline) ? (
-        <div className="mt-3 grid gap-1.5 text-[11px] text-textMuted">
+        <div className="mt-2 grid gap-1.5 text-[11px] text-textMuted">
           {mission.giver ? (
             <span className="flex items-center gap-1.5">
               <UserRound className="h-3.5 w-3.5" />
@@ -102,7 +102,7 @@ export function MissionCard({
       ) : null}
 
       {mission.reward ? (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-accentBorder bg-accentBg p-2.5 text-xs text-textH">
+        <div className="mt-2 flex items-start gap-2 rounded-lg border border-accentBorder bg-accentBg p-2.5 text-xs text-textH">
           <Coins className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-wide text-textMuted">
@@ -116,7 +116,7 @@ export function MissionCard({
       ) : null}
 
       {mission.objectives.length ? (
-        <div className="mt-3">
+        <div className="mt-2">
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-medium text-textH">Objetivos</span>
             <span className="text-textMuted">
@@ -125,7 +125,7 @@ export function MissionCard({
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-subtle">
             <div
-              className="h-full rounded-full bg-accent transition-[width]"
+              className="h-full rounded-full bg-success transition-[width]"
               style={{ width: `${objectivePercent}%` }}
             />
           </div>
@@ -138,7 +138,7 @@ export function MissionCard({
                 onClick={() => onToggleObjective(objective.id)}
               >
                 {objective.completed ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
                 ) : (
                   <Circle className="mt-0.5 h-4 w-4 shrink-0 text-textMuted" />
                 )}
@@ -158,7 +158,7 @@ export function MissionCard({
       ) : null}
 
       {mission.tags.length ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {mission.tags.map((tag) => (
             <span
               key={tag}
@@ -172,7 +172,7 @@ export function MissionCard({
       ) : null}
 
       {(mission.description || mission.notes || mission.acceptedBy) ? (
-        <details className="mt-3 rounded-lg border border-border bg-bg-subtle">
+        <details className="mt-2 rounded-lg border border-border bg-bg-subtle">
           <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-textH">
             Ver detalhes
           </summary>
@@ -206,7 +206,7 @@ export function MissionCard({
         </details>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+      <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2">
         {mission.status === "available" ? (
           <ActionButton
             className="flex-1"

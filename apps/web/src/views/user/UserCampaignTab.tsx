@@ -355,7 +355,7 @@ export function UserCampaignsTab() {
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <details className="rounded-lg border border-border bg-bg p-2" open={campaigns.length===0}><summary className="cursor-pointer text-sm font-semibold text-textH">Criar campanha ou entrar com convite</summary><div className="mt-2 grid gap-2 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <h1 className="text-base font-semibold text-textH">Criar campanha</h1>
@@ -411,7 +411,7 @@ export function UserCampaignsTab() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </div></details>
 
       {errorMessage || (loading && backgroundError) ? (
         <div className="rounded-xl border border-danger bg-dangerBg px-4 py-3 text-sm text-danger">
@@ -458,7 +458,7 @@ export function UserCampaignsTab() {
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="truncate text-lg font-semibold text-textH">{campaign.name}</h2>
+                            <h2 className="break-words text-lg font-semibold text-textH">{campaign.name}</h2>
                             <Badge
                               label={
                                 campaign.isOwner
@@ -545,7 +545,7 @@ export function UserCampaignsTab() {
                             {campaign.homebrewSpells.map((spell) => (
                               <article
                                 key={spell.linkId}
-                                className="rounded-xl border border-border bg-bg-subtle p-3"
+                                className="rounded-lg border border-border bg-bg-subtle p-2"
                               >
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                   <div>

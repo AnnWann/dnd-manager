@@ -108,6 +108,7 @@ export function ItemCreationDialog({
   onSave,
 }: Props) {
   const [draft, setDraft] = useState<Itemmable | null>(null)
+  const [section,setSection]=useState("basic")
   const [mode, setMode] = useState<EditorMode>("form")
   const [jsonValue, setJsonValue] = useState("")
   const [jsonMessage, setJsonMessage] = useState("")
@@ -280,8 +281,8 @@ export function ItemCreationDialog({
             ) : null}
 
             <EntityAppearanceEditor value={draft.appearance} onChange={appearance => patch(current => ({ ...current, appearance }))} fallback="package" />
-            <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">
-              <label className="grid min-w-0 gap-2">
+            <nav aria-label="Seções do item" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-bg-elevated py-2">{[{id:"basic",label:"Identificação"},{id:"storage",label:"Armazenamento"},{id:"properties",label:"Propriedades"},{id:"mechanics",label:"Mecânicas"},{id:"notes",label:"Descrição e notas"}].map(tab=><button key={tab.id} type="button" aria-pressed={section===tab.id} onClick={()=>setSection(tab.id)} className={`rounded-md px-3 py-2 text-xs font-medium ${section===tab.id?"game-selected":"text-textMuted hover:bg-bg-subtle"}`}>{tab.label}</button>)}</nav>
+            <div hidden={section!=="basic"}><div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">              <label className="grid min-w-0 gap-2">
                 <span className="text-xs text-text">Item</span>
                 <Input
                   value={draft.name}
@@ -348,7 +349,32 @@ export function ItemCreationDialog({
                 />
               </div>
 
-              <section className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3 md:col-span-3">
+              {draft.kind === "currency" ? (
+                <label className="grid min-w-0 gap-2 md:col-span-3">
+                  <span className="text-xs text-text">Denominação</span>
+                  <SharedSelect
+                    className="h-10 rounded-lg border border-border bg-bg px-3 text-sm text-textH shadow-theme-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                    value={currencyTypeOf(draft)}
+                    onChange={(event) =>
+                      patch((current) =>
+                        changeCurrencyType(
+                          current,
+                          event.target.value as CurrencyType,
+                        ),
+                      )
+                    }
+                  >
+                    {CURRENCY_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {CURRENCY_DEFINITIONS[type].label} ({CURRENCY_DEFINITIONS[type].shortLabel})
+                      </option>
+                    ))}
+                  </SharedSelect>
+                </label>
+              ) : null}
+
+</div></div>
+            <div hidden={section!=="storage"}><div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">              <section className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3 md:col-span-3">
                 <div className="text-xs font-semibold text-textH">Tamanho e compartimento</div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs text-text">
@@ -419,31 +445,8 @@ export function ItemCreationDialog({
                 ) : null}
               </section>
 
-              {draft.kind === "currency" ? (
-                <label className="grid min-w-0 gap-2 md:col-span-3">
-                  <span className="text-xs text-text">Denominação</span>
-                  <SharedSelect
-                    className="h-10 rounded-lg border border-border bg-bg px-3 text-sm text-textH shadow-theme-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
-                    value={currencyTypeOf(draft)}
-                    onChange={(event) =>
-                      patch((current) =>
-                        changeCurrencyType(
-                          current,
-                          event.target.value as CurrencyType,
-                        ),
-                      )
-                    }
-                  >
-                    {CURRENCY_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {CURRENCY_DEFINITIONS[type].label} ({CURRENCY_DEFINITIONS[type].shortLabel})
-                      </option>
-                    ))}
-                  </SharedSelect>
-                </label>
-              ) : null}
-
-              <label className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-3 text-xs text-text md:col-span-3">
+</div></div>
+            <div hidden={section!=="properties"}><div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">              <label className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-3 text-xs text-text md:col-span-3">
                 <input
                   type="checkbox"
                   className="mt-0.5"
@@ -513,7 +516,8 @@ export function ItemCreationDialog({
                 </span>
               </label>
 
-              <label className="grid min-w-0 gap-2 md:col-span-3">
+</div></div>
+            <div hidden={section!=="notes"}><div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">              <label className="grid min-w-0 gap-2 md:col-span-3">
                 <span className="text-xs text-text">Descrição</span>
                 <Textarea
                   rows={2}
@@ -541,7 +545,8 @@ export function ItemCreationDialog({
                 />
               </label>
 
-              <CustomItemTypesFields
+</div></div>
+            <div hidden={section!=="mechanics"}><div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_90px_110px]">              <CustomItemTypesFields
                 item={draft}
                 systems={customSystems}
                 compendiumItems={(creationEditor?.draft?.itemCompendium ?? []).flatMap((entry) => entry.item ? [entry.item] : [])}
@@ -578,9 +583,9 @@ export function ItemCreationDialog({
               {draft.kind === "supply" ? (
                 <SupplyFields item={draft} onUpdate={patch} />
               ) : null}
-            </div>
+</div></div>
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 border-t border-border bg-bg-elevated py-2 sm:flex-row sm:justify-end">
               <Button size="sm" variant="secondary" onClick={onClose}>
                 Cancelar
               </Button>
