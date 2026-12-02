@@ -1,3 +1,4 @@
+import { Select } from "../../components/ui/Select"
 import { useEffect, useRef, useState } from "react"
 import { apiClient } from "../../api/api-client"
 import { MarkdownText } from "../../components/ui/MarkdownText"
@@ -98,11 +99,11 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
    {expanded&&<div className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3">
      {data.revision===undefined&&<p className="text-sm text-textMuted">Estado do mundo indisponível.</p>}
      <label className="grid max-w-sm gap-1 text-xs">Local atual do grupo
-       <select value={state?.locationId??""} className="input-base" disabled={busy||data.revision===undefined} onChange={event=>void mutate({action:"move",locationId:event.target.value||null})}>
+       <Select value={state?.locationId??""} className="input-base" disabled={busy||data.revision===undefined} onChange={event=>void mutate({action:"move",locationId:event.target.value||null})}>
          <option value="">Sem local específico</option>
          {state?.locationId&&!locations.some(entry=>entry.id===state.locationId)&&<option value={state.locationId}>Local indisponível</option>}
          {locations.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
-       </select>
+       </Select
      </label>
      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
        {rules.map(rule=>{
@@ -148,14 +149,14 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
          }}>
            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
              <label className="grid gap-1 text-xs">Nome da condição<input className="input-base" required maxLength={80} placeholder="Clima, maré, alerta…" value={editing.label} onChange={e=>setEditing({...editing,label:e.target.value})}/></label>
-             <label className="grid gap-1 text-xs">Região<select className="input-base" value={editing.locationId??""} onChange={e=>setEditing({...editing,locationId:e.target.value||null})}>
+             <label className="grid gap-1 text-xs">Região<Select className="input-base" value={editing.locationId??""} onChange={e=>setEditing({...editing,locationId:e.target.value||null})}>
                <option value="">Regra geral</option>{locations.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
-             </select></label>
-             <label className="grid gap-1 text-xs">Tabela<select className="input-base" required value={editing.tableId} onChange={e=>{
+             </Select</label>
+             <label className="grid gap-1 text-xs">Tabela<Select className="input-base" required value={editing.tableId} onChange={e=>{
                const table=tables.find(entry=>entry.id===e.target.value)?.data.table
                setEditing({...editing,tableId:e.target.value,cells:table?defaultWorldCells(table):[]})
-             }}><option value="">Escolha uma tabela</option>{tables.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}</select></label>
-             <label className="grid gap-1 text-xs">Transição<select className="input-base" value={editing.mode} onChange={e=>setEditing({...editing,mode:e.target.value as WorldRule["mode"]})}><option value="table">Tabela simples</option><option value="hive">Colmeia hexagonal</option></select></label>
+             }}><option value="">Escolha uma tabela</option>{tables.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}</Select</label>
+             <label className="grid gap-1 text-xs">Transição<Select className="input-base" value={editing.mode} onChange={e=>setEditing({...editing,mode:e.target.value as WorldRule["mode"]})}><option value="table">Tabela simples</option><option value="hive">Colmeia hexagonal</option></Select</label>
              <label className="grid gap-1 text-xs">Intervalo em minutos (0 para desativar)<input className="input-base" type="number" min={0} max={5256000} step={1} required value={editing.interval} onChange={e=>setEditing({...editing,interval:Number(e.target.value)})}/></label>
              <label className="grid gap-1 text-xs">Evento do calendário ou gatilho manual<input className="input-base" maxLength={80} value={editing.event} onChange={e=>setEditing({...editing,event:e.target.value})}/></label>
            </div>

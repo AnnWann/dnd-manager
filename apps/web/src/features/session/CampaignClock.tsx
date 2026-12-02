@@ -1,3 +1,4 @@
+import { Select } from "../../components/ui/Select"
 import { CampaignWorld } from "./CampaignWorld"
 import { CalendarDays, Eye, EyeOff, Settings2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -111,10 +112,10 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
        if (choicesLoaded && await update({ action:"configure", calendarId:calendarId||null, shared })) setConfigure(false)
      }}>
        <label className="grid gap-1 text-xs">Calendário
-         <select className="input-base" value={calendarId} disabled={busy||!choicesLoaded} onChange={event=>setCalendarId(event.target.value)}>
+         <Select className="input-base" value={calendarId} disabled={busy||!choicesLoaded} onChange={event=>setCalendarId(event.target.value)}>
            <option value="">Nenhum</option>
            {choices.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
-         </select>
+         </Select
        </label>
        <label className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={shared} disabled={busy||!calendarId} onChange={event=>setShared(event.target.checked)}/> Mostrar data e hora aos jogadores</label>
        <button className={button} type="submit" disabled={busy||!choicesLoaded}>Salvar calendário principal</button>
