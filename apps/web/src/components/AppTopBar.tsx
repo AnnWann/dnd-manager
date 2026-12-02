@@ -31,15 +31,15 @@ const DEFAULT_PAGE: PageMetadata = {
   description: "Ferramentas para administrar sua mesa.",
 }
 
-export function AppHeader({ rightContent }: { rightContent?: ReactNode }) {
+export function AppHeader({ rightContent, tools }: { rightContent?: ReactNode; tools?: ReactNode }) {
   const location = useLocation()
   const page = location.pathname.startsWith("/character")
     ? CHARACTER_PAGE
     : PAGE_METADATA[location.pathname] ?? DEFAULT_PAGE
 
   return (
-    <header className="shrink-0 border-b border-border bg-bg-elevated">
-      <div className="flex min-h-16 w-full items-center justify-between gap-4 px-4 py-3 lg:px-6">
+    <header className="relative z-30 shrink-0 border-b border-border bg-bg-elevated">
+      <div className="flex min-h-16 w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 lg:flex-nowrap lg:px-6">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-xl font-semibold text-textH">
             {page.title}
@@ -49,6 +49,8 @@ export function AppHeader({ rightContent }: { rightContent?: ReactNode }) {
             {page.description}
           </p>
         </div>
+
+        {tools && <div className="order-last w-full min-w-0 empty:hidden lg:order-none lg:w-auto">{tools}</div>}
 
         {rightContent ? (
           <div className="mr-14 flex shrink-0 items-center gap-2 md:mr-0">

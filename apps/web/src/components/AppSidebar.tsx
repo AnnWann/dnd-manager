@@ -121,15 +121,7 @@ export function AppSidebar({ items, topContent }: AppSidebarProps) {
             )}
           >
             <div className="flex min-h-18 items-center justify-between border-b border-border px-4">
-              <div>
-                <div className="font-heading text-lg font-semibold text-textH">
-                  D&amp;D Manager
-                </div>
-
-                <div className="text-xs text-textMuted">
-                  Gerenciador de mesa
-                </div>
-              </div>
+              <div className="text-sm font-semibold text-textH">Menu da sessão</div>
 
               <button
                 type="button"
@@ -173,17 +165,7 @@ export function AppSidebar({ items, topContent }: AppSidebarProps) {
             collapsed ? "justify-center px-2" : "justify-between px-4",
           )}
         >
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="truncate font-heading text-base font-semibold text-textH">
-                D&amp;D Manager
-              </div>
-
-              <div className="truncate text-xs text-textMuted">
-                Gerenciador de mesa
-              </div>
-            </div>
-          )}
+          {!collapsed && <span className="text-xs font-medium text-textMuted">Navegação</span>}
 
           <button
             type="button"
