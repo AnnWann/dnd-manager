@@ -1,3 +1,4 @@
+import {advanceWorldTime} from "./preparationWorld.js"
 import {ROOM_STATES,PASSAGE_STATES,roomStateLabels,passageStateLabels,type RoomState,type PassageState} from "../src/shared/campaign/preparationDungeon.js"
 import {advanceCalendar,formatCalendarDate} from "../src/shared/campaign/preparationCalendar.js"
 import {randomUUID} from "node:crypto"
@@ -68,19 +69,24 @@ export async function updateRun(campaignId:string,userId:string,id:string,revisi
     const input=entry&&parsePreparationInput(entry)
     if(!input?.data.calendar)throw new ApiError(409,"CALENDAR_CONFLICT","Calendário indisponível ou modificado.")
     const calendar=input.data.calendar
+    let crossed: ReturnType<typeof advanceCalendar>["crossed"]=[]
     let text:string
     if(typeof o.minutes==="number"){
-     try{const advanced=advanceCalendar(calendar,o.minutes);input.data.calendar=advanced.calendar;text=input.title+" · "+formatCalendarDate(calendar)+" → "+formatCalendarDate(advanced.calendar);if(advanced.crossed.length)text+="\nEventos que chegaram ao horário: "+advanced.crossed.map(e=>e.title).join("; ")}catch{throw new ApiError(400,"INVALID_TIME","Avanço inválido.")}
+     try{const advanced=advanceCalendar(calendar,o.minutes);input.data.calendar=advanced.calendar;crossed=advanced.crossed;text=input.title+" · "+formatCalendarDate(calendar)+" → "+formatCalendarDate(advanced.calendar);if(advanced.crossed.length)text+="\nEventos que chegaram ao horário: "+advanced.crossed.map(e=>e.title).join("; ")}catch{throw new ApiError(400,"INVALID_TIME","Avanço inválido.")}
     }else if(typeof o.eventId==="string"&&(o.status==="scheduled"||o.status==="resolved"||o.status==="cancelled")){
      const event=calendar.events.find(e=>e.id===o.eventId)
      if(!event)throw new ApiError(404,"EVENT_NOT_FOUND","Evento não encontrado.")
      event.status=o.status;text=input.title+" · "+event.title+": "+({scheduled:"Agendado",resolved:"Resolvido",cancelled:"Cancelado"}[o.status])
     }else throw new ApiError(400,"INVALID_CALENDAR","Operação inválida.")
+    await savePreparationInTransaction(tx,campaignId,userId,input,entryId,entryRevision)
+    if(typeof o.minutes==="number"){
+     const rolls=await advanceWorldTime(tx,campaignId,entryId,calendar.currentMinute,input.data.calendar!.currentMinute,crossed)
+     if(rolls.length)text+="\nCondições: "+rolls.map(value=>value.label+" → "+value.result.title).join("; ")
+    }
     let next:RunProgress
     try{next=applyRunOperation(snapshot,progress,{type:"calendar",text,...(blockId?{blockId}:{})},userId,new Date().toISOString(),randomUUID())}catch{throw new ApiError(400,"INVALID_PROGRESS","Não foi possível registrar o acontecimento.")}
     const claimed=await tx.campaignPreparationRun.updateMany({where:{campaignId,id,revision,status:"ACTIVE"},data:{progress:next,revision:{increment:1},updatedById:userId}})
     if(!claimed.count)throw new ApiError(409,"RUN_CONFLICT","Outra alteração foi registrada.")
-    await savePreparationInTransaction(tx,campaignId,userId,input,entryId,entryRevision)
     return tx.campaignPreparationRun.findUniqueOrThrow({where:{id}})
    })
   }

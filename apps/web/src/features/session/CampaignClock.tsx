@@ -1,3 +1,4 @@
+import { CampaignWorld } from "./CampaignWorld"
 import { CalendarDays, Eye, EyeOff, Settings2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
@@ -86,9 +87,8 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
  }
 
  const advance = (amount: number) => update({ action: "advance", id: clock?.id, revision: clock?.revision, minutes: amount })
- if (!master && !clock) return null
 
- return <section aria-label="Calendário principal" className="sticky top-0 z-20 grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4">
+ return <>{(master||clock)&&<section aria-label="Calendário principal" className="sticky top-0 z-20 grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4">
    <div className="flex flex-wrap items-center justify-between gap-2">
      <div className="flex min-w-0 items-center gap-2 text-sm">
        <CalendarDays size={17} className="shrink-0 text-accent" aria-hidden="true" />
@@ -132,5 +132,5 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
      </form>}
    </div>}
    {error&&<p role="alert" className="text-xs text-danger">{error}</p>}
- </section>
+ </section>}<CampaignWorld campaignId={campaignId} master={master} /></>
 }
