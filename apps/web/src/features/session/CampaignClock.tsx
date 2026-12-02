@@ -115,7 +115,7 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
          <Select className="input-base" value={calendarId} disabled={busy||!choicesLoaded} onChange={event=>setCalendarId(event.target.value)}>
            <option value="">Nenhum</option>
            {choices.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
-         </Select
+         </Select>
        </label>
        <label className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={shared} disabled={busy||!calendarId} onChange={event=>setShared(event.target.checked)}/> Mostrar data e hora aos jogadores</label>
        <button className={button} type="submit" disabled={busy||!choicesLoaded}>Salvar calendário principal</button>
