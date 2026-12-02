@@ -1,3 +1,4 @@
+import { Archive, ArrowLeft, BookOpen, CalendarDays, ChevronRight, Compass, FileText, Flag, FolderOpen, Gem, LayoutGrid, MapPin, Pencil, Plus, RefreshCw, Search, Swords, Users, X } from "lucide-react"
 import { DungeonEditor, DungeonRead } from "./PreparationDungeon"
 import { CalendarEditor, CalendarRead } from "./PreparationCalendar"
 import { PlotEditor, PlotRead } from "./PreparationPlot"
@@ -14,6 +15,20 @@ import {Link,useParams} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {PREPARATION_KINDS,PREPARATION_LABELS,type PreparationEntry,type PreparationInput,type PreparationKind} from "../../shared/campaign/preparation"
+const sections = [
+ { label: "Mundo", kinds: ["document", "location", "npc", "faction", "plot"] },
+ { label: "Sessão", kinds: ["session", "scene", "encounter", "table", "calendar"] },
+ { label: "Exploração", kinds: ["dungeon", "room", "treasure"] },
+] as const
+const icons = {
+ all: LayoutGrid, document: FileText, location: MapPin, npc: Users,
+ faction: Flag, plot: Compass, session: BookOpen, scene: FileText,
+ encounter: Swords, table: LayoutGrid, calendar: CalendarDays,
+ dungeon: Compass, room: FolderOpen, treasure: Gem,
+}
+const action = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+const primary = action + " border border-accentBorder bg-accentBg text-accent hover:bg-bg-subtle"
+const secondary = action + " border border-border text-textH hover:bg-bg-subtle"
 const blank=(kind:PreparationKind):PreparationInput=>({kind,title:"",body:"",data:{tags:[],links:[]},archived:false})
 export function CampaignPreparationView(){
  const {campaignId=""}=useParams()
@@ -31,18 +46,130 @@ function Workspace({campaignId}:{campaignId:string}){
  const [saving,setSaving]=useState(false)
  const [error,setError]=useState("")
  const [archived,setArchived]=useState(false)
+ const [mobileDetail,setMobileDetail]=useState(false)
  const current=entries.find(e=>e.id===selected)
  async function reload(){setLoading(true);try{const r=await apiClient.get<{entries:PreparationEntry[]}>(url);setEntries(r.data.entries);setError("")}catch{setError("Não foi possível acessar a preparação. Verifique suas permissões.")}finally{setLoading(false)}}
  useEffect(()=>{void reload()},[url])
- function navigate(id?:string){if(draft&&!window.confirm("Descartar edição local?"))return;setDraft(undefined);setSelected(id);setError("")}
+ function navigate(id?:string){if(saving)return;if(draft&&!window.confirm("Descartar edição local?"))return;setDraft(undefined);setSelected(id);setMobileDetail(Boolean(id));setError("")}
  function edit(){if(current){setDraft(structuredClone(current));setRevision(current.revision)}}
- function create(){if(draft&&!window.confirm("Descartar edição local?"))return;setSelected(undefined);setRevision(undefined);setDraft(blank(kind==="all"?"document":kind))}
- async function save(){if(!draft||saving)return;setSaving(true);try{const r=selected?await apiClient.patch<{entry:PreparationEntry}>(url,{id:selected,revision,input:draft}):await apiClient.post<{entry:PreparationEntry}>(url,draft);const entry=r.data.entry;setEntries(old=>[entry,...old.filter(e=>e.id!==entry.id)]);setSelected(entry.id);setDraft(undefined);setError("")}catch{setError("Não foi possível salvar. Se houve alteração concorrente, copie seu texto antes de recarregar.")}finally{setSaving(false)}}
- const results=entries.filter(e=>e.archived===archived&&(kind==="all"||e.kind===kind)&&[e.title,e.body,...e.data.tags,...Object.values(e.data.fields??{}),...(e.data.table?.rows??[]).map(r=>r.title+" "+r.body),e.data.sessionPlan?.summary??"",...(e.data.sessionPlan?.blocks??[]).map(b=>b.title+" "+b.body),...(e.data.relations??[]).map(r=>r.label+" "+r.notes)].join(" ").toLowerCase().includes(query.toLowerCase()))
- return <div className="grid min-w-0 gap-3"><header className="flex flex-wrap items-center justify-between gap-2"><div><Link to="/user/campaigns" className="text-xs text-accent">Campanhas</Link><h1 className="text-xl font-semibold text-textH">Central do mestre</h1><p className="text-xs text-textMuted">Preparação privada · independente da sessão ativa</p></div><button className="rounded-lg border border-accentBorder bg-accentBg px-3 py-2 text-sm text-accent" onClick={create}>+ Novo registro</button></header>
- <PreparationAgents campaignId={campaignId}/><PreparationProposals campaignId={campaignId} onPublished={()=>void reload()}/><button type="button" disabled={loading||saving} onClick={()=>{if(!draft||window.confirm("Recarregar registros mantendo o rascunho local?"))void reload()}} className="justify-self-end rounded border border-border px-2 py-1 text-xs">Atualizar registros</button>
- {error&&<p role="alert" className="text-sm text-danger">{error}</p>}
- <div className="grid min-w-0 gap-2 lg:grid-cols-[190px_260px_minmax(0,1fr)]"><nav className="grid content-start gap-1 rounded-lg border border-border p-2">{(["all",...PREPARATION_KINDS] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} className={`rounded-md px-2 py-2 text-left text-xs ${kind===k?"game-selected":"text-textMuted"}`} onClick={()=>setKind(k)}>{k==="all"?"Todos os registros":PREPARATION_LABELS[k]} · {entries.filter(e=>!e.archived&&(k==="all"||e.kind===k)).length}</button>)}</nav>
- <aside className="grid content-start gap-2 rounded-lg border border-border p-2"><input className="input-base w-full" aria-label="Pesquisar conteúdo" placeholder="Buscar..." value={query} onChange={e=>setQuery(e.target.value)}/><label className="flex gap-2 text-xs"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Arquivados</label>{loading?<p className="text-xs">Carregando...</p>:results.map(entry=><button key={entry.id} onClick={()=>navigate(entry.id)} className={`rounded-lg border border-border p-2 text-left ${selected===entry.id?"game-selected":"bg-bg-subtle"}`}><div className="text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</div><strong className="break-words text-sm">{entry.title}</strong></button>)}{!loading&&!results.length&&<p className="text-xs text-textMuted">Nenhum registro.</p>}</aside>
- <main className="grid min-w-0 content-start gap-3 rounded-lg border border-border bg-bg p-3">{draft?<><label className="grid gap-1 text-xs">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base" aria-label="Título" placeholder="Título" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>{draft.kind==="dungeon"&&<DungeonEditor value={draft.data.dungeon} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={dungeon=>setDraft({...draft,data:{...draft.data,dungeon}})}/>} {draft.kind==="calendar"&&<CalendarEditor value={draft.data.calendar} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={calendar=>setDraft({...draft,data:{...draft.data,calendar}})}/>} {draft.kind==="plot"&&<PlotEditor value={draft.data.plot} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={plot=>setDraft({...draft,data:{...draft.data,plot}})}/>} {draft.kind==="table"&&<PreparationTableEditor value={draft.data.table} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={table=>setDraft({...draft,data:{...draft.data,table}})}/>} {draft.kind==="session"&&<SessionPlanEditor value={draft.data.sessionPlan} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={sessionPlan=>setDraft({...draft,data:{...draft.data,sessionPlan}})}/>} {draft.kind==="encounter"&&<EncounterEditor campaignId={campaignId} value={draft.data.encounter} onChange={encounter=>setDraft({...draft,data:{...draft.data,encounter}})}/>}<WorldFieldsEditor draft={draft} entries={entries.filter(e=>e.id!==selected&&!e.archived)} onChange={setDraft}/><label className="grid gap-1 text-xs">Conteúdo Markdown<textarea className="input-base min-h-64 font-mono" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label><label className="grid gap-1 text-xs">Tags (separadas por vírgula)<input className="input-base" defaultValue={draft.data.tags.join(", ")} onChange={e=>setDraft({...draft,data:{...draft.data,tags:e.target.value.split(",").map(s=>s.trim()).filter(Boolean)}})}/></label><details><summary className="cursor-pointer text-sm">Referências relacionadas</summary>{entries.filter(e=>e.id!==selected&&!e.archived).map(e=><label key={e.id} className="flex gap-2 p-1 text-xs"><input type="checkbox" checked={draft.data.links.includes(e.id)} onChange={event=>setDraft({...draft,data:{...draft.data,links:event.target.checked?[...draft.data.links,e.id]:draft.data.links.filter(id=>id!==e.id)}})}/>{e.title}</label>)}</details><label className="flex gap-2 text-xs"><input type="checkbox" checked={draft.archived} onChange={e=>setDraft({...draft,archived:e.target.checked})}/> Arquivar</label><div className="flex justify-end gap-2"><button disabled={saving} onClick={()=>setDraft(undefined)} className="px-3 py-2 text-sm">Cancelar</button><button disabled={saving||!draft.title.trim()} onClick={()=>void save()} className="rounded-lg bg-accentBg px-3 py-2 text-sm text-accent">Salvar</button></div></>:current?<><div className="flex flex-wrap justify-between gap-2"><div><div className="text-xs text-textMuted">{PREPARATION_LABELS[current.kind]} · revisão {current.revision}</div><h2 className="break-words text-xl font-semibold">{current.title}</h2></div><button className="rounded border border-border px-3 py-2 text-xs" onClick={edit}>Editar</button></div>{current.kind==="dungeon"&&current.data.dungeon&&<DungeonRead key={current.id} entry={current} entries={entries} onNavigate={navigate} campaignId={campaignId}/>} {current.kind==="calendar"&&current.data.calendar&&<CalendarRead entry={current} entries={entries} onNavigate={navigate}/>} {current.kind==="plot"&&current.data.plot&&<PlotRead entry={current} entries={entries}/>} {current.kind==="table"&&current.data.table&&<PreparationTableRead key={current.id+":"+current.revision} campaignId={campaignId} entry={current} onNavigate={navigate}/>} {current.kind==="session"&&current.data.sessionPlan&&<PreparationRunLauncher key={current.id} campaignId={campaignId} entry={current}/>} {current.kind==="session"&&current.data.sessionPlan&&<SessionPlanRead key={current.id} entry={current} entries={entries} campaignId={campaignId} onNavigate={navigate}/>} {current.kind==="encounter"&&current.data.encounter&&<EncounterRead campaignId={campaignId} entry={current}/>}<WorldFieldsRead entry={current} entries={entries} onNavigate={navigate}/><MarkdownText text={current.body} emptyFallback="Sem conteúdo."/><div className="flex flex-wrap gap-1">{current.data.tags.map(t=><span key={t} className="rounded border border-border px-2 py-1 text-xs">{t}</span>)}</div><h3 className="text-xs font-semibold">Referências</h3>{current.data.links.map(id=><button key={id} className="text-left text-sm text-accent" onClick={()=>navigate(id)}>{entries.find(e=>e.id===id)?.title??"Registro não disponível"}</button>)}</>:<p className="text-sm text-textMuted">Selecione ou crie um registro de preparação.</p>}</main></div></div>
+ function create(){if(saving)return;if(draft&&!window.confirm("Descartar edição local?"))return;setSelected(undefined);setRevision(undefined);setMobileDetail(true);setDraft(blank(kind==="all"?"document":kind))}
+ async function save(){if(!draft||saving)return;setSaving(true);try{const r=selected?await apiClient.patch<{entry:PreparationEntry}>(url,{id:selected,revision,input:draft}):await apiClient.post<{entry:PreparationEntry}>(url,draft);const entry=r.data.entry;setEntries(old=>[entry,...old.filter(e=>e.id!==entry.id)]);setSelected(entry.id);setKind(old=>old==="all"?old:entry.kind);setArchived(entry.archived);setQuery("");setDraft(undefined);setError("")}catch{setError("Não foi possível salvar. Se houve alteração concorrente, copie seu texto antes de recarregar.")}finally{setSaving(false)}}
+ const results=entries.filter(e=>e.archived===archived&&(kind==="all"||e.kind===kind)&&[e.title,e.body,...e.data.tags,...Object.values(e.data.fields??{}),...(e.data.table?.rows??[]).map(r=>r.title+" "+r.body),e.data.sessionPlan?.summary??"",...(e.data.sessionPlan?.blocks??[]).map(b=>b.title+" "+b.body),...(e.data.relations??[]).map(r=>r.label+" "+r.notes)].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+ const visible = entries.filter(entry => entry.archived === archived)
+ const category = kind === "all" ? "Todos os registros" : PREPARATION_LABELS[kind]
+ const related = entries.filter(entry => entry.id !== selected && !entry.archived)
+ const categoryButton = (key: PreparationKind | "all") => {
+   const Icon = icons[key]
+   const active = kind === key
+   return <button key={key} type="button" aria-pressed={active} onClick={() => setKind(key)}
+     className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors ${active ? "bg-accentBg font-semibold text-accent" : "text-textMuted hover:bg-bg-subtle hover:text-textH"}`}>
+     <Icon size={16} aria-hidden="true" />
+     <span className="flex-1">{key === "all" ? "Todos os registros" : PREPARATION_LABELS[key]}</span>
+     <span className="text-xs tabular-nums">{key === "all" ? visible.length : visible.filter(entry => entry.kind === key).length}</span>
+   </button>
+ }
+
+ return <div className="mx-auto grid w-full min-w-0 max-w-[1600px] gap-5 pb-6">
+   <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+     <div className="min-w-0">
+       <Link to="/user/campaigns" className="mb-3 inline-flex items-center gap-1.5 text-sm text-textMuted hover:text-accent"><ArrowLeft size={15} /> Campanhas</Link>
+       <h1 className="text-3xl font-semibold tracking-tight text-textH sm:text-4xl">Central do Mestre</h1>
+       <p className="mt-1.5 text-sm text-textMuted">Preparação privada da campanha</p>
+     </div>
+     <div className="flex flex-wrap gap-2"><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={create} disabled={saving}><Plus size={17} /> Novo registro</button></div>
+   </header>
+
+   {error && <div role="alert" className="rounded-xl border border-border bg-bg-subtle px-4 py-3 text-sm text-danger">{error}</div>}
+
+   <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(235px,295px)_minmax(0,1fr)]">
+     <aside aria-label="Explorar registros" className={`${mobileDetail ? "hidden lg:grid" : "grid"} min-w-0 gap-4`}>
+       <div className="rounded-2xl border border-border bg-bg p-3">
+         <div className="relative">
+           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-textMuted" />
+           <input type="search" className="input-base min-h-10 w-full rounded-xl pl-9 pr-3 text-sm" aria-label="Pesquisar registros" placeholder="Pesquisar registros" value={query} onChange={event => setQuery(event.target.value)} />
+         </div>
+         <div className="mt-3 flex items-center justify-between gap-2">
+           <button type="button" aria-pressed={archived} onClick={() => setArchived(!archived)}
+             className={`${action} ${archived ? "bg-accentBg text-accent" : "text-textMuted hover:bg-bg-subtle"}`}>
+             <Archive size={16} /> Arquivados
+           </button>
+           <button type="button" aria-label="Atualizar registros" title="Atualizar registros" className={secondary} disabled={loading || saving} onClick={() => { if (!draft || window.confirm("Recarregar registros mantendo o rascunho local?")) void reload() }}>
+             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+           </button>
+         </div>
+         <label className="mt-3 grid gap-1 text-sm text-textMuted xl:hidden">Categoria
+           <Select value={kind} onChange={event => setKind(event.target.value as PreparationKind | "all")}>
+             <option value="all">Todos os registros</option>
+             {sections.map(section => <optgroup key={section.label} label={section.label}>
+               {section.kinds.map(key => <option key={key} value={key}>{PREPARATION_LABELS[key]}</option>)}
+             </optgroup>)}
+           </Select>
+         </label>
+       </div>
+       <section className="rounded-2xl border border-border bg-bg">
+         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+           <h2 className="text-sm font-semibold text-textH">{category}</h2>
+           <span className="text-xs tabular-nums text-textMuted">{loading ? "…" : results.length}</span>
+         </div>
+         <div aria-busy={loading} className="grid max-h-[55vh] content-start gap-1 overflow-y-auto p-2">
+           {loading ? <p role="status" className="p-3 text-sm text-textMuted">Carregando registros…</p>
+             : results.length ? results.map(entry => {
+               const Icon = icons[entry.kind]
+               const active = selected === entry.id
+               return <button key={entry.id} type="button" aria-current={active ? "true" : undefined} disabled={saving}
+                 onClick={() => navigate(entry.id)}
+                 className={`group flex min-w-0 items-center gap-3 rounded-xl border p-2.5 text-left transition-colors ${active ? "border-accentBorder bg-accentBg" : "border-transparent hover:bg-bg-subtle"}`}>
+                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg-subtle text-accent"><Icon size={16} /></span>
+                 <span className="min-w-0 flex-1">
+                   <span className="block truncate text-sm font-medium text-textH" title={entry.title}>{entry.title}</span>
+                   <span className="block text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</span>
+                 </span>
+                 <ChevronRight size={15} className={active ? "shrink-0 text-accent" : "shrink-0 text-textMuted opacity-0 group-hover:opacity-100"} />
+               </button>
+             }) : <div className="grid gap-2 p-3 text-sm text-textMuted">
+               <p>{error ? "Os registros estão indisponíveis." : query.trim() ? "Nenhum resultado para esta busca." : archived ? "Nenhum registro arquivado nesta categoria." : "Nenhum registro nesta categoria."}</p>
+               {query.trim() && <button type="button" className="justify-self-start text-accent" onClick={() => setQuery("")}>Limpar busca</button>}
+             </div>}
+         </div>
+       </section>
+       <nav aria-label="Categorias de preparação" className="hidden gap-3 rounded-2xl border border-border bg-bg p-3 xl:grid">
+         {categoryButton("all")}
+         {sections.map(section => <div key={section.label} className="grid gap-0.5">
+           <h3 className="px-2.5 pb-1 text-xs font-medium text-textMuted">{section.label}</h3>
+           {section.kinds.map(categoryButton)}
+         </div>)}
+       </nav>
+     </aside>
+
+     <div className={`${mobileDetail ? "grid" : "hidden lg:grid"} min-w-0 gap-3`}>
+       <button type="button" className={`${secondary} justify-self-start lg:hidden`} onClick={() => setMobileDetail(false)}><ArrowLeft size={16} /> Voltar aos registros</button>
+       <main className="grid min-w-0 min-h-[360px] content-start gap-5 rounded-2xl border border-border bg-bg p-4 sm:p-6 lg:p-8">{draft ? <>
+         <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+           <h2 className="text-xl font-semibold tracking-tight text-textH">{selected ? "Editar registro" : "Novo registro"}</h2>
+           <button type="button" className={secondary} disabled={saving} aria-label="Cancelar edição" onClick={() => { setDraft(undefined); if (!selected) setMobileDetail(false) }}><X size={17} /></button>
+         </div>
+         <label className="grid gap-1 text-sm">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base min-h-12 text-lg font-medium" aria-label="Título" placeholder="Título do registro" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>{draft.kind==="dungeon"&&<DungeonEditor value={draft.data.dungeon} entries={related} onChange={dungeon=>setDraft({...draft,data:{...draft.data,dungeon}})}/>} {draft.kind==="calendar"&&<CalendarEditor value={draft.data.calendar} entries={related} onChange={calendar=>setDraft({...draft,data:{...draft.data,calendar}})}/>} {draft.kind==="plot"&&<PlotEditor value={draft.data.plot} entries={related} onChange={plot=>setDraft({...draft,data:{...draft.data,plot}})}/>} {draft.kind==="table"&&<PreparationTableEditor value={draft.data.table} entries={related} onChange={table=>setDraft({...draft,data:{...draft.data,table}})}/>} {draft.kind==="session"&&<SessionPlanEditor value={draft.data.sessionPlan} entries={related} onChange={sessionPlan=>setDraft({...draft,data:{...draft.data,sessionPlan}})}/>} {draft.kind==="encounter"&&<EncounterEditor campaignId={campaignId} value={draft.data.encounter} onChange={encounter=>setDraft({...draft,data:{...draft.data,encounter}})}/>}<WorldFieldsEditor draft={draft} entries={related} onChange={setDraft}/><label className="grid gap-1 text-xs">Conteúdo Markdown<textarea className="input-base min-h-64 resize-y rounded-xl p-3 font-mono text-sm leading-relaxed" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label><label className="grid gap-1 text-xs">Tags (separadas por vírgula)<input className="input-base" defaultValue={draft.data.tags.join(", ")} onChange={e=>setDraft({...draft,data:{...draft.data,tags:e.target.value.split(",").map(s=>s.trim()).filter(Boolean)}})}/></label><details><summary className="cursor-pointer text-sm">Referências relacionadas</summary>{related.map(e=><label key={e.id} className="flex gap-2 p-1 text-xs"><input type="checkbox" checked={draft.data.links.includes(e.id)} onChange={event=>setDraft({...draft,data:{...draft.data,links:event.target.checked?[...draft.data.links,e.id]:draft.data.links.filter(id=>id!==e.id)}})}/>{e.title}</label>)}</details><label className="flex gap-2 text-xs"><input type="checkbox" checked={draft.archived} onChange={e=>setDraft({...draft,archived:e.target.checked})}/> Arquivar</label><div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" disabled={saving} onClick={()=>{setDraft(undefined);if(!selected)setMobileDetail(false)}} className={secondary}>Cancelar</button><button type="button" disabled={saving||!draft.title.trim()} onClick={()=>void save()} className={primary}>{saving?"Salvando…":"Salvar registro"}</button></div></>:current?<><div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
+         <div className="min-w-0">
+           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+             <span className="rounded-full bg-accentBg px-2.5 py-1 font-medium text-accent">{PREPARATION_LABELS[current.kind]}</span>
+             {current.archived && <span className="text-textMuted">Arquivado</span>}
+           </div>
+           <h2 className="break-words text-2xl font-semibold tracking-tight text-textH sm:text-3xl">{current.title}</h2>
+         </div>
+         <button type="button" className={secondary} onClick={edit}><Pencil size={15} /> Editar</button>
+       </div>{current.kind==="dungeon"&&current.data.dungeon&&<DungeonRead key={current.id} entry={current} entries={entries} onNavigate={navigate} campaignId={campaignId}/>} {current.kind==="calendar"&&current.data.calendar&&<CalendarRead entry={current} entries={entries} onNavigate={navigate}/>} {current.kind==="plot"&&current.data.plot&&<PlotRead entry={current} entries={entries}/>} {current.kind==="table"&&current.data.table&&<PreparationTableRead key={current.id+":"+current.revision} campaignId={campaignId} entry={current} onNavigate={navigate}/>} {current.kind==="session"&&current.data.sessionPlan&&<PreparationRunLauncher key={current.id} campaignId={campaignId} entry={current}/>} {current.kind==="session"&&current.data.sessionPlan&&<SessionPlanRead key={current.id} entry={current} entries={entries} campaignId={campaignId} onNavigate={navigate}/>} {current.kind==="encounter"&&current.data.encounter&&<EncounterRead campaignId={campaignId} entry={current}/>}<WorldFieldsRead entry={current} entries={entries} onNavigate={navigate}/><MarkdownText text={current.body} emptyFallback="Sem conteúdo."/><div className="flex flex-wrap gap-1">{current.data.tags.map(t=><span key={t} className="rounded border border-border px-2 py-1 text-xs">{t}</span>)}</div>{current.data.links.length>0&&<h3 className="text-sm font-semibold text-textH">Referências</h3>}{current.data.links.map(id=><button key={id} className="text-left text-sm text-accent" onClick={()=>navigate(id)}>{entries.find(e=>e.id===id)?.title??"Registro não disponível"}</button>)}</>: <div className="grid min-h-[320px] place-content-center justify-items-center gap-3 px-4 text-center">
+         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accentBg text-accent"><BookOpen size={25} /></span>
+         <h2 className="text-xl font-semibold text-textH">{visible.length ? "Abra um registro" : "Prepare sua campanha"}</h2>
+         <p className="max-w-xs text-sm text-textMuted">{visible.length ? "Escolha um registro na lista para consultar ou editar." : "Crie um registro para começar."}</p>
+         <button type="button" className={secondary} onClick={create}><Plus size={16} /> Novo registro</button>
+       </div>}
+       </main>
+     </div>
+   </div>
+
+   <section id="preparation-agents" aria-label="Ferramentas de agentes" className="grid scroll-mt-4 gap-2">
+     <PreparationAgents campaignId={campaignId} />
+     <PreparationProposals campaignId={campaignId} onPublished={() => void reload()} />
+   </section>
+ </div>
 }
