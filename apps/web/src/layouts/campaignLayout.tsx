@@ -595,6 +595,15 @@ export function CampaignLayout() {
                   <SessionPauseGate>
                   <div className="fixed inset-0 flex w-full max-w-full flex-col overflow-clip bg-[color:var(--surface-app)] text-text">
                     <AppHeader
+                      tools={sessionId && sessionReady && resolvedSessionRole && !isCreationMode && (
+                        <CampaignClock
+                          key={sessionId + ":" + resolvedSessionRole}
+                          campaignId={sessionId}
+                          master={resolvedSessionRole === "master"}
+                          library={sessionPath(sessionId, "preparation") + "?view=library"}
+                          compact
+                        />
+                      )}
                       rightContent={
                         sessionId ? (
                           <SessionPresenceIndicator members={sessionMembers} />
@@ -605,10 +614,6 @@ export function CampaignLayout() {
                     <div className="flex min-h-0 min-w-0 max-w-full flex-1 overflow-clip">
                       <AppSidebar items={sidebarItems} topContent={modeSwitcher} />
                       <main className="min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto has-[[aria-modal=true]]:overflow-y-hidden">
-                        {sessionId && sessionReady && resolvedSessionRole && !isCreationMode && (
-                          <CampaignClock key={sessionId + ":" + resolvedSessionRole} campaignId={sessionId}
-                            master={resolvedSessionRole === "master"} library={sessionPath(sessionId, "preparation") + "?view=library"} />
-                        )}
                         <div
                           className={
                             sessionId && !isCreationMode

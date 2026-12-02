@@ -1,6 +1,6 @@
 import { PreparationHive } from "../../components/ui/PreparationHive"
 import { Select } from "../../components/ui/Select"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { apiClient } from "../../api/api-client"
 import { MarkdownText } from "../../components/ui/MarkdownText"
 import type { PreparationEntry } from "../../shared/campaign/preparation"
@@ -14,11 +14,20 @@ const newRule = (): WorldRule => ({
  interval:120, onEntry:false, event:"", shared:false, cells:[],
 })
 
-export function CampaignWorld({campaignId,master}:{campaignId:string;master:boolean}) {
+export function CampaignWorld({campaignId,master,compact=false,expandedOverride,onExpandedChange}:{
+ campaignId:string;master:boolean;compact?:boolean;expandedOverride?:boolean;onExpandedChange?:(expanded:boolean)=>void
+}) {
  const base="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
  const [data,setData]=useState<Response>({})
  const [catalog,setCatalog]=useState<PreparationEntry[]>([])
- const [expanded,setExpanded]=useState(false)
+ const [localExpanded,setLocalExpanded]=useState(false)
+ const expanded=expandedOverride??localExpanded
+ const panelId=useId()
+ const trigger=useRef<HTMLButtonElement>(null)
+ function setExpanded(next:boolean){
+   if(onExpandedChange)onExpandedChange(next)
+   else setLocalExpanded(next)
+ }
  const [editing,setEditing]=useState<WorldRule>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState("")
@@ -74,7 +83,7 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
    }finally{writing.current=false;setBusy(false)}
  }
 
- if(!master)return data.visible?.length ? <div aria-label="Condições do mundo" className="flex flex-wrap gap-2 border-b border-border px-3 py-2 text-xs">
+ if(!master)return data.visible?.length ? <div aria-label="Condições do mundo" className={compact?"flex min-w-0 flex-wrap gap-1 text-xs":"flex flex-wrap gap-2 border-b border-border px-3 py-2 text-xs"}>
    {data.visible.map(value=><span key={value.label} className="rounded-lg border border-border px-2 py-1"><strong>{value.label}</strong> · {value.title}</span>)}
  </div>:null
 
@@ -84,15 +93,16 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
  const tables=catalog.filter(entry=>entry.kind==="table"&&entry.data.table)
  const events=[...new Set(rules.map(rule=>rule.event).filter(Boolean))]
 
- return <section aria-label="Estado do mundo" className="grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4">
+ return <section aria-label="Estado do mundo" className={compact?"min-w-0":"grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4"}>
    <div className="flex flex-wrap items-center gap-2">
-     <button type="button" className={style} aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);if(!expanded)void loadCatalog()}}>Estado do mundo</button>
-     {rules.map(rule=>{
+     <button ref={trigger} type="button" className={style} aria-expanded={expanded} aria-controls={panelId} onClick={()=>{setExpanded(!expanded);if(!expanded)void loadCatalog()}}>Estado do mundo</button>
+     {!compact&&rules.map(rule=>{
        const value=state?.values.find(item=>worldSlot(item.label)===worldSlot(rule.label))
        return value&&<span key={rule.id} className="rounded-lg border border-border px-2 py-1 text-xs"><strong>{rule.label}</strong> · {value.result.title}</span>
      })}
    </div>
-   {expanded&&<div className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3">
+   {expanded&&<div id={panelId} onKeyDown={event=>{if(compact&&event.key==="Escape"&&!event.defaultPrevented){setExpanded(false);trigger.current?.focus()}}}
+     className={compact?"absolute inset-x-3 top-full z-30 grid max-h-[65dvh] gap-3 overflow-y-auto rounded-xl border border-border bg-bg p-3 shadow-theme-lg sm:left-auto sm:w-[min(56rem,calc(100vw-1.5rem))]":"grid gap-3 rounded-xl border border-border bg-bg-subtle p-3"}>
      {data.revision===undefined&&<p className="text-sm text-textMuted">Estado do mundo indisponível.</p>}
      <label className="grid max-w-sm gap-1 text-xs">Local atual do grupo
        <Select value={state?.locationId??""} className="input-base" disabled={busy||data.revision===undefined} onChange={event=>void mutate({action:"move",locationId:event.target.value||null})}>

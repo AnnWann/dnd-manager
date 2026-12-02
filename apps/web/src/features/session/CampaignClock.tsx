@@ -1,7 +1,7 @@
 import { Select } from "../../components/ui/Select"
 import { CampaignWorld } from "./CampaignWorld"
 import { CalendarDays, Eye, EyeOff, Settings2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { apiClient } from "../../api/api-client"
 import type { PreparationEntry } from "../../shared/campaign/preparation"
@@ -11,10 +11,13 @@ type CalendarChoice = Pick<PreparationEntry, "id" | "title">
 const button = "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-medium text-textH hover:bg-bg-subtle disabled:opacity-50"
 const presets = [[10,"10 min"],[60,"1 h"],[240,"4 h"],[1440,"1 dia"],[10080,"1 semana"]] as const
 
-export function CampaignClock({ campaignId, library, master }: { campaignId: string; library: string; master: boolean }) {
+export function CampaignClock({ campaignId, library, master, compact = false }: { campaignId: string; library: string; master: boolean; compact?: boolean }) {
  const base = "/campaigns/" + encodeURIComponent(campaignId) + "/preparation"
  const [clock, setClock] = useState<Clock | null>(null)
  const [choices, setChoices] = useState<CalendarChoice[]>([])
+ const [panel,setPanel] = useState<"calendar"|"world">()
+ const calendarPanelId = useId()
+ const calendarTrigger = useRef<HTMLButtonElement>(null)
  const [configure, setConfigure] = useState(false)
  const [choicesLoaded, setChoicesLoaded] = useState(false)
  const [calendarId, setCalendarId] = useState("")
@@ -89,7 +92,17 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
 
  const advance = (amount: number) => update({ action: "advance", id: clock?.id, revision: clock?.revision, minutes: amount })
 
- return <>{(master||clock)&&<section aria-label="Calendário principal" className="sticky top-0 z-20 grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4">
+ return <div className={compact?"flex min-w-0 flex-wrap items-center gap-2 empty:hidden":undefined}>
+ {compact && (master || clock) && (master
+   ? <button ref={calendarTrigger} type="button" className={button+" max-w-full"} aria-expanded={panel==="calendar"} aria-controls={calendarPanelId}
+       onClick={()=>setPanel(panel==="calendar"?undefined:"calendar")}>
+       <CalendarDays size={16} className="shrink-0 text-accent" aria-hidden="true" />
+       <span className="truncate">{clock?.date??"Calendário"}</span>
+     </button>
+   : <span className="flex min-w-0 items-center gap-2 text-xs text-textH"><CalendarDays size={16} className="shrink-0 text-accent" aria-hidden="true"/>{clock?.date}</span>)}
+ {(master||clock)&&(!compact||panel==="calendar")&&<section id={calendarPanelId} aria-label="Calendário principal"
+   onKeyDown={event=>{if(compact&&event.key==="Escape"&&!event.defaultPrevented){setPanel(undefined);calendarTrigger.current?.focus()}}}
+   className={compact?"absolute inset-x-3 top-full z-30 grid max-h-[65dvh] gap-2 overflow-y-auto rounded-xl border border-border bg-bg p-3 shadow-theme-lg sm:left-auto sm:w-[min(40rem,calc(100vw-1.5rem))]":"sticky top-0 z-20 grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4"}>
    <div className="flex flex-wrap items-center justify-between gap-2">
      <div className="flex min-w-0 items-center gap-2 text-sm">
        <CalendarDays size={17} className="shrink-0 text-accent" aria-hidden="true" />
@@ -133,5 +146,6 @@ export function CampaignClock({ campaignId, library, master }: { campaignId: str
      </form>}
    </div>}
    {error&&<p role="alert" className="text-xs text-danger">{error}</p>}
- </section>}<CampaignWorld campaignId={campaignId} master={master} /></>
+ </section>}<CampaignWorld campaignId={campaignId} master={master} compact={compact}
+   expandedOverride={compact?panel==="world":undefined} onExpandedChange={compact?next=>setPanel(next?"world":undefined):undefined} /></div>
 }
