@@ -1,6 +1,6 @@
-import type { PreparationTable, PreparationTableRow, TableRollResult } from "./preparation.js"
+import type { PreparationTable, PreparationTableRow, TableRollResult, TableHex } from "./preparation.js"
 
-export type WorldCell = { rowId: string; q: number; r: number }
+export type WorldCell = TableHex
 export type WorldRule = {
  id: string
  label: string
@@ -33,9 +33,9 @@ export function effectiveWorldRules(rules: WorldRule[], locationId: string | nul
  return [...bySlot.values()]
 }
 
-export function worldNeighbors(table: PreparationTable, cells: WorldCell[], previous?: WorldValue): PreparationTableRow[] {
- const current = previous && table.rows.find(row =>
-   row.id === previous.result.rowId || worldSlot(row.title) === worldSlot(previous.result.title))
+export function worldNeighbors(table: PreparationTable, cells: WorldCell[], previous?: { result: Pick<TableRollResult,"rowId"|"title"> }): PreparationTableRow[] {
+ const current = previous && (table.rows.find(row=>row.id===previous.result.rowId) ??
+   table.rows.find(row=>worldSlot(row.title)===worldSlot(previous.result.title)))
  const origin = cells.find(cell => cell.rowId === current?.id)
  if (!origin) return table.rows
  const eligible = new Set(cells.filter(cell => {
@@ -48,4 +48,17 @@ export function worldNeighbors(table: PreparationTable, cells: WorldCell[], prev
 export function defaultWorldCells(table: PreparationTable): WorldCell[] {
  const width = Math.ceil(Math.sqrt(table.rows.length))
  return table.rows.map((row, index) => ({ rowId: row.id, q: index % width, r: Math.floor(index / width) }))
+}
+
+export const hexDirections = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]] as const
+
+export function freeHexNeighbors(cells: WorldCell[], origin: Pick<WorldCell,"q"|"r">) {
+ return hexDirections.map(([q,r])=>({q:origin.q+q,r:origin.r+r}))
+   .filter(point=>Math.abs(point.q)<=99&&Math.abs(point.r)<=99&&!cells.some(cell=>cell.q===point.q&&cell.r===point.r))
+}
+
+export function tableWorldLayout(table: PreparationTable, rule: Pick<WorldRule,"mode"|"cells">) {
+ if (table.format === "hive") return table.cells ?? []
+ if (table.format === "weighted") return null
+ return rule.mode === "hive" ? rule.cells : null
 }

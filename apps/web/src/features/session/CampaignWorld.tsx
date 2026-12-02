@@ -1,9 +1,10 @@
+import { PreparationHive } from "../../components/ui/PreparationHive"
 import { Select } from "../../components/ui/Select"
 import { useEffect, useRef, useState } from "react"
 import { apiClient } from "../../api/api-client"
 import { MarkdownText } from "../../components/ui/MarkdownText"
 import type { PreparationEntry } from "../../shared/campaign/preparation"
-import { defaultWorldCells, effectiveWorldRules, worldNeighbors, worldSlot, type WorldRule, type WorldState } from "../../shared/campaign/preparationWorld"
+import { effectiveWorldRules, tableWorldLayout, worldNeighbors, worldSlot, type WorldRule, type WorldState } from "../../shared/campaign/preparationWorld"
 
 type PublicCondition = { label: string; title: string }
 type Response = { state?: WorldState; revision?: number; minute?: number | null; visible?: PublicCondition[] }
@@ -81,12 +82,7 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
  const rules=state?effectiveWorldRules(state.rules,state.locationId):[]
  const locations=catalog.filter(entry=>entry.kind==="location")
  const tables=catalog.filter(entry=>entry.kind==="table"&&entry.data.table)
- const selectedTable=tables.find(entry=>entry.id===editing?.tableId)?.data.table
  const events=[...new Set(rules.map(rule=>rule.event).filter(Boolean))]
- function edit(rule:WorldRule){
-   const table=tables.find(entry=>entry.id===rule.tableId)?.data.table
-   setEditing({...rule,cells:table?defaultWorldCells(table).map(cell=>rule.cells.find(saved=>saved.rowId===cell.rowId)??cell):[]})
- }
 
  return <section aria-label="Estado do mundo" className="grid gap-2 border-b border-border bg-bg px-3 py-2 sm:px-4">
    <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +105,8 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
        {rules.map(rule=>{
          const value=state?.values.find(item=>worldSlot(item.label)===worldSlot(rule.label))
          const table=tables.find(entry=>entry.id===rule.tableId)?.data.table
-         const neighbors=table&&rule.mode==="hive"?worldNeighbors(table,rule.cells,value):[]
+         const cells=table?tableWorldLayout(table,rule):null
+         const neighbors=table&&cells?worldNeighbors(table,cells,value):[]
          const next=rule.interval&&data.minute!=null?rule.interval-data.minute%rule.interval:null
          return <article key={rule.id} className="grid content-start gap-2 rounded-xl border border-border bg-bg p-3">
            <h3 className="text-sm font-semibold text-textH">{rule.label} <span className="text-xs font-normal text-textMuted">· {rule.shared?"Compartilhado":"Privado"}</span></h3>
@@ -117,9 +114,9 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
            {value&&[value.result,value.result.nested].flatMap(result=>result?[<div key={result.tableId} className="text-xs">{result!==value.result&&<strong>{result.title}</strong>}<MarkdownText text={result.body}/></div>]:[])}
            {value?.minute!=null&&data.minute!=null&&<p className="text-xs text-textMuted">Atualizado há {Math.max(0,data.minute-value.minute)} min de jogo</p>}
            {next!==null&&<p className="text-xs text-textMuted">Próxima rolagem em {next} min de jogo</p>}
-           {table&&rule.mode==="hive"&&<details>
+           {table&&cells&&<details>
              <summary className="cursor-pointer text-xs">Colmeia e transições</summary>
-             <HiveCells rule={rule} rows={table.rows} reachable={neighbors.map(row=>row.id)}
+             <PreparationHive cells={cells} rows={table.rows} highlight={neighbors.map(row=>row.id)}
                activeId={value?.result.rowId} disabled={busy} onChoose={rowId=>void mutate({action:"roll",id:rule.id,rowId})}/>
            </details>}
            <button type="button" className={style+" justify-self-start"} disabled={busy} onClick={()=>void mutate({action:"roll",id:rule.id})}>Rolar agora</button>
@@ -138,7 +135,7 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
          <p className="text-xs text-textMuted">Uma regra de local com o mesmo nome substitui a regra geral enquanto o grupo estiver lá.</p>
          {state?.rules.map(rule=><div key={rule.id} className="flex flex-wrap items-center gap-2 text-xs">
            <span className="flex-1">{rule.label} · {rule.locationId ? locations.find(entry=>entry.id===rule.locationId)?.title??"Local indisponível" : "Regra geral"}</span>
-           <button className={style} type="button" onClick={()=>edit(rule)} disabled={busy}>Editar</button>
+           <button className={style} type="button" onClick={()=>setEditing(rule)} disabled={busy}>Editar</button>
            <button className={style+" text-danger"} type="button" disabled={busy} onClick={()=>{if(window.confirm("Remover esta regra de estado?")){if(editing?.id===rule.id)setEditing(undefined);void mutate({action:"remove",id:rule.id})}}}>Remover</button>
          </div>)}
          <button type="button" className={style+" justify-self-start"} disabled={busy||!tables.length} onClick={()=>setEditing(newRule())}>Nova regra</button>
@@ -152,25 +149,13 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
              <label className="grid gap-1 text-xs">Região<Select className="input-base" value={editing.locationId??""} onChange={e=>setEditing({...editing,locationId:e.target.value||null})}>
                <option value="">Regra geral</option>{locations.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
              </Select></label>
-             <label className="grid gap-1 text-xs">Tabela<Select className="input-base" required value={editing.tableId} onChange={e=>{
-               const table=tables.find(entry=>entry.id===e.target.value)?.data.table
-               setEditing({...editing,tableId:e.target.value,cells:table?defaultWorldCells(table):[]})
-             }}><option value="">Escolha uma tabela</option>{tables.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}</Select></label>
-             <label className="grid gap-1 text-xs">Transição<Select className="input-base" value={editing.mode} onChange={e=>setEditing({...editing,mode:e.target.value as WorldRule["mode"]})}><option value="table">Tabela simples</option><option value="hive">Colmeia hexagonal</option></Select></label>
+             <label className="grid gap-1 text-xs">Tabela<Select className="input-base" required value={editing.tableId} onChange={e=>setEditing({...editing,tableId:e.target.value})}><option value="">Escolha uma tabela</option>{tables.map(entry=><option key={entry.id} value={entry.id}>{entry.title}{entry.data.table?.format==="hive"?" · Hexagonal":""}</option>)}</Select></label>
              <label className="grid gap-1 text-xs">Intervalo em minutos (0 para desativar)<input className="input-base" type="number" min={0} max={5256000} step={1} required value={editing.interval} onChange={e=>setEditing({...editing,interval:Number(e.target.value)})}/></label>
              <label className="grid gap-1 text-xs">Evento do calendário ou gatilho manual<input className="input-base" maxLength={80} value={editing.event} onChange={e=>setEditing({...editing,event:e.target.value})}/></label>
            </div>
            <label className="flex gap-2 text-xs"><input type="checkbox" checked={editing.onEntry} onChange={e=>setEditing({...editing,onEntry:e.target.checked})}/> Rolar ao mudar de local</label>
            <label className="flex gap-2 text-xs"><input type="checkbox" checked={editing.shared} onChange={e=>setEditing({...editing,shared:e.target.checked})}/> Mostrar o resultado aos jogadores</label>
-           {editing.mode==="hive"&&selectedTable&&<details className="text-xs"><summary className="cursor-pointer">Posição dos resultados na colmeia</summary>
-             <div className="mt-2 grid max-h-72 gap-1 overflow-y-auto">{defaultWorldCells(selectedTable).map(cell=>{
-               const saved=editing.cells.find(value=>value.rowId===cell.rowId)??cell
-               return <div key={cell.rowId} className="flex flex-wrap items-center gap-2">
-                 <strong className="min-w-32">{selectedTable.rows.find(row=>row.id===cell.rowId)?.title}</strong>
-                 {(["q","r"] as const).map(axis=><label key={axis} className="flex items-center gap-1">{axis}<input className="input-base w-20" type="number" step={1} min={-99} max={99} value={saved[axis]} onChange={e=>setEditing({...editing,cells:[...editing.cells.filter(value=>value.rowId!==cell.rowId),{...saved,[axis]:Number(e.target.value)}]})}/></label>)}
-               </div>
-             })}</div>
-           </details>}
+
            <div className="flex gap-2"><button className={style+" bg-accentBg text-accent"} type="submit" disabled={busy}>Salvar regra</button><button className={style} type="button" onClick={()=>setEditing(undefined)}>Cancelar</button></div>
          </form>}
        </div>
@@ -180,34 +165,3 @@ export function CampaignWorld({campaignId,master}:{campaignId:string;master:bool
  </section>
 }
 
-function HiveCells({rule,rows,reachable,activeId,disabled,onChoose}:{
- rule:WorldRule
- rows:Array<{id:string;title:string}>
- reachable:string[]
- activeId?:string
- disabled:boolean
- onChoose:(id:string)=>void
-}){
- const positioned=rule.cells.flatMap(cell=>{
-   const row=rows.find(candidate=>candidate.id===cell.rowId)
-   return row?[{...row,x:cell.q+cell.r/2,y:cell.r}]:[]
- })
- if(!positioned.length)return <p className="mt-2 text-xs text-textMuted">Configure as células da colmeia.</p>
- const left=Math.min(...positioned.map(cell=>cell.x))
- const top=Math.min(...positioned.map(cell=>cell.y))
- const width=(Math.max(...positioned.map(cell=>cell.x))-left)*82+84
- const height=(Math.max(...positioned.map(cell=>cell.y))-top)*58+78
- return <div className="mt-2 max-h-72 overflow-auto rounded-lg bg-bg-subtle">
-   <div className="relative" style={{width,height}}>
-     {positioned.map(cell=>{
-       const current=cell.id===activeId
-       const neighbor=reachable.includes(cell.id)
-       return <button key={cell.id} type="button" disabled={disabled}
-         className={"absolute grid h-[76px] w-[80px] place-items-center px-2 text-center text-[10px] font-medium leading-tight hover:brightness-125 focus-visible:brightness-150 "+(current?"bg-accent text-bg":neighbor?"bg-accentBg text-accent":"bg-bg text-textMuted")}
-         style={{left:(cell.x-left)*82,top:(cell.y-top)*58,clipPath:"polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)"}}
-         aria-current={current?"true":undefined} aria-label={cell.title+(current?", estado atual":neighbor?", transição possível":"")}
-         title={cell.title} onClick={()=>onChoose(cell.id)}><span className="line-clamp-3 break-words">{cell.title}</span></button>
-     })}
-   </div>
- </div>
-}
