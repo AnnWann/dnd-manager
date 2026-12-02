@@ -1,4 +1,4 @@
-import { KeyRound, LogOut } from "lucide-react"
+import { KeyRound, LogOut, PackageOpen } from "lucide-react"
 import { Suspense, useState } from "react"
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom"
 
@@ -65,6 +65,12 @@ export function UserDashboardView() {
       icon: <IconCastle />,
       active: location.pathname.startsWith("/user/campaigns"),
       onClick: () => navigate("/user/campaigns"),
+    },
+    {
+      label: "Pacotes de regras",
+      icon: <PackageOpen />,
+      active: location.pathname.startsWith("/user/rule-packages"),
+      onClick: () => navigate("/user/rule-packages"),
     },
     {
       label: "Alterar senha",

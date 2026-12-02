@@ -32,6 +32,7 @@
     "build:game-core-runtime": "node scripts/build-game-core-runtime.mjs",
     "pretest:shared": "npm run build:game-core-runtime",
     "test:shared": "node --test packages/game-core/tests/*.test.mjs packages/session-protocol/tests/*.test.mjs packages/session-client/tests/*.test.mjs",
+    "test:rule-packages": "node --experimental-transform-types --test apps/web/tests/rule-packages.test.mjs",
     "build:app-web": "npm run --workspace @dnd-manager/web build",
     "typecheck:app-session-server": "npm run --workspace @dnd-manager/session-server-app typecheck",
     "audit:workspace-imports": "node scripts/audit-workspace-imports.mjs"

@@ -15,6 +15,7 @@ import { sessionPath } from "./lib/campaignRoutes"
 
 const UserDashboardView = lazy(() => import("./views/user/UserDashboardView").then((module) => ({ default: module.UserDashboardView })))
 const UserCharactersTab = lazy(() => import("./views/user/UserCharactersTab").then((module) => ({ default: module.UserCharactersTab })))
+const RulePackagesView = lazy(() => import("./features/rule-packages/RulePackagesView").then((module) => ({ default: module.RulePackagesView })))
 const UserCharacterCreateView = lazy(() => import("./views/user/UserCharacterCreateView").then((module) => ({ default: module.UserCharacterCreateView })))
 const UserCharacterLevelUpView = lazy(() => import("./views/user/UserCharacterLevelUpView").then((module) => ({ default: module.UserCharacterLevelUpView })))
 const UserCharacterAddSpellsView = lazy(() => import("./views/user/UserCharacterAddSpellsView").then((module) => ({ default: module.UserCharacterAddSpellsView })))
@@ -62,6 +63,9 @@ export function AppRouter() {
         >
           <Route index element={<Navigate to="characters" replace />} />
           <Route path="characters" element={<UserCharactersTab />} />
+          <Route path="rule-packages" element={<RulePackagesView />} />
+          <Route path="rule-packages/:packageId" element={<RulePackagesView />} />
+          <Route path="rule-packages/:packageId/:section" element={<RulePackagesView />} />
 
           <Route element={<UserMagicRouteBoundary />}>
             <Route path="campaigns" element={<UserCampaignsRouteView />} />
