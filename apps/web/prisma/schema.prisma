@@ -192,6 +192,7 @@ model Campaign {
   ownerId String
   owner   User   @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
+  preparationClock CampaignPreparationClock?
   preparationRuns CampaignPreparationRun[]
   preparationProposals CampaignPreparationProposal[]
   preparationAgents CampaignPreparationAgent[]
@@ -387,6 +388,17 @@ model CampaignItemCompendium {
   @@map("campaign_item_compendium")
 }
 
+model CampaignPreparationClock {
+  campaignId String @id
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  calendarId String
+  calendar CampaignPreparationEntry @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  shared Boolean @default(false)
+
+  @@index([calendarId])
+  @@map("campaign_preparation_clock")
+}
+
 model CampaignPreparationEntry {
   id String @id @default(uuid())
   campaignId String
@@ -402,6 +414,7 @@ model CampaignPreparationEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   versions CampaignPreparationVersion[]
+  clocks CampaignPreparationClock[]
   @@index([campaignId, archived, kind])
   @@map("campaign_preparation_entry")
 }
