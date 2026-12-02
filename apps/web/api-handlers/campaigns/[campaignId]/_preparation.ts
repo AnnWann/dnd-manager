@@ -11,7 +11,7 @@ export async function GET(request:Request,context?:Context){
  try{const {campaignId,userId}=await contextFor(request,context);const id=new URL(request.url).searchParams.get("history");return jsonResponse(id?{versions:await preparationHistory(campaignId,userId,id)}:{entries:await listPreparation(campaignId,userId)})}catch(error){return handleApiError(error)}
 }
 export async function POST(request:Request,context?:Context){
- try{const {campaignId,userId}=await contextFor(request,context);const body=await readJsonObject(request);if(body.action==="rollTable"){if(typeof body.id!=="string")throw new ApiError(400,"ID_REQUIRED","Informe a tabela.");return jsonResponse({result:await rollPreparationTable(campaignId,userId,body.id)})}return jsonResponse({entry:await savePreparation(campaignId,userId,body)})}catch(error){return handleApiError(error)}
+ try{const {campaignId,userId}=await contextFor(request,context);const body=await readJsonObject(request);if(body.action==="rollTable"){if(typeof body.id!=="string")throw new ApiError(400,"ID_REQUIRED","Informe a tabela.");return jsonResponse({result:await rollPreparationTable(campaignId,userId,body.id,typeof body.fromRowId==="string"?body.fromRowId:undefined)})}return jsonResponse({entry:await savePreparation(campaignId,userId,body)})}catch(error){return handleApiError(error)}
 }
 export async function PATCH(request:Request,context?:Context){
  try{const {campaignId,userId}=await contextFor(request,context);const body=await readJsonObject(request);if(typeof body.id!=="string"||typeof body.revision!=="number")throw new ApiError(400,"ID_REQUIRED","Informe o registro.");if(body.action==="setArchived"){

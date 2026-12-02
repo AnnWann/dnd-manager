@@ -1,3 +1,4 @@
+import {worldNeighbors} from "../src/shared/campaign/preparationWorld.js"
 import type { Prisma } from "../generated/prisma/client.js"
 import { prisma } from "./prisma.js"
 import { ApiError } from "./api.js"
@@ -77,18 +78,23 @@ export async function preparationHistory(campaignId:string,userId:string,id:stri
  return prisma.campaignPreparationVersion.findMany({where:{entryId:id,entry:{campaignId}},orderBy:{revision:"desc"},take:100})
 }
 
-export async function rollPreparationTable(campaignId:string,userId:string,id:string):Promise<TableRollResult>{
+export async function rollPreparationTable(campaignId:string,userId:string,id:string,fromRowId?:string):Promise<TableRollResult>{
  await requirePreparationAccess(campaignId,userId)
- return rollPreparationTableInTransaction(prisma,campaignId,id)
+ return rollPreparationTableInTransaction(prisma,campaignId,id,undefined,fromRowId)
 }
 
-export async function rollPreparationTableInTransaction(tx:Prisma.TransactionClient,campaignId:string,id:string,eligible?:Set<string>):Promise<TableRollResult>{
+export async function rollPreparationTableInTransaction(tx:Prisma.TransactionClient,campaignId:string,id:string,eligible?:Set<string>,fromRowId?:string):Promise<TableRollResult>{
  async function roll(tableId:string,visited:Set<string>):Promise<TableRollResult>{
   if(visited.has(tableId)||visited.size>=8)throw new ApiError(400,"TABLE_RECURSION","Ciclo de tabelas ou limite de oito níveis atingido.")
   const entry=await prisma.campaignPreparationEntry.findFirst({where:{id:tableId,campaignId,kind:"table",archived:false}})
   const table=entry&&parsePreparationInput(entry)?.data.table
   if(!entry||!table)throw new ApiError(404,"TABLE_NOT_FOUND","Tabela indisponível ou sem resultados configurados.")
-  const options=eligible&&visited.size===0?{rows:table.rows.filter(row=>eligible.has(row.id))}:table
+  let allowed=visited.size===0?eligible:undefined
+  if(visited.size===0&&fromRowId&&table.format==="hive"){
+   if(!table.rows.some(row=>row.id===fromRowId))throw new ApiError(400,"INVALID_HIVE_CELL","Hexágono indisponível.")
+   allowed=new Set(worldNeighbors(table,table.cells??[],{result:{rowId:fromRowId,title:""}}).map(row=>row.id))
+  }
+  const options=allowed?{rows:table.rows.filter(row=>allowed.has(row.id))}:table
   const totalWeight=options.rows.reduce((sum,row)=>sum+row.weight,0)
   if(!totalWeight)throw new ApiError(400,"INVALID_TABLE","Nenhum resultado disponível para a transição.")
   const value=randomInt(1,totalWeight+1)

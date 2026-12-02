@@ -20,7 +20,8 @@ export type SessionBlockKind=typeof SESSION_BLOCK_KINDS[number]
 export type SessionBlock={id:string;kind:SessionBlockKind;title:string;body:string;referenceId?:string;optional:boolean}
 export type PreparedSession={summary:string;blocks:SessionBlock[]}
 export type PreparationTableRow={id:string;weight:number;title:string;body:string;referenceId?:string;rollReference:boolean}
-export type PreparationTable={rows:PreparationTableRow[]}
+export type TableHex={rowId:string;q:number;r:number}
+export type PreparationTable={rows:PreparationTableRow[];format?:"weighted"|"hive";cells?:TableHex[]}
 export type TableRollResult={tableId:string;tableTitle:string;rowId:string;roll:number;totalWeight:number;title:string;body:string;referenceId?:string;referenceTitle?:string;nested?:TableRollResult}
 export type PlotObjective={id:string;title:string;actorId?:string;status:"pending"|"achieved"|"failed";consequence:string}
 export type NarrativeClock={id:string;title:string;segments:number;filled:number;trigger:string;consequence:string}
@@ -84,7 +85,19 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
    if(!r||typeof r!=="object"||typeof r.id!=="string"||!r.id||r.id.length>100||ids.has(r.id)||!Number.isInteger(r.weight)||r.weight<1||r.weight>10000||typeof r.title!=="string"||!r.title.trim()||r.title.length>200||typeof r.body!=="string"||r.body.length>10000||typeof r.rollReference!=="boolean"||(r.referenceId!==undefined&&(typeof r.referenceId!=="string"||!r.referenceId||r.referenceId.length>100))||(r.rollReference&&!r.referenceId))return null
    ids.add(r.id);rows.push({id:r.id,weight:r.weight,title:r.title.trim(),body:r.body,rollReference:r.rollReference,...(r.referenceId?{referenceId:r.referenceId}:{})})
   }
-  table={rows}
+  if(t.format!==undefined&&t.format!=="weighted"&&t.format!=="hive")return null
+  if(t.format==="hive"){
+   if(!Array.isArray(t.cells)||t.cells.length!==rows.length)return null
+   const placed=new Set<string>(),positions=new Set<string>()
+   const cells:TableHex[]=[]
+   for(const cell of t.cells){
+    if(!cell||!ids.has(cell.rowId)||placed.has(cell.rowId)||!Number.isSafeInteger(cell.q)||!Number.isSafeInteger(cell.r)||Math.abs(cell.q)>99||Math.abs(cell.r)>99)return null
+    const position=cell.q+":"+cell.r
+    if(positions.has(position))return null
+    placed.add(cell.rowId);positions.add(position);cells.push({rowId:cell.rowId,q:cell.q,r:cell.r})
+   }
+   table={rows,format:"hive",cells}
+  }else table={rows,...(t.format==="weighted"?{format:"weighted" as const}:{})}
  }
  let plot:PreparedPlot|undefined
  if(d.plot!==undefined){

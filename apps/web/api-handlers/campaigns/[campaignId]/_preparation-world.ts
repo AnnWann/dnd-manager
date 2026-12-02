@@ -39,7 +39,7 @@ export async function PATCH(request: Request, context?: Context) {
        if (typeof input.tableId !== "string") throw new ApiError(400, "INVALID_TABLE", "Selecione uma tabela.")
        const table = await worldTable(tx, campaignId, input.tableId)
        if (!table) throw new ApiError(400, "INVALID_TABLE", "Selecione uma tabela ativa e configurada.")
-       const rule = parseWorldRule(input, table)
+       const rule = parseWorldRule(input, state.rules.find(rule=>rule.id===input.id))
        if (rule.locationId !== null && !await tx.campaignPreparationEntry.findFirst({
          where: { id: rule.locationId, campaignId, kind: "location", archived: false }, select: { id: true },
        })) throw new ApiError(400, "INVALID_LOCATION", "Selecione um local ativo.")
