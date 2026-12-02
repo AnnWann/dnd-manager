@@ -1,3 +1,4 @@
+import { advanceWorldTime } from "../../../server/preparationWorld.js"
 import { ApiError, handleApiError, jsonResponse, readJsonObject } from "../../../server/api.js"
 import { prisma } from "../../../server/prisma.js"
 import { requireSession } from "../../../server/session.js"
@@ -7,7 +8,7 @@ import { advanceCalendar, formatCalendarDate, parseCampaignCalendar } from "../.
 
 type Context = { params?: Promise<{ campaignId?: string }> }
 
-async function access(request: Request, context?: Context) {
+export async function access(request: Request, context?: Context) {
  const { user } = await requireSession(request)
  const campaignId = (await context?.params)?.campaignId
  if (!campaignId) throw new ApiError(400, "CAMPAIGN_REQUIRED", "Informe a campanha.")
@@ -79,9 +80,13 @@ export async function PATCH(request: Request, context?: Context) {
          : null
        const record = entry && parsePreparationInput(entry)
        if (!record?.data.calendar) throw new ApiError(409, "CALENDAR_CONFLICT", "O calendário mudou. Atualize antes de tentar novamente.")
-       try { record.data.calendar = advanceCalendar(record.data.calendar, minutes).calendar }
+       const before = record.data.calendar.currentMinute
+       let advanced: ReturnType<typeof advanceCalendar>
+       try { advanced = advanceCalendar(record.data.calendar, minutes) }
        catch { throw new ApiError(400, "INVALID_TIME", "Avanço de tempo inválido.") }
+       record.data.calendar = advanced.calendar
        await savePreparationInTransaction(tx, campaignId, userId, record, id, revision)
+       await advanceWorldTime(tx,campaignId,id,before,advanced.calendar.currentMinute,advanced.crossed)
      })
    } else {
      throw new ApiError(400, "INVALID_ACTION", "Ação inválida.")

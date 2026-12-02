@@ -79,18 +79,24 @@ export async function preparationHistory(campaignId:string,userId:string,id:stri
 
 export async function rollPreparationTable(campaignId:string,userId:string,id:string):Promise<TableRollResult>{
  await requirePreparationAccess(campaignId,userId)
+ return rollPreparationTableInTransaction(prisma,campaignId,id)
+}
+
+export async function rollPreparationTableInTransaction(tx:Prisma.TransactionClient,campaignId:string,id:string,eligible?:Set<string>):Promise<TableRollResult>{
  async function roll(tableId:string,visited:Set<string>):Promise<TableRollResult>{
   if(visited.has(tableId)||visited.size>=8)throw new ApiError(400,"TABLE_RECURSION","Ciclo de tabelas ou limite de oito níveis atingido.")
   const entry=await prisma.campaignPreparationEntry.findFirst({where:{id:tableId,campaignId,kind:"table",archived:false}})
   const table=entry&&parsePreparationInput(entry)?.data.table
   if(!entry||!table)throw new ApiError(404,"TABLE_NOT_FOUND","Tabela indisponível ou sem resultados configurados.")
-  const totalWeight=table.rows.reduce((sum,row)=>sum+row.weight,0)
+  const options=eligible&&visited.size===0?{rows:table.rows.filter(row=>eligible.has(row.id))}:table
+  const totalWeight=options.rows.reduce((sum,row)=>sum+row.weight,0)
+  if(!totalWeight)throw new ApiError(400,"INVALID_TABLE","Nenhum resultado disponível para a transição.")
   const value=randomInt(1,totalWeight+1)
-  const row=selectTableRow(table,value)
+  const row=selectTableRow(options,value)
   if(!row)throw new ApiError(400,"INVALID_TABLE","Resultado inválido.")
   const result:TableRollResult={tableId,tableTitle:entry.title,rowId:row.id,roll:value,totalWeight,title:row.title,body:row.body}
   if(row.referenceId){
-   const target=await prisma.campaignPreparationEntry.findFirst({where:{id:row.referenceId,campaignId,archived:false},select:{id:true,title:true}})
+   const target=await tx.campaignPreparationEntry.findFirst({where:{id:row.referenceId,campaignId,archived:false},select:{id:true,title:true}})
    if(!target)throw new ApiError(404,"TABLE_REFERENCE_MISSING","O resultado referencia um registro indisponível.")
    result.referenceId=target.id;result.referenceTitle=target.title
    if(row.rollReference)result.nested=await roll(target.id,new Set([...visited,tableId]))

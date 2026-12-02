@@ -193,6 +193,7 @@ model Campaign {
   owner   User   @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   preparationClock CampaignPreparationClock?
+  preparationWorld CampaignPreparationWorld?
   preparationRuns CampaignPreparationRun[]
   preparationProposals CampaignPreparationProposal[]
   preparationAgents CampaignPreparationAgent[]
@@ -386,6 +387,15 @@ model CampaignItemCompendium {
   @@index([campaignId, visibility], map: "campaign_item_compendium_campaign_visibility_idx")
   @@index([createdById], map: "campaign_item_compendium_created_by_idx")
   @@map("campaign_item_compendium")
+}
+
+model CampaignPreparationWorld {
+  campaignId String @id
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  revision Int @default(1)
+  state Json
+
+  @@map("campaign_preparation_world")
 }
 
 model CampaignPreparationClock {
