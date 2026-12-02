@@ -50,6 +50,28 @@ export async function savePreparationInTransaction(tx:Prisma.TransactionClient,c
   await tx.campaignPreparationVersion.create({data:{entryId:saved.id,revision:saved.revision,snapshot:input,actorId:userId}})
   return saved
 }
+export async function setPreparationArchived(campaignId:string,userId:string,id:string,revision:number,archived:boolean){
+ await requirePreparationAccess(campaignId,userId)
+ if(!Number.isSafeInteger(revision)||revision<1)throw new ApiError(400,"REVISION_REQUIRED","Informe a revisão.")
+ return prisma.$transaction(async tx=>{
+   const current=await tx.campaignPreparationEntry.findFirst({where:{id,campaignId}})
+   if(!current)throw new ApiError(404,"NOT_FOUND","Registro não encontrado.")
+   if(current.revision!==revision)throw new ApiError(409,"REVISION_CONFLICT","O registro mudou. Recarregue antes de arquivar ou restaurar.")
+   if(current.archived===archived)return current
+
+   const updated=await tx.campaignPreparationEntry.updateMany({
+     where:{id,campaignId,revision},
+     data:{archived,updatedById:userId,revision:{increment:1}},
+   })
+   if(!updated.count)throw new ApiError(409,"REVISION_CONFLICT","O registro mudou. Recarregue antes de arquivar ou restaurar.")
+   const saved=await tx.campaignPreparationEntry.findUniqueOrThrow({where:{id}})
+   const {kind,title,body,data}=saved
+   await tx.campaignPreparationVersion.create({
+     data:{entryId:id,revision:saved.revision,actorId:userId,snapshot:{kind,title,body,data,archived}},
+   })
+   return saved
+ })
+}
 export async function preparationHistory(campaignId:string,userId:string,id:string){
  await requirePreparationAccess(campaignId,userId)
  return prisma.campaignPreparationVersion.findMany({where:{entryId:id,entry:{campaignId}},orderBy:{revision:"desc"},take:100})

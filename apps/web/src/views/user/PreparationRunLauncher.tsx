@@ -5,6 +5,10 @@ import type {PreparationEntry} from "../../shared/campaign/preparation"
 import type {PreparationRun} from "../../shared/campaign/preparationRuns"
 type Summary=Pick<PreparationRun,"id"|"status"|"createdAt"|"planRevision">
 export function PreparationRunLauncher({campaignId,entry}:{campaignId:string;entry:PreparationEntry}){
+ if(entry.kind!=="session"||!entry.data.sessionPlan)return null
+ return <SessionRunLauncher campaignId={campaignId} entry={entry}/>
+}
+function SessionRunLauncher({campaignId,entry}:{campaignId:string;entry:PreparationEntry}){
  const navigate=useNavigate()
  const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation/runs"
  const location=useLocation()
