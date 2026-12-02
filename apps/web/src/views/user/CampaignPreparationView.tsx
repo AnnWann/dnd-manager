@@ -1,3 +1,4 @@
+import { PreparationShieldHome } from "./PreparationShieldHome"
 import { Archive, ArrowLeft, BookOpen, CalendarDays, ChevronRight, Compass, FileText, Flag, FolderOpen, Gem, LayoutGrid, MapPin, Pencil, Plus, RefreshCw, Search, Swords, Users, X } from "lucide-react"
 import { DungeonEditor, DungeonRead } from "./PreparationDungeon"
 import { CalendarEditor, CalendarRead } from "./PreparationCalendar"
@@ -11,7 +12,7 @@ import { WorldFieldsEditor, WorldFieldsRead } from "./PreparationWorldFields"
 import { PreparationProposals } from "./PreparationProposals"
 import { PreparationAgents } from "./PreparationAgents"
 import {useEffect,useState} from "react"
-import {Link,useParams} from "react-router-dom"
+import {Link,useParams,useSearchParams} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {PREPARATION_KINDS,PREPARATION_LABELS,type PreparationEntry,type PreparationInput,type PreparationKind} from "../../shared/campaign/preparation"
@@ -32,7 +33,10 @@ const secondary = action + " border border-border text-textH hover:bg-bg-subtle"
 const blank=(kind:PreparationKind):PreparationInput=>({kind,title:"",body:"",data:{tags:[],links:[]},archived:false})
 export function CampaignPreparationView(){
  const {campaignId=""}=useParams()
- return <Workspace key={campaignId} campaignId={campaignId}/>
+ const [params]=useSearchParams()
+ return params.get("view")==="library"
+   ? <Workspace key={campaignId} campaignId={campaignId}/>
+   : <PreparationShieldHome key={campaignId} campaignId={campaignId}/>
 }
 function Workspace({campaignId}:{campaignId:string}){
  const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
@@ -72,8 +76,8 @@ function Workspace({campaignId}:{campaignId:string}){
  return <div className="mx-auto grid w-full min-w-0 max-w-[1600px] gap-5 pb-6">
    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
      <div className="min-w-0">
-       <Link to="/user/campaigns" className="mb-3 inline-flex items-center gap-1.5 text-sm text-textMuted hover:text-accent"><ArrowLeft size={15} /> Campanhas</Link>
-       <h1 className="text-3xl font-semibold tracking-tight text-textH sm:text-4xl">Central do Mestre</h1>
+       <Link to="?" className="mb-3 inline-flex items-center gap-1.5 text-sm text-textMuted hover:text-accent"><ArrowLeft size={15} /> Escudo do Mestre</Link>
+       <h1 className="text-3xl font-semibold tracking-tight text-textH sm:text-4xl">Biblioteca</h1>
        <p className="mt-1.5 text-sm text-textMuted">Preparação privada da campanha</p>
      </div>
      <div className="flex flex-wrap gap-2"><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={create} disabled={saving}><Plus size={17} /> Novo registro</button></div>

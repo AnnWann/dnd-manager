@@ -1,4 +1,5 @@
-import {useEffect,useState} from "react"
+import { ArrowLeft, BookOpen, ChevronRight, Compass, Dice5, FileText, MapPin, Pin, RefreshCw, ScrollText, Swords, Wrench, X } from "lucide-react"
+import {useEffect,useRef,useState} from "react"
 import {Link,useParams,useLocation} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
@@ -10,6 +11,16 @@ import {CalendarRead} from "./PreparationCalendar"
 import {PlotRead} from "./PreparationPlot"
 import {EncounterRead} from "./PreparationEncounter"
 import {WorldFieldsRead} from "./PreparationWorldFields"
+const panel = "min-w-0 rounded-2xl border border-border bg-bg p-4 sm:p-5"
+const control = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-3 text-sm font-medium text-textH transition-colors hover:bg-bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+
+function readPins(key: string): string[] {
+ try {
+   const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "[]")
+   return Array.isArray(stored) ? [...new Set(stored.filter((value): value is string => typeof value === "string"))] : []
+ } catch { return [] }
+}
+
 const labels:Record<BlockStatus,string>={pending:"Pendente",active:"Em andamento",completed:"Concluído",skipped:"Ignorado"}
 export function PreparationRunView(){const {campaignId="",runId=""}=useParams();return <RunWorkspace key={campaignId+":"+runId} campaignId={campaignId} runId={runId}/>}
 function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
@@ -23,6 +34,19 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const [summary,setSummary]=useState("")
  const [query,setQuery]=useState("")
  const [lookup,setLookup]=useState<string>()
+ const pinKey = "dnd-manager:prep-pins:" + campaignId
+ const [pins,setPins]=useState(() => readPins(pinKey))
+ const dialog=useRef<HTMLDialogElement>(null)
+ function togglePin(id: string) {
+   const next = pins.includes(id) ? pins.filter(value => value !== id) : [...pins, id]
+   setPins(next)
+   try { localStorage.setItem(pinKey, JSON.stringify(next)) } catch { /* Pins remain usable in memory. */ }
+ }
+ function openRecord(id: string) {
+   if (!entries.some(entry => entry.id === id && !entry.archived)) return
+   setLookup(id)
+   if (!dialog.current?.open) dialog.current?.showModal()
+ }
  const [localBlock,setLocalBlock]=useState<string>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState("")
@@ -31,30 +55,123 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  async function operate(operation:Record<string,unknown>){if(!run||busy||run.status!=="ACTIVE")return false;setBusy(true);setError("");try{const r=await apiClient.patch<{run:PreparationRun}>(base+"/runs",{id:run.id,revision:run.revision,operation});setRun(r.data.run);return true}catch{setError("Operação não confirmada. Atualize a condução para verificar o estado antes de repetir.");return false}finally{setBusy(false)}}
  const chosen=run?.snapshot.plan.blocks.find(b=>b.id===(run.status==="FINISHED"?localBlock:run.progress.activeBlockId))??run?.snapshot.plan.blocks[0]
  const reference=entries.find(e=>e.id===chosen?.referenceId&&!e.archived)
- const preview=entries.find(e=>e.id===lookup&&!e.archived)??reference
+ const preview=entries.find(e=>e.id===lookup&&!e.archived)
+ const liveEntries=entries.filter(entry=>!entry.archived)
+ const linked=reference
+   ? [...new Set([...reference.data.links,...(reference.data.relations??[]).map(relation=>relation.targetId),
+       ...liveEntries.filter(entry=>entry.data.links.includes(reference.id)||entry.data.relations?.some(relation=>relation.targetId===reference.id)).map(entry=>entry.id)])]
+       .filter(id=>id!==reference.id)
+       .flatMap(id=>{const entry=liveEntries.find(candidate=>candidate.id===id);return entry?[entry]:[]})
+   : []
+ const pinned=pins.flatMap(id=>{const entry=liveEntries.find(candidate=>candidate.id===id);return entry?[entry]:[]})
+ const contextual=[...(reference?[reference]:[]),...linked].filter(entry=>!pins.includes(entry.id)&&(
+   entry.data.table || entry.data.calendar || entry.data.plot || entry.data.dungeon || entry.data.encounter
+ ))
+ const matches=query.trim()?liveEntries.filter(entry=>entry.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,30):[]
+ const shownScenes=run?.snapshot.plan.blocks??[]
  const closed=run?.status==="FINISHED"
  const disabled=busy||closed
  const done=run?.snapshot.plan.blocks.filter(b=>["completed","skipped"].includes(run.progress.statuses[b.id])).length??0
  const events=run?.progress.events??[]
- return <div className="grid min-w-0 gap-3">
-  <header className="flex flex-wrap items-center justify-between gap-2">
-   <div><Link to={preparationPath} className="text-xs text-accent">Central do mestre</Link><h1 className="text-xl font-semibold">{run?.snapshot.title??"Condução da sessão"}</h1><p className="text-xs text-textMuted">{closed?"Encerrada":"Condução narrativa"} · roteiro original revisão {run?.planRevision??"—"}</p></div>
-   <div className="flex flex-wrap gap-2">{[["Missões","missions"],["Inventário do grupo","party-inventory"],["Recompensas no chão","ground-inventory"]].map(([label,path])=><Link key={path} to={sessionBase+"/"+path} target="_blank" rel="noopener noreferrer" className="rounded border border-border p-2 text-xs">{label} ↗</Link>)}<Link to={"/session/"+encodeURIComponent(campaignId)+"/initiative"} target="_blank" rel="noopener noreferrer" className="rounded border border-border p-2 text-xs">Iniciativa ↗</Link><button disabled={busy} className="rounded border border-border p-2 text-xs" onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}>Atualizar</button></div>
+ const recentRoll=[...events].reverse().find(event=>event.kind==="table")
+ const recordButton=(entry: PreparationEntry)=> <button key={entry.id} type="button" onClick={()=>openRecord(entry.id)}
+   className="group flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-bg-subtle p-2.5 text-left hover:border-accentBorder">
+   <FileText size={16} className="shrink-0 text-accent" aria-hidden="true"/>
+   <span className="min-w-0 flex-1 break-words"><strong className="block text-sm text-textH">{entry.title}</strong><span className="text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</span></span>
+   <ChevronRight size={15} className="shrink-0 text-textMuted" aria-hidden="true"/>
+ </button>
+
+ return <div className="mx-auto grid w-full min-w-0 max-w-[1600px] gap-5 pb-6">
+  <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+   <div className="min-w-0">
+    <Link to={preparationPath} className="inline-flex items-center gap-1.5 text-sm text-accent"><ArrowLeft size={15}/> Central do Mestre</Link>
+    <h1 className="mt-2 break-words text-3xl font-semibold tracking-tight text-textH">{run?.snapshot.title??"Escudo do Mestre"}</h1>
+    <p className="mt-1 text-sm text-textMuted">{closed?"Condução encerrada":"Escudo do Mestre"}</p>
+   </div>
+   <div className="flex flex-wrap gap-2">
+    <Link to={preparationPath+"?view=library"} className={control}><BookOpen size={16}/> Biblioteca</Link>
+    <button type="button" disabled={busy} className={control} onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}><RefreshCw size={16}/> Atualizar</button>
+   </div>
   </header>
-  {error&&<p role="alert" className="text-sm text-danger">{error}</p>}
+  {error&&<p role="alert" className="rounded-xl border border-border bg-bg-subtle p-3 text-sm text-danger">{error}</p>}
+  {!run&&busy&&<p role="status" className="text-sm text-textMuted">Carregando condução…</p>}
   {run&&<>
-   <div className="grid gap-2 lg:grid-cols-[220px_minmax(0,1fr)_260px]">
-    <nav className="grid content-start gap-1 rounded-lg border border-border p-2"><strong className="text-xs">Roteiro · {done}/{run.snapshot.plan.blocks.length} tratados</strong>{run.snapshot.plan.blocks.map(b=><button key={b.id} disabled={busy} aria-pressed={chosen?.id===b.id} className={`rounded border border-border p-2 text-left ${chosen?.id===b.id?"game-selected":"bg-bg-subtle"}`} onClick={()=>{setLookup(undefined);if(closed)setLocalBlock(b.id);else void operate({type:"select",blockId:b.id})}}><div className="text-xs text-textMuted">{labels[run.progress.statuses[b.id]??"pending"]}{b.optional?" · Opcional":""}</div><strong className="break-words text-sm">{b.title}</strong></button>)}</nav>
-    <main className="grid min-w-0 content-start gap-3 rounded-lg border border-border p-3">
-     {chosen&&<><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{chosen.title}</h2><Select aria-label="Estado do bloco" disabled={disabled} value={run.progress.statuses[chosen.id]??"pending"} onChange={e=>void operate({type:"status",blockId:chosen.id,status:e.target.value})}>{BLOCK_STATUSES.map(s=><option key={s} value={s}>{labels[s]}</option>)}</Select></div><MarkdownText text={chosen.body}/></>}
-     {preview&&<section className="grid gap-2 rounded-lg border border-border bg-bg-subtle p-2"><h3 className="font-semibold">{preview.title}</h3><WorldFieldsRead entry={preview} entries={entries} onNavigate={setLookup}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&<DungeonRead key={preview.id} entry={preview} entries={entries} campaignId={campaignId} onNavigate={setLookup} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"dungeonProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Exploração registrada. Atualize a enciclopédia.")}}}} onRollTable={closed?undefined:tableId=>void operate({type:"rollTable",tableId,...(chosen?{blockId:chosen.id}:{})})}/>} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={setLookup} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
+   <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,250px)] xl:grid-cols-[minmax(200px,245px)_minmax(0,1fr)_minmax(210px,255px)]">
+    <aside className={panel+" order-2 grid gap-4 xl:order-none"} aria-label="Mapa da cena">
+     <h2 className="flex items-center gap-2 font-semibold text-textH"><Compass size={18} className="text-accent"/> Mapa da cena</h2>
+     <div className="grid gap-0 rounded-xl border border-border bg-bg-subtle p-3" style={{backgroundImage:"radial-gradient(circle, currentColor 0.6px, transparent 0.7px)",backgroundSize:"18px 18px",color:"var(--color-border)"}}>
+      {reference ? <button type="button" className="flex items-center gap-2 rounded-xl border border-accentBorder bg-bg px-3 py-2 text-left text-sm font-semibold text-accent" onClick={()=>openRecord(reference.id)}><MapPin size={17} className="shrink-0"/><span className="break-words">{reference.title}</span></button>
+       : <p className="rounded-xl border border-border bg-bg p-2.5 text-sm text-textH">{chosen?.title??"Cena sem referência"}</p>}
+      {linked.length>0&&<ul className="ml-3 grid border-l border-accentBorder pl-3 pt-3">
+       {linked.map(entry=><li key={entry.id} className="relative pb-2 last:pb-0 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-accentBorder">{recordButton(entry)}</li>)}
+      </ul>}
+     </div>
+     {!linked.length&&<p className="text-xs text-textMuted">Os registros relacionados à cena aparecem aqui.</p>}
+     <div className="grid gap-2">
+      <label className="grid gap-1 text-sm font-medium text-textH">Consulta rápida<input type="search" className="input-base w-full" placeholder="Buscar por título" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+      {matches.map(recordButton)}
+      {query.trim()&&!matches.length&&<p className="text-xs text-textMuted">Nenhum registro encontrado.</p>}
+     </div>
+    </aside>
+
+    <main className={panel+" order-1 grid content-start gap-5 lg:row-span-2 xl:order-none xl:row-span-1"}>
+     {chosen&&<section aria-labelledby="current-scene" className="grid gap-3 rounded-xl border border-accentBorder bg-accentBg p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+       <p className="flex items-center gap-2 text-sm font-medium text-accent"><MapPin size={15}/> {closed?"Cena consultada":"Cena em foco"}</p>
+       <Select aria-label="Estado do bloco" disabled={disabled} value={run.progress.statuses[chosen.id]??"pending"} onChange={e=>void operate({type:"status",blockId:chosen.id,status:e.target.value})}>{BLOCK_STATUSES.map(status=><option key={status} value={status}>{labels[status]}</option>)}</Select>
+      </div>
+      <h2 id="current-scene" className="break-words text-2xl font-semibold tracking-tight text-textH sm:text-3xl">{chosen.title}</h2>
+      <MarkdownText text={chosen.body}/>
+      {reference&&<button type="button" className={control+" justify-self-start"} onClick={()=>openRecord(reference.id)}><FileText size={16}/> Abrir referência</button>}
+     </section>}
+     {shownScenes.length>0&&<nav className="grid gap-3" aria-label="Cenas do roteiro">
+      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold text-textH"><ScrollText size={17} className="text-accent"/> Roteiro</h2><span className="text-xs text-textMuted">{done}/{shownScenes.length} tratados</span></div>
+      <div className="flex snap-x gap-2 overflow-x-auto pb-2">
+       {shownScenes.map(block=><button type="button" key={block.id} disabled={busy} aria-pressed={chosen?.id===block.id}
+        className={`min-w-36 shrink-0 snap-start rounded-xl border p-3 text-left ${chosen?.id===block.id?"border-accentBorder bg-accentBg":"border-border bg-bg-subtle hover:border-accentBorder"}`}
+        onClick={()=>{if(closed)setLocalBlock(block.id);else if(chosen?.id!==block.id)void operate({type:"select",blockId:block.id})}}>
+        <strong className="block max-w-52 break-words text-sm text-textH">{block.title}</strong>
+        <span className="text-xs text-textMuted">{labels[run.progress.statuses[block.id]??"pending"]}{block.optional?" · Opcional":""}</span>
+       </button>)}
+      </div>
+     </nav>}
+     {!closed&&<form className="grid gap-2 border-t border-border pt-4" onSubmit={async event=>{event.preventDefault();if(note.trim()&&await operate({type:"note",text:note,...(chosen?{blockId:chosen.id}:{})}))setNote("")}}>
+      <label htmlFor="preparation-quick-note" className="text-sm font-medium text-textH">Nota rápida</label>
+      <div className="flex flex-wrap items-end gap-2">
+       <textarea id="preparation-quick-note" className="input-base min-w-40 flex-1 resize-y" rows={2} maxLength={10000} disabled={busy} value={note} onChange={event=>setNote(event.target.value)}/>
+       <button type="submit" disabled={disabled||!note.trim()} className={control+" border-accentBorder bg-accentBg text-accent"}>Registrar no diário</button>
+      </div>
+     </form>}
+    </main>
+
+    <aside className={panel+" order-3 grid content-start gap-4 xl:order-none"} aria-label="Ferramentas da sessão">
+     <h2 className="flex items-center gap-2 font-semibold text-textH"><Wrench size={18} className="text-accent"/> Ferramentas</h2>
+     <Link to={sessionBase+"/initiative"} target="_blank" rel="noopener noreferrer" className={control+" justify-start border-accentBorder bg-accentBg text-accent"}><Swords size={16}/> Abrir iniciativa ↗</Link>
+     {pinned.length>0&&<section className="grid gap-2">
+      <h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Pin size={15} className="text-accent"/> Fixadas</h3>
+      {pinned.map(recordButton)}
+     </section>}
+     {contextual.length>0&&<section className="grid gap-2"><h3 className="text-sm font-medium text-textH">Nesta cena</h3>{contextual.map(recordButton)}</section>}
+     {recentRoll&&<section className="grid gap-2 rounded-xl border border-border bg-bg-subtle p-3"><h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Dice5 size={16}/> Última rolagem</h3><MarkdownText text={recentRoll.text}/></section>}
+     <div className="grid gap-1.5 border-t border-border pt-3">{[["Missões","missions"],["Inventário do grupo","party-inventory"],["Recompensas no chão","ground-inventory"]].map(([label,path])=><Link key={path} to={sessionBase+"/"+path} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1.5 text-sm text-textMuted hover:bg-bg-subtle hover:text-textH">{label} ↗</Link>)}</div>
+    </aside>
+   </div>
+   <dialog ref={dialog} onClose={()=>setLookup(undefined)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close()}}
+     aria-labelledby="preparation-reference-title" className="m-auto max-h-[85vh] w-[min(92vw,700px)] overflow-auto rounded-2xl border border-border bg-bg p-0 text-text backdrop:bg-black/70">
+     {error&&<p role="alert" className="px-5 pt-4 text-sm text-danger">{error}</p>}
+     {preview&&<section className="grid gap-4 p-5 sm:p-6">
+       <header className="flex items-start justify-between gap-3">
+         <div className="min-w-0"><p className="text-xs text-accent">{PREPARATION_LABELS[preview.kind]}</p><h2 id="preparation-reference-title" className="break-words text-xl font-semibold text-textH">{preview.title}</h2></div>
+         <div className="flex shrink-0 gap-2">
+           <button type="button" className={control} aria-label={pins.includes(preview.id)?"Desafixar registro":"Fixar registro no escudo"} aria-pressed={pins.includes(preview.id)} onClick={()=>togglePin(preview.id)}><Pin size={16}/></button>
+           <button type="button" className={control} aria-label="Fechar referência" onClick={()=>dialog.current?.close()}><X size={16}/></button>
+         </div>
+       </header><WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&<DungeonRead key={preview.id} entry={preview} entries={entries} campaignId={campaignId} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"dungeonProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Exploração registrada. Atualize a enciclopédia.")}}}} onRollTable={closed?undefined:tableId=>void operate({type:"rollTable",tableId,...(chosen?{blockId:chosen.id}:{})})}/>} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
       <EncounterRead campaignId={campaignId} entry={preview} newTab/>
       <p className="text-xs text-textMuted">Para lançar no mapa e na iniciativa juntos, abra Compêndio → Encontros preparados na extensão Owlbear da sala vinculada.</p>
      </>}{!closed&&preview.data.table&&<button disabled={disabled} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>void operate({type:"rollTable",tableId:preview.id,...(chosen?{blockId:chosen.id}:{})})}>Rolar tabela e registrar resultado</button>}</section>}
-     {!closed&&<section className="grid gap-2"><label className="text-xs">Registrar acontecimento<textarea className="input-base w-full" rows={3} maxLength={10000} value={note} onChange={e=>setNote(e.target.value)}/></label><button disabled={disabled||!note.trim()} className="rounded border border-border p-2 text-xs" onClick={async()=>{if(await operate({type:"note",text:note,...(chosen?{blockId:chosen.id}:{})}))setNote("")}}>Registrar no diário</button></section>}
-    </main>
-    <aside className="grid content-start gap-2 rounded-lg border border-border p-2"><strong className="text-sm">Consulta rápida</strong><input className="input-base" placeholder="Buscar registro" value={query} onChange={e=>setQuery(e.target.value)}/>{entries.filter(e=>!e.archived&&e.title.toLowerCase().includes(query.toLowerCase())).slice(0,30).map(e=><button key={e.id} className="rounded border border-border p-2 text-left text-xs" onClick={()=>setLookup(e.id)}>{e.title} · {PREPARATION_LABELS[e.kind]}</button>)}<button className="text-xs text-accent" onClick={()=>setLookup(undefined)}>Voltar ao contexto do bloco</button></aside>
-   </div>
+
+   </dialog>
    <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Diário de acontecimentos</h3>{events.length===0&&<p className="text-xs text-textMuted">Nenhum acontecimento registrado.</p>}{[...events].reverse().map(event=><article key={event.id} className="rounded border border-border p-2"><p className="text-xs text-textMuted">{new Date(event.at).toLocaleString("pt-BR")} · {run.snapshot.plan.blocks.find(b=>b.id===event.blockId)?.title??"Geral"} · {event.kind==="status"?"Estado":event.kind==="table"?"Tabela":event.kind==="plot"?"Trama":event.kind==="calendar"?"Calendário":event.kind==="dungeon"?"Exploração":"Anotação"}</p><MarkdownText text={event.kind==="status"?labels[event.text as BlockStatus]??event.text:event.text}/></article>)}</section>
    <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Resumo do que aconteceu</h3>{closed?<MarkdownText text={run.progress.summary}/>:<><textarea className="input-base" rows={5} maxLength={30000} value={summary} onChange={e=>setSummary(e.target.value)}/><div className="flex flex-wrap justify-end gap-2"><button disabled={disabled||summary===run.progress.summary} className="rounded border border-border p-2 text-xs" onClick={()=>void operate({type:"summary",text:summary})}>Salvar resumo</button><button disabled={disabled||summary!==run.progress.summary||!!note.trim()} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>{if(window.confirm("Encerrar este registro de condução? O combate e a sessão mecânica não serão alterados."))void operate({type:"finish"})}}>Encerrar condução</button></div></>}</section>
   </>}
