@@ -1,3 +1,4 @@
+import { CampaignClock } from "../../features/session/CampaignClock"
 import { BookOpen, Play, Shield, ScrollText } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
@@ -56,6 +57,7 @@ export function PreparationShieldHome({ campaignId }: { campaignId: string }) {
        <BookOpen size={17} aria-hidden="true" /> Biblioteca
      </Link>
    </header>
+   {!pathname.startsWith("/session/") && <CampaignClock campaignId={campaignId} master library="?view=library" />}
    <section aria-labelledby="shield-title" className="grid gap-5 rounded-2xl border border-accentBorder bg-bg p-5 sm:p-8">
      <div className="flex items-center gap-3">
        <span className="grid h-11 w-11 place-items-center rounded-xl bg-accentBg text-accent"><Shield size={22} aria-hidden="true" /></span>

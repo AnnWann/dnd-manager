@@ -54,6 +54,9 @@ function matchRoute(request: Request): MatchedRoute | null {
 
   const params: RouteParams = { campaignId }
 
+  if (segments.length === 3 && segments[1] === "preparation" && segments[2] === "clock") {
+    return {load: async () => (await import("../api-handlers/campaigns/[campaignId]/_preparation-clock.js")) as RouteModule, params}
+  }
   if (segments.length === 3 && segments[1] === "preparation" && segments[2] === "runs") {
     return {load: async () => (await import("../api-handlers/campaigns/[campaignId]/_preparation-runs.js")) as RouteModule, params}
   }

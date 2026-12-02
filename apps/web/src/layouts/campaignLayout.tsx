@@ -1,3 +1,4 @@
+import { CampaignClock } from "../features/session/CampaignClock"
 import { LogOut } from "lucide-react"
 import {
   useCallback,
@@ -604,6 +605,10 @@ export function CampaignLayout() {
                     <div className="flex min-h-0 min-w-0 max-w-full flex-1 overflow-clip">
                       <AppSidebar items={sidebarItems} topContent={modeSwitcher} />
                       <main className="min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto has-[[aria-modal=true]]:overflow-y-hidden">
+                        {sessionId && sessionReady && resolvedSessionRole && !isCreationMode && (
+                          <CampaignClock key={sessionId + ":" + resolvedSessionRole} campaignId={sessionId}
+                            master={resolvedSessionRole === "master"} library={sessionPath(sessionId, "preparation") + "?view=library"} />
+                        )}
                         <div
                           className={
                             sessionId && !isCreationMode

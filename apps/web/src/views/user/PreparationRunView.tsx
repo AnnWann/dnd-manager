@@ -1,3 +1,4 @@
+import { CampaignClock } from "../../features/session/CampaignClock"
 import { ArrowLeft, BookOpen, ChevronRight, Compass, Dice5, FileText, MapPin, Pin, RefreshCw, ScrollText, Swords, Wrench, X } from "lucide-react"
 import {useEffect,useRef,useState} from "react"
 import {Link,useParams,useLocation} from "react-router-dom"
@@ -53,6 +54,17 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  async function reload(){setBusy(true);try{const [r,e]=await Promise.all([apiClient.get<{run:PreparationRun}>(base+"/runs",{params:{id:runId}}),apiClient.get<{entries:PreparationEntry[]}>(base)]);setRun(r.data.run);setEntries(e.data.entries);setSummary(r.data.run.progress.summary);setError("")}catch{setError("Não foi possível acessar a condução.")}finally{setBusy(false)}}
  useEffect(()=>{void reload()},[base,runId])
  async function operate(operation:Record<string,unknown>){if(!run||busy||run.status!=="ACTIVE")return false;setBusy(true);setError("");try{const r=await apiClient.patch<{run:PreparationRun}>(base+"/runs",{id:run.id,revision:run.revision,operation});setRun(r.data.run);return true}catch{setError("Operação não confirmada. Atualize a condução para verificar o estado antes de repetir.");return false}finally{setBusy(false)}}
+ useEffect(()=>{
+   let active=true
+   function refreshCalendar(event:Event){
+     if((event as CustomEvent<string>).detail!==campaignId)return
+     void apiClient.get<{entries:PreparationEntry[]}>(base).then(response=>{
+       if(active)setEntries(response.data.entries)
+     }).catch(()=>{if(active)setError("Atualize a condução para consultar o calendário.")})
+   }
+   window.addEventListener("preparation-calendar-updated",refreshCalendar)
+   return ()=>{active=false;window.removeEventListener("preparation-calendar-updated",refreshCalendar)}
+ },[base,campaignId])
  const chosen=run?.snapshot.plan.blocks.find(b=>b.id===(run.status==="FINISHED"?localBlock:run.progress.activeBlockId))??run?.snapshot.plan.blocks[0]
  const reference=entries.find(e=>e.id===chosen?.referenceId&&!e.archived)
  const preview=entries.find(e=>e.id===lookup&&!e.archived)
@@ -93,6 +105,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
     <button type="button" disabled={busy} className={control} onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}><RefreshCw size={16}/> Atualizar</button>
    </div>
   </header>
+  {!location.pathname.startsWith("/session/")&&<CampaignClock campaignId={campaignId} master library={preparationPath+"?view=library"}/>}
   {error&&<p role="alert" className="rounded-xl border border-border bg-bg-subtle p-3 text-sm text-danger">{error}</p>}
   {!run&&busy&&<p role="status" className="text-sm text-textMuted">Carregando condução…</p>}
   {run&&<>
@@ -166,7 +179,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
            <button type="button" className={control} aria-label={pins.includes(preview.id)?"Desafixar registro":"Fixar registro no escudo"} aria-pressed={pins.includes(preview.id)} onClick={()=>togglePin(preview.id)}><Pin size={16}/></button>
            <button type="button" className={control} aria-label="Fechar referência" onClick={()=>dialog.current?.close()}><X size={16}/></button>
          </div>
-       </header><WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&<DungeonRead key={preview.id} entry={preview} entries={entries} campaignId={campaignId} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"dungeonProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Exploração registrada. Atualize a enciclopédia.")}}}} onRollTable={closed?undefined:tableId=>void operate({type:"rollTable",tableId,...(chosen?{blockId:chosen.id}:{})})}/>} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
+       </header><WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&<DungeonRead key={preview.id} entry={preview} entries={entries} campaignId={campaignId} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"dungeonProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Exploração registrada. Atualize a enciclopédia.")}}}} onRollTable={closed?undefined:tableId=>void operate({type:"rollTable",tableId,...(chosen?{blockId:chosen.id}:{})})}/>} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}window.dispatchEvent(new CustomEvent("preparation-calendar-updated",{detail:campaignId}))}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
       <EncounterRead campaignId={campaignId} entry={preview} newTab/>
       <p className="text-xs text-textMuted">Para lançar no mapa e na iniciativa juntos, abra Compêndio → Encontros preparados na extensão Owlbear da sala vinculada.</p>
      </>}{!closed&&preview.data.table&&<button disabled={disabled} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>void operate({type:"rollTable",tableId:preview.id,...(chosen?{blockId:chosen.id}:{})})}>Rolar tabela e registrar resultado</button>}</section>}
