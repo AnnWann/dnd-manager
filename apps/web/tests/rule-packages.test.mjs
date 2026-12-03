@@ -6,11 +6,20 @@ import {
   COMPONENTS,
   addCanvasComponent,
   componentSources,
+  bindNewTextValue,
+  addButtonMenuInput,
+  wrapChildrenInRow,
 } from "../src/features/rule-packages/canvasModel.ts";
+import {
+  blockGridSpan,
+  widthPercentToSpan,
+} from "../src/features/rule-packages/sheetLayout.ts";
 import {
   evaluateRuleFormula,
   executeTestAction,
   executeSheetButton,
+  executeSheetInteraction,
+  getSheetResourceValues,
   initialTestState,
   rollRule,
   validatePackage,
@@ -123,6 +132,7 @@ import {
   duplicatePackage,
   exportPackageFile,
   importPackageFile,
+  parsePackageDefinition,
   loadPackages,
   packageStorageKey,
   releasePackage,
@@ -152,7 +162,8 @@ test("canvas tools create working mechanics and exportable components from an em
   }
   assert.equal(original.fields.length, 0);
   assert.equal(original.sheet, undefined);
-  assert.equal(d.sheet.blocks.length, 12);
+  assert.equal(d.sheet.blocks.length, 13);
+  assert.equal(d.sheet.blocks.find((b) => b.title === "Linha").flow, "row");
   assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
   const state = initialTestState(d);
   for (const roll of d.rolls)
@@ -740,4 +751,356 @@ test("malformed collection definitions, missing actions and invalid tab metadata
   assert.ok(
     validatePackage(third).some((issue) => issue.includes("incompatível")),
   );
+});
+
+// Constructed using the same primitives exposed by the editor, starting from blank.
+function blankLifeComposition() {
+  let d = createRulePackage("blank", "Author").draft;
+  const group = addCanvasComponent(d, "group");
+  d = group.definition;
+  const ids = {};
+  for (const [name, initial] of [
+    ["Atual", 20],
+    ["Máximo", 30],
+    ["Temporária", 0],
+  ]) {
+    const created = addCanvasComponent(d, "text", group.blockId);
+    d = created.definition;
+    findSheetBlock(d.sheet.blocks, created.blockId).title = name;
+    d = bindNewTextValue(d, created.blockId);
+    const fieldId = findSheetBlock(d.sheet.blocks, created.blockId).fieldId;
+    const field = d.fields.find((f) => f.id === fieldId);
+    field.name = name;
+    field.initial = initial;
+    ids[name] = fieldId;
+  }
+  const bar = addCanvasComponent(d, "resource", group.blockId);
+  d = bar.definition;
+  Object.assign(findSheetBlock(d.sheet.blocks, bar.blockId), {
+    currentFieldId: ids.Atual,
+    maximumFieldId: ids["Máximo"],
+    display: "bar",
+  });
+  function menu(title, options) {
+    const created = addCanvasComponent(d, "button", group.blockId);
+    d = created.definition;
+    Object.assign(findSheetBlock(d.sheet.blocks, created.blockId), {
+      title,
+      menu: { title, submitLabel: "Aplicar", inputs: [] },
+    });
+    d = addButtonMenuInput(d, created.blockId, "number");
+    d = addButtonMenuInput(d, created.blockId, "select");
+    const block = findSheetBlock(d.sheet.blocks, created.blockId);
+    block.menu.inputs[1].options = options.map((label, value) => ({
+      label,
+      value,
+    }));
+    return block;
+  }
+  const heal = menu("Curar", ["Normal", "Temporária"]);
+  const hq = heal.menu.inputs[0].fieldId,
+    ht = heal.menu.inputs[1].fieldId;
+  heal.effects = [
+    {
+      type: "field",
+      fieldId: ids.Atual,
+      operation: "add",
+      value: `field.${hq}`,
+      minimum: "0",
+      maximum: `field.${ids["Máximo"]}`,
+      when: { fieldId: ht, equals: 0 },
+    },
+    {
+      type: "field",
+      fieldId: ids["Temporária"],
+      operation: "atLeast",
+      value: `field.${hq}`,
+      minimum: "0",
+      when: { fieldId: ht, equals: 1 },
+    },
+  ];
+  // Adding another component clones the definition, so return its final nodes.
+  const damage = menu("Dar dano", ["Corte", "Fogo"]);
+  const dq = damage.menu.inputs[0].fieldId,
+    dt = damage.menu.inputs[1].fieldId;
+  damage.effects = [
+    {
+      type: "field",
+      fieldId: dq,
+      operation: "set",
+      value: `floor(field.${dq} / 2)`,
+      when: { fieldId: dt, equals: 1 },
+    },
+    {
+      type: "field",
+      fieldId: ids.Atual,
+      operation: "subtract",
+      value: `max(0, field.${dq} - field.${ids["Temporária"]})`,
+      minimum: "0",
+    },
+    {
+      type: "field",
+      fieldId: ids["Temporária"],
+      operation: "subtract",
+      value: `field.${dq}`,
+      minimum: "0",
+    },
+  ];
+  return {
+    d,
+    ids,
+    bar: findSheetBlock(d.sheet.blocks, bar.blockId),
+    heal: findSheetBlock(d.sheet.blocks, heal.id),
+    damage,
+  };
+}
+const menuValues = (block, quantity, type) => ({
+  [block.menu.inputs[0].fieldId]: quantity,
+  [block.menu.inputs[1].fieldId]: type,
+});
+
+test("legacy single-quantity buttons still submit through the shared interaction runner", () => {
+  const d = fiveE();
+  const block = flattenSheetBlocks(d.sheet.blocks).find(
+    (b) => b.type === "button" && b.prompt,
+  );
+  assert.ok(block);
+  const state = initialTestState(d);
+  const expected = executeSheetButton(
+    block.effects,
+    d,
+    setTestField(block.prompt.fieldId, 5, d, state),
+  );
+  assert.deepEqual(
+    executeSheetInteraction(block, d, state, { [block.prompt.fieldId]: 5 }),
+    expected,
+  );
+});
+
+test("blank canvas can compose life from three texts, a field-backed bar, and two generic menu buttons", () => {
+  const { d, ids, bar, heal, damage } = blankLifeComposition();
+  assert.deepEqual(validatePackage(d), []);
+  assert.equal(d.sheet.blocks[0].type, "container");
+  assert.equal(d.sheet.blocks[0].children.length, 6);
+  assert.deepEqual(
+    d.sheet.blocks[0].children.map((b) => b.type),
+    ["text", "text", "text", "resource", "button", "button"],
+  );
+  const state = initialTestState(d);
+  assert.deepEqual(getSheetResourceValues(bar, d, state), {
+    current: 20,
+    maximum: 30,
+  });
+  const changed = executeSheetInteraction(
+    damage,
+    d,
+    state,
+    menuValues(damage, 8, 0),
+  ).state;
+  assert.equal(changed.fields[ids.Atual], 12);
+  assert.deepEqual(getSheetResourceValues(bar, d, changed), {
+    current: 12,
+    maximum: 30,
+  });
+  assert.deepEqual(changed.resources, state.resources); // No second health balance.
+  assert.equal(componentSources(d, bar).fields.length, 2);
+  assert.equal(componentSources(d, bar).resources.length, 0);
+  assert.ok(
+    componentSources(d, heal).fields.some((f) => f.id === ids["Máximo"]),
+  );
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+});
+
+test("normal healing caps at maximum and temporary healing keeps the largest value without healing life", () => {
+  const { d, ids, heal } = blankLifeComposition();
+  let state = initialTestState(d);
+  state = executeSheetInteraction(heal, d, state, menuValues(heal, 5, 1)).state;
+  state = executeSheetInteraction(heal, d, state, menuValues(heal, 3, 1)).state;
+  assert.equal(state.fields[ids["Temporária"]], 5);
+  assert.equal(state.fields[ids.Atual], 20);
+  state = executeSheetInteraction(heal, d, state, menuValues(heal, 9, 1)).state;
+  assert.equal(state.fields[ids["Temporária"]], 9);
+  state = executeSheetInteraction(
+    heal,
+    d,
+    state,
+    menuValues(heal, 100, 0),
+  ).state;
+  assert.equal(state.fields[ids.Atual], 30);
+  assert.equal(state.fields[ids["Temporária"]], 9);
+});
+
+test("ordered rules absorb temporary points, apply overflow and never go below zero", () => {
+  const { d, ids, damage } = blankLifeComposition();
+  const initial = setTestField(ids["Temporária"], 5, d, initialTestState(d));
+  const original = structuredClone(initial);
+  let state = executeSheetInteraction(
+    damage,
+    d,
+    initial,
+    menuValues(damage, 3, 0),
+  ).state;
+  assert.equal(state.fields[ids.Atual], 20);
+  assert.equal(state.fields[ids["Temporária"]], 2);
+  state = executeSheetInteraction(
+    damage,
+    d,
+    initial,
+    menuValues(damage, 8, 0),
+  ).state;
+  assert.equal(state.fields[ids.Atual], 17);
+  assert.equal(state.fields[ids["Temporária"]], 0);
+  state = executeSheetInteraction(
+    damage,
+    d,
+    state,
+    menuValues(damage, 100, 0),
+  ).state;
+  assert.equal(state.fields[ids.Atual], 0);
+  assert.deepEqual(initial, original);
+});
+
+test("damage types and their rules belong to menu configuration, including mitigation before absorption", () => {
+  const { d, ids, damage } = blankLifeComposition();
+  const initial = setTestField(ids["Temporária"], 5, d, initialTestState(d));
+  const fire = executeSheetInteraction(
+    damage,
+    d,
+    initial,
+    menuValues(damage, 9, 1),
+  ).state;
+  assert.equal(fire.fields[ids.Atual], 20);
+  assert.equal(fire.fields[ids["Temporária"]], 1); // floor(9/2) absorbed by temporary points.
+  const cut = executeSheetInteraction(
+    damage,
+    d,
+    initial,
+    menuValues(damage, 9, 0),
+  ).state;
+  assert.equal(cut.fields[ids.Atual], 16);
+  damage.menu.inputs[1].options[1].label = "Um tipo inventado";
+  assert.deepEqual(
+    executeSheetInteraction(damage, d, initial, menuValues(damage, 9, 1)).state,
+    fire,
+  );
+});
+
+test("menu submissions validate choices and amounts and roll back input fields and earlier effects on failure", () => {
+  const { d, ids, damage } = blankLifeComposition();
+  const initial = initialTestState(d),
+    original = structuredClone(initial);
+  for (const values of [
+    menuValues(damage, -1, 0),
+    menuValues(damage, NaN, 0),
+    menuValues(damage, 5, 99),
+    {},
+  ])
+    assert.throws(() => executeSheetInteraction(damage, d, initial, values));
+  damage.effects.push({
+    type: "field",
+    fieldId: ids.Atual,
+    operation: "set",
+    value: "field.does_not_exist",
+  });
+  assert.throws(() =>
+    executeSheetInteraction(damage, d, initial, menuValues(damage, 8, 0)),
+  );
+  assert.deepEqual(initial, original);
+});
+
+test("field-backed bars react to changed or calculated maxima without resetting current life", () => {
+  const { d, ids, bar } = blankLifeComposition();
+  const state = setTestField(ids["Máximo"], 45, d, initialTestState(d));
+  assert.deepEqual(getSheetResourceValues(bar, d, state), {
+    current: 20,
+    maximum: 45,
+  });
+  const maximum = d.fields.find((f) => f.id === ids["Máximo"]);
+  maximum.type = "formula";
+  maximum.formula = `field.${ids.Atual} + 10`;
+  assert.deepEqual(getSheetResourceValues(bar, d, state), {
+    current: 20,
+    maximum: 30,
+  });
+});
+
+test("unsafe menu definitions and dangling bar and condition bindings are rejected", () => {
+  const { d, bar, damage } = blankLifeComposition();
+  const bad = structuredClone(d);
+  const menu = findSheetBlock(bad.sheet.blocks, damage.id).menu;
+  menu.inputs[1].options[1].value = menu.inputs[1].options[0].value;
+  assert.throws(() => parsePackageDefinition(bad), /inválida/);
+  menu.inputs[1].options[1].value = 1;
+  menu.inputs[0].max = -1;
+  assert.throws(() => parsePackageDefinition(bad), /inválida/);
+  bar.currentFieldId = "missing_current";
+  damage.effects[0].when.fieldId = "missing_condition";
+  const issues = validatePackage(d).join(" ");
+  assert.match(issues, /missing_current/);
+  assert.match(issues, /missing_condition/);
+});
+
+test("selected sibling texts can share an equal-width row while the bar and buttons remain outside", () => {
+  const { d, bar } = blankLifeComposition();
+  const original = structuredClone(d);
+  const parent = d.sheet.blocks[0];
+  const ids = parent.children.filter((b) => b.type === "text").map((b) => b.id);
+  const next = wrapChildrenInRow(d, parent.id, ids);
+  const children = next.sheet.blocks[0].children;
+  assert.equal(children[0].flow, "row");
+  assert.deepEqual(
+    children[0].children.map((b) => b.id),
+    ids,
+  );
+  assert.equal(children[1].id, bar.id);
+  assert.deepEqual(
+    children.slice(1).map((b) => b.type),
+    ["resource", "button", "button"],
+  );
+  assert.deepEqual(next.fields, d.fields);
+  assert.deepEqual(next.resources, d.resources);
+  assert.deepEqual(importPackageFile(exportPackageFile(next)).draft, next);
+  assert.deepEqual(validatePackage(next), []);
+  assert.deepEqual(d, original);
+});
+
+test("wrapping cannot pull descendants from another parent or exceed supported nesting", () => {
+  const { d } = blankLifeComposition();
+  const parent = d.sheet.blocks[0];
+  assert.throws(() =>
+    wrapChildrenInRow(d, parent.id, [parent.children[0].id, "missing"]),
+  );
+  let root = { ...parent, children: parent.children.slice(0, 2) };
+  const target = root.id;
+  for (let level = 0; level < 6; level++)
+    root = { ...parent, id: `outer_${level}`, children: [root] };
+  const nested = { ...d, sheet: { version: 1, blocks: [root] } };
+  assert.throws(
+    () =>
+      wrapChildrenInRow(
+        nested,
+        target,
+        parent.children.slice(0, 2).map((b) => b.id),
+      ),
+    /Composição/,
+  );
+});
+
+test("explicit widths retain twelfth precision inside a two-column group", () => {
+  const text = {
+    id: "text",
+    type: "text",
+    title: "Valor",
+    text: "20",
+    width: "third",
+  };
+  assert.equal(blockGridSpan(text, 2), 6); // Legacy automatic layout stays unchanged.
+  assert.equal(blockGridSpan({ ...text, span: 4 }, 2), 4);
+  assert.equal(blockGridSpan({ ...text, span: 3 }, 2), 3);
+  assert.equal(blockGridSpan({ ...text, span: 5 }, 1), 5);
+  assert.equal(widthPercentToSpan(33.333), 4);
+  assert.equal(widthPercentToSpan(50), 6);
+  assert.equal(widthPercentToSpan(100), 12);
+  for (const bad of [0, -1, 101, NaN])
+    assert.throws(() => widthPercentToSpan(bad));
 });
