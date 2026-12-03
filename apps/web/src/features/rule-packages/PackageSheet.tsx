@@ -1,0 +1,519 @@
+import { useState } from "react";
+import { CharacterSheetHeader } from "@dnd-manager/game-ui/character-sheet-header";
+import {
+  CharacterSheetSection,
+  CharacterSheetDerivedTile,
+  CharacterSheetPlayAttributeCard,
+} from "@dnd-manager/game-ui/character-sheet-fields";
+import { CharacterTabStrip } from "@dnd-manager/game-ui/character-tab-strip";
+import { WeaponAttackTile } from "@dnd-manager/game-ui/weapon-attack-tile";
+import { HpSummaryGrid } from "@dnd-manager/game-ui/hp-summary-grid";
+import { HpValue } from "@dnd-manager/game-ui/hp-value";
+import { HpActionButtons } from "@dnd-manager/game-ui/hp-action-buttons";
+import { ResourcePill } from "@dnd-manager/game-ui/resource-pill";
+import { CharacterCheckRow } from "@dnd-manager/game-ui/character-check-row";
+import { Button } from "../../components/ui/Button";
+import type { PackageDefinition, SheetBlock, SheetAttack } from "./model";
+import {
+  evaluateRuleFormula,
+  getResourceMaximum,
+  type TestState,
+} from "./runtime";
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
+
+/** This renderer understands component contracts, never attribute names or game rules. */
+export function PackageSheet({
+  definition: d,
+  state,
+  onFieldChange,
+  onResourceChange,
+  onRoll,
+  onVitalChange,
+  disabled,
+  onSelectBlock,
+  selectedBlockId,
+}: {
+  definition: PackageDefinition;
+  state: TestState;
+  disabled?: boolean;
+  onSelectBlock?: (id: string) => void;
+  selectedBlockId?: string;
+  onFieldChange: (id: string, value: string | number | boolean) => void;
+  onResourceChange: (id: string, value: number) => void;
+  onRoll: (id: string) => void;
+  onVitalChange: (
+    block: Extract<SheetBlock, { type: "vital" }>,
+    operation: "heal" | "damage",
+    amount: number,
+  ) => void;
+}) {
+  const [selectedTab, setSelectedTab] = useState("");
+  const blocks = d.sheet?.blocks ?? [];
+  const tabs = [...new Set(blocks.flatMap((b) => (b.tab ? [b.tab] : [])))];
+  const activeTab = tabs.includes(selectedTab) ? selectedTab : tabs[0];
+  const [checkSearch, setCheckSearch] = useState("");
+  function value(id?: string): string | number | boolean {
+    const field = d.fields.find((f) => f.id === id);
+    if (!field) return "—";
+    if (field.type !== "formula")
+      return state.fields[field.id] ?? field.initial;
+    try {
+      return evaluateRuleFormula(`field.${field.id}`, d, state);
+    } catch {
+      return "—";
+    }
+  }
+  const numeric = (id?: string) => Number(value(id)) || 0;
+  function maximum(id: string) {
+    try {
+      return getResourceMaximum(id, d, state);
+    } catch {
+      return 0;
+    }
+  }
+  function rollText(id: string) {
+    const roll = d.rolls.find((r) => r.id === id);
+    if (!roll) return "Sem rolagem";
+    try {
+      const count = evaluateRuleFormula(roll.count, d, state);
+      const modifier = evaluateRuleFormula(roll.modifier, d, state);
+      return `${count}d${roll.sides}${modifier ? ` ${signed(modifier)}` : ""}`;
+    } catch {
+      return "Expressão inválida";
+    }
+  }
+  function attackBonus(id: string) {
+    const r = d.rolls.find((r) => r.id === id);
+    try {
+      return signed(r ? evaluateRuleFormula(r.modifier, d, state) : 0);
+    } catch {
+      return "—";
+    }
+  }
+  function renderBlock(block: SheetBlock) {
+    if (block.type === "fields")
+      return (
+        <div className="rps-fields">
+          {block.items.map((item) => {
+            const field = d.fields.find((f) => f.id === item.fieldId);
+            const v = value(item.fieldId);
+            return (
+              <label className="rp-field" key={item.id}>
+                <span>{item.label}</span>
+                {field?.type === "formula" ? (
+                  <output>{String(v)}</output>
+                ) : field?.type === "boolean" ? (
+                  <input
+                    type="checkbox"
+                    checked={!!v}
+                    onChange={(e) =>
+                      onFieldChange(item.fieldId, e.target.checked)
+                    }
+                  />
+                ) : (
+                  <input
+                    type={field?.type === "number" ? "number" : "text"}
+                    value={String(v)}
+                    onChange={(e) =>
+                      onFieldChange(
+                        item.fieldId,
+                        field?.type === "number"
+                          ? Number(e.target.value)
+                          : e.target.value,
+                      )
+                    }
+                  />
+                )}
+              </label>
+            );
+          })}
+        </div>
+      );
+    if (block.type === "attributes")
+      return (
+        <div className="rps-attributes">
+          {block.items.map((item) => (
+            <CharacterSheetPlayAttributeCard
+              key={item.id}
+              label={item.shortLabel || item.label}
+              name={item.label}
+              score={numeric(item.scoreFieldId)}
+              check={signed(numeric(item.modifierFieldId))}
+              save={
+                item.saveFieldId ? signed(numeric(item.saveFieldId)) : undefined
+              }
+              proficient={
+                item.saveProficiencyFieldId
+                  ? Boolean(value(item.saveProficiencyFieldId))
+                  : false
+              }
+              onCheck={() => onRoll(item.rollId)}
+              onSave={
+                item.saveRollId ? () => onRoll(item.saveRollId!) : undefined
+              }
+            />
+          ))}
+        </div>
+      );
+    if (block.type === "stats")
+      return (
+        <div className="rps-stats">
+          {block.items.map((item) => {
+            const v = value(item.fieldId);
+            const display = `${item.signed && typeof v === "number" ? signed(v) : typeof v === "boolean" ? (v ? "Sim" : "Não") : v}${item.suffix ?? ""}`;
+            const tile = (
+              <CharacterSheetDerivedTile label={item.label} value={display} />
+            );
+            return item.rollId ? (
+              <button
+                key={item.id}
+                type="button"
+                disabled={disabled}
+                aria-label={`Rolar ${item.label}`}
+                onClick={() => onRoll(item.rollId!)}
+                className="rounded-lg text-left focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {tile}
+              </button>
+            ) : (
+              <div key={item.id}>{tile}</div>
+            );
+          })}
+        </div>
+      );
+    if (block.type === "checks")
+      return (
+        <div className="grid gap-2">
+          <label className="rp-field">
+            <span className="sr-only">Buscar em {block.title}</span>
+            <input
+              aria-label={`Buscar em ${block.title}`}
+              placeholder={`Buscar em ${block.title.toLocaleLowerCase()}…`}
+              value={checkSearch}
+              onChange={(e) => setCheckSearch(e.target.value)}
+            />
+          </label>
+          <div className="rps-checks">
+            {block.items
+              .filter((i) =>
+                i.label
+                  .toLocaleLowerCase()
+                  .includes(checkSearch.toLocaleLowerCase()),
+              )
+              .map((item) => {
+                const training = item.training;
+                const stepIndex = training
+                  ? training.steps.findIndex(
+                      (step) => step.value === value(training.fieldId),
+                    )
+                  : -1;
+                const step = training?.steps[stepIndex];
+                return (
+                  <CharacterCheckRow
+                    key={item.id}
+                    label={item.label}
+                    bonus={signed(numeric(item.valueFieldId))}
+                    training={step?.label}
+                    trained={stepIndex > 0}
+                    onRoll={() => onRoll(item.rollId)}
+                    onTrainingChange={
+                      training
+                        ? () =>
+                            onFieldChange(
+                              training.fieldId,
+                              training.steps[
+                                (stepIndex + 1) % training.steps.length
+                              ].value,
+                            )
+                        : undefined
+                    }
+                  />
+                );
+              })}
+          </div>
+          {!block.items.some((i) =>
+            i.label
+              .toLocaleLowerCase()
+              .includes(checkSearch.toLocaleLowerCase()),
+          ) && <p className="rp-muted">Nenhum teste encontrado.</p>}
+        </div>
+      );
+    if (block.type === "vital")
+      return (
+        <VitalBlock
+          key={block.id}
+          label={block.title}
+          current={state.resources[block.resourceId] ?? 0}
+          maximum={maximum(block.resourceId)}
+          temporary={
+            block.temporaryFieldId ? numeric(block.temporaryFieldId) : undefined
+          }
+          disabled={disabled}
+          onTemporary={(n) =>
+            block.temporaryFieldId && onFieldChange(block.temporaryFieldId, n)
+          }
+          onApply={(mode, amount) => onVitalChange(block, mode, amount)}
+        />
+      );
+    if (block.type === "resources")
+      return (
+        <div className="grid gap-2">
+          {block.resourceIds.map((id) => {
+            const r = d.resources.find((r) => r.id === id);
+            if (!r) return null;
+            const max = maximum(id),
+              current = state.resources[id] ?? max;
+            return (
+              <ResourcePill
+                key={id}
+                label={r.name}
+                current={current}
+                max={max}
+                onDecrease={
+                  disabled ? undefined : () => onResourceChange(id, current - 1)
+                }
+                onIncrease={
+                  disabled ? undefined : () => onResourceChange(id, current + 1)
+                }
+              />
+            );
+          })}
+        </div>
+      );
+    return (
+      <div className="rps-attacks">
+        {block.items.map((item) => (
+          <AttackBlock
+            key={item.id}
+            item={item}
+            name={
+              item.nameFieldId ? String(value(item.nameFieldId)) : item.name
+            }
+            attackBonus={attackBonus(item.attackRollId)}
+            damage={rollText(item.damageRollId)}
+            disabled={disabled}
+            onRoll={onRoll}
+          />
+        ))}
+      </div>
+    );
+  }
+  function renderBlocks(items: SheetBlock[]) {
+    return (
+      <div className="rps-grid">
+        {items.map((block) => (
+          <div
+            key={block.id}
+            className={`rps-width-${block.width} rps-component rps-tone-${block.tone ?? "default"} ${onSelectBlock ? "rps-editable" : ""} ${selectedBlockId === block.id ? "rps-selected" : ""}`}
+            style={
+              block.columns
+                ? ({ "--rps-columns": block.columns } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <CharacterSheetSection title={block.title} className="h-full">
+              {renderBlock(block)}
+            </CharacterSheetSection>
+            {onSelectBlock && (
+              <button
+                type="button"
+                className="rps-select-component"
+                aria-label={`Editar componente ${block.title}`}
+                aria-pressed={selectedBlockId === block.id}
+                onClick={() => onSelectBlock(block.id)}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (!blocks.length)
+    return (
+      <div className="rp-inline-empty">
+        <h3>Monte a ficha do seu jogo</h3>
+        <p>Abra o editor da ficha e adicione seu primeiro componente.</p>
+      </div>
+    );
+  return (
+    <div className="rps-sheet">
+      <CharacterSheetHeader
+        name={String(
+          value(d.sheet?.nameFieldId) === "—"
+            ? d.entityName
+            : value(d.sheet?.nameFieldId),
+        )}
+        summary={d.entityName}
+        extra={<span className="rp-badge">Entidade de teste</span>}
+      />
+      <fieldset disabled={disabled} className="contents">
+        {renderBlocks(blocks.filter((b) => !b.tab))}
+        {!!tabs.length && (
+          <>
+            <CharacterTabStrip
+              tabs={tabs.map((tab) => ({ key: tab, label: tab }))}
+              activeTab={activeTab}
+              onChange={setSelectedTab}
+            />
+            {renderBlocks(blocks.filter((b) => b.tab === activeTab))}
+          </>
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
+function AttackBlock({
+  item,
+  name,
+  attackBonus,
+  damage,
+  disabled,
+  onRoll,
+}: {
+  item: SheetAttack;
+  name: string;
+  attackBonus: string;
+  damage: string;
+  disabled?: boolean;
+  onRoll: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid content-start gap-2">
+      <WeaponAttackTile
+        name={name}
+        hands={item.hands}
+        improvised={false}
+        attackBonus={attackBonus}
+        damage={damage}
+        damageTitle="Rolar o dano no laboratório"
+        onRollAttack={() => !disabled && onRoll(item.attackRollId)}
+        onRollDamage={() => !disabled && onRoll(item.damageRollId)}
+        onOpen={() => setOpen(!open)}
+      />
+      {open && (
+        <div className="rounded-lg border border-border bg-bg-subtle p-3 text-xs text-textMuted">
+          <p>
+            {item.description ||
+              "Ataque e dano usam as rolagens vinculadas pelo pacote."}
+          </p>
+          {item.criticalRollId && (
+            <Button
+              size="sm"
+              className="mt-2"
+              disabled={disabled}
+              onClick={() => onRoll(item.criticalRollId!)}
+            >
+              Rolar dano crítico
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VitalBlock({
+  label,
+  current,
+  maximum,
+  temporary,
+  onTemporary,
+  onApply,
+  disabled,
+}: {
+  label: string;
+  current: number;
+  maximum: number;
+  temporary?: number;
+  disabled?: boolean;
+  onTemporary: (n: number) => void;
+  onApply: (mode: "heal" | "damage", amount: number) => void;
+}) {
+  const [mode, setMode] = useState<"heal" | "damage" | null>(null);
+  const [amount, setAmount] = useState(1);
+  return (
+    <div className="grid gap-3">
+      <HpSummaryGrid>
+        <HpValue
+          label="Atual"
+          value={current}
+          tone={current <= 0 ? "danger" : undefined}
+        />
+        <HpValue label="Máximo" value={maximum} />
+      </HpSummaryGrid>
+      <progress
+        className="rps-vital-progress"
+        aria-label={`${label}: ${current} de ${maximum}`}
+        value={Math.max(0, current)}
+        max={Math.max(1, maximum)}
+      />
+      {temporary !== undefined && (
+        <label className="rp-field rps-temporary">
+          <span>Temporários</span>
+          <input
+            aria-label={`${label} temporários`}
+            type="number"
+            min={0}
+            value={temporary}
+            onChange={(e) => onTemporary(Math.max(0, Number(e.target.value)))}
+          />
+        </label>
+      )}
+      <HpActionButtons
+        compact
+        onHeal={() => setMode("heal")}
+        onDamage={() => setMode("damage")}
+      />
+      {mode && (
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (
+              Number.isSafeInteger(amount) &&
+              amount > 0 &&
+              amount <= 100000
+            ) {
+              onApply(mode, amount);
+              setMode(null);
+            }
+          }}
+        >
+          <label className="rp-field">
+            <span>
+              {mode === "heal" ? "Quantidade de cura" : "Quantidade de dano"}
+            </span>
+            <input
+              autoFocus
+              aria-label={
+                mode === "heal" ? "Quantidade de cura" : "Quantidade de dano"
+              }
+              type="number"
+              min={1}
+              max={100000}
+              value={amount}
+              onChange={(e) => setAmount(Number(e.target.value))}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              disabled={
+                disabled ||
+                !Number.isSafeInteger(amount) ||
+                amount <= 0 ||
+                amount > 100000
+              }
+            >
+              Aplicar
+            </Button>
+            <Button onClick={() => setMode(null)}>Cancelar</Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

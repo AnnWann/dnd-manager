@@ -111,10 +111,10 @@ export function CharacterSheetPlayAttributeCard({ label, name, score, check, sav
   name: string
   score: number
   check: string
-  save: string
-  proficient: boolean
+  save?: string
+  proficient?: boolean
   onCheck: (event: MouseEvent<HTMLButtonElement>) => void
-  onSave: (event: MouseEvent<HTMLButtonElement>) => void
+  onSave?: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   return <div className="grid min-w-0 gap-1 rounded-lg border border-border bg-bg-subtle p-1.5 text-center">
     <span className="text-[10px] font-semibold uppercase text-textMuted">{label}</span>
@@ -123,11 +123,11 @@ export function CharacterSheetPlayAttributeCard({ label, name, score, check, sav
       onClick={onCheck} className="flex items-center justify-between gap-1 rounded border border-border bg-bg px-1 py-1 text-[10px] hover:border-accentBorder focus-visible:ring-2 focus-visible:ring-accent">
       <span className="text-textMuted">Teste</span><strong className="text-textH">{check}</strong>
     </button>
-    <button type="button" title={`Rolar resistência de ${name}${proficient ? " (proficiente)" : ""}`}
+    {onSave && save !== undefined ? <button type="button" title={`Rolar resistência de ${name}${proficient ? " (proficiente)" : ""}`}
       aria-label={`Rolar resistência de ${name}: ${save}${proficient ? ", proficiente" : ""}`} onClick={onSave}
       className={["flex items-center justify-between gap-1 rounded border px-1 py-1 text-[10px] focus-visible:ring-2 focus-visible:ring-accent",
         proficient ? "game-state-info" : "border-border bg-bg text-textH hover:border-accentBorder"].join(" ")}>
       <span>Res.{proficient ? " ✓" : ""}</span><strong>{save}</strong>
-    </button>
+    </button> : null}
   </div>
 }

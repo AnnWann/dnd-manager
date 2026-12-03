@@ -4,10 +4,12 @@ import type {
   CharacterCustomSystemState,
 } from "../../models/customSystems/CustomSystemDefinition";
 import type { PackageDefinition, RuleAction, RuleRoll } from "./model.ts";
+import { validateSheetBindings } from "./sheetValidation.ts";
 
 export type TestState = {
   fields: Record<string, string | number | boolean>;
   resources: Record<string, number>;
+  maximums?: Record<string, number>;
 };
 export type RollResult = {
   dice: number[];
@@ -17,7 +19,7 @@ export type RollResult = {
 };
 
 export function initialTestState(definition: PackageDefinition): TestState {
-  return {
+  const state: TestState = {
     fields: Object.fromEntries(
       definition.fields
         .filter((f) => f.type !== "formula")
@@ -27,6 +29,98 @@ export function initialTestState(definition: PackageDefinition): TestState {
       definition.resources.map((r) => [r.id, r.maximum]),
     ),
   };
+  state.maximums = Object.fromEntries(
+    definition.resources.map((r) => [
+      r.id,
+      getResourceMaximum(r.id, definition, state),
+    ]),
+  );
+  state.resources = { ...state.maximums };
+  return state;
+}
+
+export function getResourceMaximum(
+  id: string,
+  definition: PackageDefinition,
+  state: TestState,
+): number {
+  const resource = definition.resources.find((r) => r.id === id);
+  if (!resource) throw new Error(`Recurso desconhecido: ${id}.`);
+  const maximum = resource.maximumFormula?.trim()
+    ? evaluateRuleFormula(resource.maximumFormula, definition, state)
+    : resource.maximum;
+  if (!Number.isFinite(maximum) || maximum < 0)
+    throw new Error(`Máximo inválido: ${resource.name}.`);
+  return maximum;
+}
+
+/** Resize resources explicitly; preserving spent amounts avoids healing on rerenders. */
+export function setTestField(
+  id: string,
+  value: string | number | boolean,
+  definition: PackageDefinition,
+  state: TestState,
+): TestState {
+  const field = definition.fields.find((f) => f.id === id);
+  if (!field || field.type === "formula")
+    throw new Error("Este campo não pode ser editado.");
+  if (
+    field.type === "number"
+      ? typeof value !== "number" || !Number.isFinite(value)
+      : typeof value !== (field.type === "boolean" ? "boolean" : "string")
+  )
+    throw new Error("Valor incompatível com o tipo do campo.");
+  const next = structuredClone(state);
+  next.fields[id] = value;
+  next.maximums = {};
+  for (const resource of definition.resources) {
+    const previousMaximum =
+      state.maximums?.[resource.id] ??
+      getResourceMaximum(resource.id, definition, state);
+    const maximum = getResourceMaximum(resource.id, definition, next);
+    const current = state.resources[resource.id] ?? previousMaximum;
+    next.maximums[resource.id] = maximum;
+    next.resources[resource.id] = Math.max(
+      0,
+      Math.min(
+        maximum,
+        resource.resize === "preserveSpent"
+          ? maximum - Math.max(0, previousMaximum - current)
+          : current,
+      ),
+    );
+  }
+  return next;
+}
+
+export function adjustVitalResource(
+  resourceId: string,
+  amount: number,
+  operation: "heal" | "damage",
+  definition: PackageDefinition,
+  state: TestState,
+  temporaryFieldId?: string,
+  absorbTemporary = false,
+): TestState {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 100000)
+    throw new Error("Informe um inteiro entre 1 e 100000.");
+  const maximum = getResourceMaximum(resourceId, definition, state);
+  const next = structuredClone(state);
+  const current = Math.max(
+    0,
+    Math.min(maximum, state.resources[resourceId] ?? maximum),
+  );
+  let applied = amount;
+  if (operation === "damage" && absorbTemporary && temporaryFieldId) {
+    const temporary = Math.max(0, Number(state.fields[temporaryFieldId]) || 0);
+    applied = Math.max(0, amount - temporary);
+    next.fields[temporaryFieldId] = Math.max(0, temporary - amount);
+  }
+  next.resources[resourceId] =
+    operation === "heal"
+      ? Math.min(maximum, current + applied)
+      : Math.max(0, current - applied);
+  return next;
 }
 
 /** Reuses the existing expression parser, without character or campaign context. */
@@ -55,7 +149,9 @@ export function evaluateRuleFormula(
       id: r.id,
       name: r.name,
       type: "number",
-      maximum: r.maximum,
+      ...(r.maximumFormula?.trim()
+        ? { maximumFormula: r.maximumFormula }
+        : { maximum: r.maximum }),
     })),
     abilityTypes: [],
     panels: [],
@@ -69,7 +165,7 @@ export function evaluateRuleFormula(
     resources: Object.fromEntries(
       definition.resources.map((r) => [
         r.id,
-        { current: state.resources[r.id] ?? r.maximum, maximum: r.maximum },
+        { current: state.resources[r.id] ?? r.maximum },
       ]),
     ),
     abilities: [],
@@ -85,8 +181,11 @@ function assertNoFormulaCycles(definition: PackageDefinition) {
   const formulas = new Map(
     definition.fields
       .filter((f) => f.type === "formula")
-      .map((f) => [f.id, f.formula]),
+      .map((f) => [`field.${f.id}`, f.formula]),
   );
+  for (const r of definition.resources)
+    if (r.maximumFormula?.trim())
+      formulas.set(`resource.${r.id}.maximum`, r.maximumFormula);
   const visited = new Set<string>(),
     active = new Set<string>();
   function visit(id: string) {
@@ -94,7 +193,7 @@ function assertNoFormulaCycles(definition: PackageDefinition) {
     if (visited.has(id)) return;
     active.add(id);
     for (const match of (formulas.get(id) ?? "").matchAll(
-      /\bfield\.([a-zA-Z_][a-zA-Z0-9_]*)/g,
+      /\b(field\.[a-zA-Z_][a-zA-Z0-9_]*|resource\.[a-zA-Z_][a-zA-Z0-9_]*\.maximum)\b/g,
     )) {
       if (formulas.has(match[1])) visit(match[1]);
     }
@@ -141,6 +240,18 @@ export function rollRule(
   return { dice, modifier, total, success: total >= roll.difficulty };
 }
 
+export function resolveRollVariant(
+  roll: RuleRoll,
+  mode: string,
+  definition: PackageDefinition,
+): RuleRoll {
+  const alternative = roll.alternatives?.find((a) => a.id === mode);
+  if (!alternative) return roll;
+  const resolved = definition.rolls.find((r) => r.id === alternative.rollId);
+  if (!resolved) throw new Error("A variante de rolagem não existe.");
+  return resolved;
+}
+
 export function executeTestAction(
   action: RuleAction,
   definition: PackageDefinition,
@@ -158,7 +269,8 @@ export function executeTestAction(
     throw new Error("O custo deve ser positivo ou zero.");
   if (
     resource &&
-    (state.resources[resource.id] ?? resource.maximum) < action.cost
+    (state.resources[resource.id] ??
+      getResourceMaximum(resource.id, definition, state)) < action.cost
   )
     throw new Error(`${resource.name} insuficiente.`);
   // Resolve first; a malformed roll must never consume a resource.
@@ -168,7 +280,8 @@ export function executeTestAction(
   const next = structuredClone(state);
   if (resource)
     next.resources[resource.id] =
-      (next.resources[resource.id] ?? resource.maximum) - action.cost;
+      (next.resources[resource.id] ??
+        getResourceMaximum(resource.id, definition, state)) - action.cost;
   return { state: next, result };
 }
 
@@ -207,7 +320,18 @@ export function validatePackage(definition: PackageDefinition): string[] {
     )
       issues.push(`Valor inicial inválido: ${field.name}.`);
   }
-  const state = initialTestState(definition);
+  let state: TestState;
+  try {
+    state = initialTestState(definition);
+  } catch (error) {
+    issues.push(errorMessage(error));
+    state = {
+      fields: Object.fromEntries(
+        definition.fields.map((f) => [f.id, f.initial]),
+      ),
+      resources: {},
+    };
+  }
   for (const field of definition.fields.filter((f) => f.type === "formula")) {
     try {
       evaluateRuleFormula(`field.${field.id}`, definition, state);
@@ -218,8 +342,17 @@ export function validatePackage(definition: PackageDefinition): string[] {
   for (const resource of definition.resources) {
     if (!Number.isFinite(resource.maximum) || resource.maximum < 0)
       issues.push(`Máximo inválido: ${resource.name}.`);
+    try {
+      getResourceMaximum(resource.id, definition, state);
+    } catch (error) {
+      issues.push(`${resource.name}: ${errorMessage(error)}`);
+    }
   }
   for (const roll of definition.rolls) {
+    for (const alternative of roll.alternatives ?? []) {
+      if (!definition.rolls.some((r) => r.id === alternative.rollId))
+        issues.push(`${roll.name}: variante não encontrada.`);
+    }
     try {
       if (
         !Number.isFinite(roll.difficulty) ||
@@ -248,7 +381,7 @@ export function validatePackage(definition: PackageDefinition): string[] {
     if (!Number.isInteger(advance.level) || advance.level < 1)
       issues.push(`${advance.name}: marco deve ser um inteiro positivo.`);
   }
-  return [...new Set(issues)];
+  return [...new Set([...issues, ...validateSheetBindings(definition)])];
 }
 export function errorMessage(error: unknown) {
   return error instanceof Error

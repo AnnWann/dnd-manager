@@ -58,13 +58,16 @@ import {
 } from "./persistence";
 import { errorMessage, validatePackage } from "./runtime";
 import { PackageTestBench } from "./TestBench";
+import { SheetComposer } from "./SheetComposer";
+import fiveEExample from "./examples/fantasia-5e.json";
 import "./rule-packages.css";
+import "./package-sheet.css";
 
 const ROOT = "/user/rule-packages";
 const SECTIONS = [
   { id: "overview", label: "Visão geral", icon: PackageOpen },
   { id: "structure", label: "Estrutura e campos", icon: Boxes },
-  { id: "sheet", label: "Ficha", icon: LayoutTemplate },
+  { id: "sheet", label: "Composição da ficha", icon: LayoutTemplate },
   { id: "rolls", label: "Rolagens", icon: Dices },
   { id: "resources", label: "Recursos", icon: Heart },
   { id: "actions", label: "Ações", icon: Zap },
@@ -90,7 +93,7 @@ function PackageStudio({
   author: string;
 }) {
   const navigate = useNavigate();
-  const { packageId, section = "overview" } = useParams();
+  const { packageId, section = "sheet" } = useParams();
   const [loaded] = useState(() => {
     try {
       return {
@@ -134,8 +137,16 @@ function PackageStudio({
       ),
     );
   }
-  function create(template: TemplateKind) {
-    const next = createRulePackage(template, author);
+  function create(template: TemplateKind | "five-e") {
+    const next =
+      template === "five-e"
+        ? {
+            ...createRulePackage("blank", author),
+            draft: structuredClone(
+              fiveEExample.definition,
+            ) as PackageDefinition,
+          }
+        : createRulePackage(template, author);
     if (persist([...packages, next])) {
       setCreating(false);
       navigate(`${ROOT}/${next.id}`);
@@ -377,10 +388,17 @@ function PackageStudio({
           <div className="rp-template-heading">
             <h2>Um ponto de partida</h2>
             <span>
-              Modelos demonstrativos, sem conteúdo oficial de editoras.
+              Modelos editáveis. O exemplo 5e usa a base aberta SRD 5.1.
             </span>
           </div>
           <div className="rp-template-grid">
+            <TemplateCard
+              name="Ficha de fantasia 5e"
+              description="Atributos, perícias, vida e ataques com a apresentação da ficha atual."
+              icon={<LayoutTemplate />}
+              onClick={() => create("five-e")}
+              disabled={!!loaded.error}
+            />
             <TemplateCard
               name="Página em branco"
               description="Defina os conceitos e as regras do seu próprio jogo."
@@ -443,22 +461,46 @@ function PackageStudio({
               </Button>
             </div>
           </header>
-          <div className="rp-editor-layout">
+          <div
+            className={`rp-editor-layout ${activeSection === "sheet" ? "rp-canvas-layout" : ""}`}
+          >
             <nav className="rp-editor-nav" aria-label="Editor do pacote">
-              {SECTIONS.map((s) => (
-                <Link
-                  key={s.id}
-                  to={`${ROOT}/${pack.id}/${s.id}`}
-                  aria-current={activeSection === s.id ? "page" : undefined}
-                >
-                  <s.icon size={17} />
-                  {s.label}
-                </Link>
-              ))}
-              <div className="rp-nav-footer">
-                <span className="rp-badge">Rascunho privado</span>
-                <p>Teste antes de criar uma versão.</p>
-              </div>
+              {SECTIONS.filter((s) =>
+                ["sheet", "overview", "versions"].includes(s.id),
+              )
+                .sort((a, b) =>
+                  a.id === "sheet" ? -1 : b.id === "sheet" ? 1 : 0,
+                )
+                .map((s) => (
+                  <Link
+                    key={s.id}
+                    to={`${ROOT}/${pack.id}/${s.id}`}
+                    aria-current={activeSection === s.id ? "page" : undefined}
+                  >
+                    <s.icon size={17} />
+                    {s.id === "sheet" ? "Editor da ficha" : s.label}
+                  </Link>
+                ))}
+              <details
+                className="rp-advanced-nav"
+                open={
+                  !["sheet", "overview", "versions"].includes(activeSection)
+                }
+              >
+                <summary>Regras avançadas</summary>
+                {SECTIONS.filter(
+                  (s) => !["sheet", "overview", "versions"].includes(s.id),
+                ).map((s) => (
+                  <Link
+                    key={s.id}
+                    to={`${ROOT}/${pack.id}/${s.id}`}
+                    aria-current={activeSection === s.id ? "page" : undefined}
+                  >
+                    <s.icon size={16} />
+                    {s.label}
+                  </Link>
+                ))}
+              </details>
             </nav>
             <main className="rp-editor-content">
               <PackageEditor
@@ -535,7 +577,7 @@ function CreatePackageDialog({
   onCreate,
 }: {
   onClose: () => void;
-  onCreate: (t: TemplateKind) => void;
+  onCreate: (t: TemplateKind | "five-e") => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   return (
@@ -589,6 +631,12 @@ function CreatePackageDialog({
         <p>Todos os modelos podem ser personalizados depois.</p>
         <div className="rp-stack">
           <TemplateCard
+            name="Ficha de fantasia 5e"
+            description="Componentes da ficha atual conectados às regras do pacote."
+            icon={<LayoutTemplate />}
+            onClick={() => onCreate("five-e")}
+          />
+          <TemplateCard
             name="Começar do zero"
             description="Uma estrutura aberta para suas próprias ideias."
             icon={<WandSparkles />}
@@ -639,26 +687,24 @@ function PackageEditor({
   }
   const issues = validatePackage(d);
 
-  if (section === "test" || section === "sheet")
+  if (section === "sheet")
     return (
       <>
         <SectionHeading
-          title={
-            section === "sheet"
-              ? "Uma ficha com a cara do seu jogo"
-              : "Laboratório de regras"
-          }
-          description={
-            section === "sheet"
-              ? "Os campos são agrupados pela seção definida em Estrutura. Altere os valores para conferir os cálculos."
-              : "Experimente rolagens e ações com uma entidade de teste. Os resultados ficam apenas neste laboratório."
-          }
+          title="Editor da ficha"
+          description="Comece pelo quadro. Adicione componentes e ajuste aparência e regras no mesmo lugar."
         />
-        <PackageTestBench
-          key={pack.id}
-          definition={d}
-          sheetOnly={section === "sheet"}
+        <SheetComposer definition={d} onChange={update} />
+      </>
+    );
+  if (section === "test")
+    return (
+      <>
+        <SectionHeading
+          title="Laboratório de regras"
+          description="Use a ficha de jogo montada pelo pacote. A configuração e os resultados pertencem somente à entidade de teste."
         />
+        <PackageTestBench key={pack.id} definition={d} />
       </>
     );
   if (section === "overview")
@@ -907,6 +953,38 @@ function PackageEditor({
                   <option value="none">Somente manualmente</option>
                   <option value="rest">Ao descansar</option>
                   <option value="round">Ao encerrar uma rodada</option>
+                </Select>
+              </Field>
+              <Field
+                label="Fórmula do máximo (opcional)"
+                wide
+                hint="Quando preenchida, substitui o máximo fixo e acompanha os campos da entidade."
+              >
+                <input
+                  value={r.maximumFormula ?? ""}
+                  placeholder="Ex.: field.pv_max_calculados"
+                  onChange={(e) =>
+                    change({
+                      ...r,
+                      maximumFormula: e.target.value || undefined,
+                    })
+                  }
+                />
+              </Field>
+              <Field label="Quando o máximo mudar">
+                <Select
+                  value={r.resize ?? "preserveCurrent"}
+                  onChange={(e) =>
+                    change({
+                      ...r,
+                      resize: e.target.value as RuleResource["resize"],
+                    })
+                  }
+                >
+                  <option value="preserveCurrent">Preservar valor atual</option>
+                  <option value="preserveSpent">
+                    Preservar quantidade gasta
+                  </option>
                 </Select>
               </Field>
             </>

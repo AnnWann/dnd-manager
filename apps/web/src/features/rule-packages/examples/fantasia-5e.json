@@ -1,0 +1,4514 @@
+{
+  "format": "rpg.rule-package",
+  "schemaVersion": 1,
+  "definition": {
+    "name": "Fantasia 5e — SRD 5.1 (2014)",
+    "description": "Ficha de demonstração compatível com quinta edição de 2014, composta pelo pacote: atributos, perícias, PV e ataques usam os componentes compartilhados da ficha atual. O exemplo inicial é um mago de nível 5. Fórmulas, fontes visuais e rolagens são configuráveis; condições e características completas ainda dependem de adjudicação.",
+    "author": "Adaptação demonstrativa independente para o Estúdio de Regras",
+    "kind": "system",
+    "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
+    "credits": "This work includes material taken from the System Reference Document 5.1 (\"SRD 5.1\") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.\n\nFonte utilizada: https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf\n\nAlterações: adaptação independente para o schema rpg.rule-package, versão 1; organização e rótulos em português, fórmulas executáveis, controles manuais e instruções originais para as limitações do protótipo. Os rótulos em português não constituem uma tradução oficial. Material original desta adaptação também disponibilizado sob CC BY 4.0. Nenhum endosso é afirmado.",
+    "dependencies": "Requer o protótipo do Estúdio de Regras com format=rpg.rule-package e schemaVersion=1. Sem dependências externas de pacotes. Funciona no laboratório; instalação em campanhas ainda não disponível.",
+    "entityName": "Aventureiro — ficha 5e",
+    "fields": [
+      {
+        "id": "nome",
+        "name": "Nome",
+        "type": "text",
+        "initial": "Aventureiro de demonstração",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "ancestralidade",
+        "name": "Ancestralidade",
+        "type": "text",
+        "initial": "Personalize",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "antecedente",
+        "name": "Antecedente",
+        "type": "text",
+        "initial": "Personalize",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "alinhamento",
+        "name": "Alinhamento",
+        "type": "text",
+        "initial": "",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "idiomas",
+        "name": "Idiomas",
+        "type": "text",
+        "initial": "Comum",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "proficiencias",
+        "name": "Ferramentas, armas e armaduras",
+        "type": "text",
+        "initial": "Personalize conforme classe e antecedente",
+        "formula": "",
+        "section": "Identidade"
+      },
+      {
+        "id": "magias_conhecidas",
+        "name": "Livro, magias conhecidas e preparadas",
+        "type": "text",
+        "initial": "Registre manualmente as magias escolhidas e sua preparação.",
+        "formula": "",
+        "section": "Conjuração — escolhas"
+      },
+      {
+        "id": "nv_barbaro",
+        "name": "Nível de Bárbaro",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_bardo",
+        "name": "Nível de Bardo",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_clerigo",
+        "name": "Nível de Clérigo",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_druida",
+        "name": "Nível de Druida",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_guerreiro",
+        "name": "Nível de Guerreiro",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_monge",
+        "name": "Nível de Monge",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_paladino",
+        "name": "Nível de Paladino",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_patrulheiro",
+        "name": "Nível de Patrulheiro",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_ladino",
+        "name": "Nível de Ladino",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_feiticeiro",
+        "name": "Nível de Feiticeiro",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_bruxo",
+        "name": "Nível de Bruxo",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nv_mago",
+        "name": "Nível de Mago",
+        "type": "number",
+        "initial": 5,
+        "formula": "",
+        "section": "Classes — níveis individuais"
+      },
+      {
+        "id": "nivel",
+        "name": "Nível total",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.nv_barbaro + field.nv_bardo + field.nv_clerigo + field.nv_druida + field.nv_guerreiro + field.nv_monge + field.nv_paladino + field.nv_patrulheiro + field.nv_ladino + field.nv_feiticeiro + field.nv_bruxo + field.nv_mago",
+        "section": "Progressão — totais"
+      },
+      {
+        "id": "proficiencia",
+        "name": "Bônus de proficiência",
+        "type": "formula",
+        "initial": 0,
+        "formula": "2 + floor((clamp(field.nivel, 1, 20) - 1) / 4)",
+        "section": "Progressão — totais"
+      },
+      {
+        "id": "xp",
+        "name": "Pontos de experiência",
+        "type": "number",
+        "initial": 6500,
+        "formula": "",
+        "section": "Progressão — totais"
+      },
+      {
+        "id": "nivel_por_xp",
+        "name": "Nível sugerido pela XP (referência)",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.xp >= 355000, 20, if(field.xp >= 305000, 19, if(field.xp >= 265000, 18, if(field.xp >= 225000, 17, if(field.xp >= 195000, 16, if(field.xp >= 165000, 15, if(field.xp >= 140000, 14, if(field.xp >= 120000, 13, if(field.xp >= 100000, 12, if(field.xp >= 85000, 11, if(field.xp >= 64000, 10, if(field.xp >= 48000, 9, if(field.xp >= 34000, 8, if(field.xp >= 23000, 7, if(field.xp >= 14000, 6, if(field.xp >= 6500, 5, if(field.xp >= 2700, 4, if(field.xp >= 900, 3, if(field.xp >= 300, 2, 1)))))))))))))))))))",
+        "section": "Progressão — totais"
+      },
+      {
+        "id": "str",
+        "name": "Força",
+        "type": "number",
+        "initial": 8,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "dex",
+        "name": "Destreza",
+        "type": "number",
+        "initial": 14,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "con",
+        "name": "Constituição",
+        "type": "number",
+        "initial": 14,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "int",
+        "name": "Inteligência",
+        "type": "number",
+        "initial": 16,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "wis",
+        "name": "Sabedoria",
+        "type": "number",
+        "initial": 12,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "cha",
+        "name": "Carisma",
+        "type": "number",
+        "initial": 10,
+        "formula": "",
+        "section": "Atributos"
+      },
+      {
+        "id": "str_mod",
+        "name": "Modificador de Força",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.str - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "dex_mod",
+        "name": "Modificador de Destreza",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.dex - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "con_mod",
+        "name": "Modificador de Constituição",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.con - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "int_mod",
+        "name": "Modificador de Inteligência",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.int - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "wis_mod",
+        "name": "Modificador de Sabedoria",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.wis - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "cha_mod",
+        "name": "Modificador de Carisma",
+        "type": "formula",
+        "initial": 0,
+        "formula": "floor((field.cha - 10) / 2)",
+        "section": "Modificadores de atributo"
+      },
+      {
+        "id": "acrobacia_grau",
+        "name": "Acrobacia — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "acrobacia_extra",
+        "name": "Acrobacia — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "arcanismo_grau",
+        "name": "Arcanismo — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "arcanismo_extra",
+        "name": "Arcanismo — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "atletismo_grau",
+        "name": "Atletismo — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "atletismo_extra",
+        "name": "Atletismo — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "atuacao_grau",
+        "name": "Atuação — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "atuacao_extra",
+        "name": "Atuação — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "enganacao_grau",
+        "name": "Enganação — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "enganacao_extra",
+        "name": "Enganação — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "furtividade_grau",
+        "name": "Furtividade — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "furtividade_extra",
+        "name": "Furtividade — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "historia_grau",
+        "name": "História — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "historia_extra",
+        "name": "História — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "intimidacao_grau",
+        "name": "Intimidação — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "intimidacao_extra",
+        "name": "Intimidação — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "intuicao_grau",
+        "name": "Intuição — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "intuicao_extra",
+        "name": "Intuição — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "investigacao_grau",
+        "name": "Investigação — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "investigacao_extra",
+        "name": "Investigação — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "lidar_animais_grau",
+        "name": "Lidar com Animais — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "lidar_animais_extra",
+        "name": "Lidar com Animais — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "medicina_grau",
+        "name": "Medicina — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "medicina_extra",
+        "name": "Medicina — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "natureza_grau",
+        "name": "Natureza — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "natureza_extra",
+        "name": "Natureza — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "percepcao_grau",
+        "name": "Percepção — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "percepcao_extra",
+        "name": "Percepção — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "persuasao_grau",
+        "name": "Persuasão — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "persuasao_extra",
+        "name": "Persuasão — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "prestidigitacao_grau",
+        "name": "Prestidigitação — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "prestidigitacao_extra",
+        "name": "Prestidigitação — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "religiao_grau",
+        "name": "Religião — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "religiao_extra",
+        "name": "Religião — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "sobrevivencia_grau",
+        "name": "Sobrevivência — grau: 0 / 0.5 / 1 / 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — treinamento"
+      },
+      {
+        "id": "sobrevivencia_extra",
+        "name": "Sobrevivência — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Perícias — ajustes"
+      },
+      {
+        "id": "acrobacia_bonus",
+        "name": "Acrobacia",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.dex_mod + floor(field.proficiencia * field.acrobacia_grau) + field.acrobacia_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "arcanismo_bonus",
+        "name": "Arcanismo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + floor(field.proficiencia * field.arcanismo_grau) + field.arcanismo_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "atletismo_bonus",
+        "name": "Atletismo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.str_mod + floor(field.proficiencia * field.atletismo_grau) + field.atletismo_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "atuacao_bonus",
+        "name": "Atuação",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.cha_mod + floor(field.proficiencia * field.atuacao_grau) + field.atuacao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "enganacao_bonus",
+        "name": "Enganação",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.cha_mod + floor(field.proficiencia * field.enganacao_grau) + field.enganacao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "furtividade_bonus",
+        "name": "Furtividade",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.dex_mod + floor(field.proficiencia * field.furtividade_grau) + field.furtividade_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "historia_bonus",
+        "name": "História",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + floor(field.proficiencia * field.historia_grau) + field.historia_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "intimidacao_bonus",
+        "name": "Intimidação",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.cha_mod + floor(field.proficiencia * field.intimidacao_grau) + field.intimidacao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "intuicao_bonus",
+        "name": "Intuição",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + floor(field.proficiencia * field.intuicao_grau) + field.intuicao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "investigacao_bonus",
+        "name": "Investigação",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + floor(field.proficiencia * field.investigacao_grau) + field.investigacao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "lidar_animais_bonus",
+        "name": "Lidar com Animais",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + floor(field.proficiencia * field.lidar_animais_grau) + field.lidar_animais_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "medicina_bonus",
+        "name": "Medicina",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + floor(field.proficiencia * field.medicina_grau) + field.medicina_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "natureza_bonus",
+        "name": "Natureza",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + floor(field.proficiencia * field.natureza_grau) + field.natureza_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "percepcao_bonus",
+        "name": "Percepção",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + floor(field.proficiencia * field.percepcao_grau) + field.percepcao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "persuasao_bonus",
+        "name": "Persuasão",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.cha_mod + floor(field.proficiencia * field.persuasao_grau) + field.persuasao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "prestidigitacao_bonus",
+        "name": "Prestidigitação",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.dex_mod + floor(field.proficiencia * field.prestidigitacao_grau) + field.prestidigitacao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "religiao_bonus",
+        "name": "Religião",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + floor(field.proficiencia * field.religiao_grau) + field.religiao_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "sobrevivencia_bonus",
+        "name": "Sobrevivência",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + floor(field.proficiencia * field.sobrevivencia_grau) + field.sobrevivencia_extra",
+        "section": "Perícias — bônus finais"
+      },
+      {
+        "id": "save_str_treinado",
+        "name": "Salvaguarda de Força — proficiente",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_str_extra",
+        "name": "Salvaguarda de Força — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_str",
+        "name": "Salvaguarda de Força",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.str_mod + if(field.save_str_treinado, field.proficiencia, 0) + field.save_str_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "save_dex_treinado",
+        "name": "Salvaguarda de Destreza — proficiente",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_dex_extra",
+        "name": "Salvaguarda de Destreza — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_dex",
+        "name": "Salvaguarda de Destreza",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.dex_mod + if(field.save_dex_treinado, field.proficiencia, 0) + field.save_dex_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "save_con_treinado",
+        "name": "Salvaguarda de Constituição — proficiente",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_con_extra",
+        "name": "Salvaguarda de Constituição — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_con",
+        "name": "Salvaguarda de Constituição",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.con_mod + if(field.save_con_treinado, field.proficiencia, 0) + field.save_con_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "save_int_treinado",
+        "name": "Salvaguarda de Inteligência — proficiente",
+        "type": "boolean",
+        "initial": true,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_int_extra",
+        "name": "Salvaguarda de Inteligência — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_int",
+        "name": "Salvaguarda de Inteligência",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.int_mod + if(field.save_int_treinado, field.proficiencia, 0) + field.save_int_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "save_wis_treinado",
+        "name": "Salvaguarda de Sabedoria — proficiente",
+        "type": "boolean",
+        "initial": true,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_wis_extra",
+        "name": "Salvaguarda de Sabedoria — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_wis",
+        "name": "Salvaguarda de Sabedoria",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.wis_mod + if(field.save_wis_treinado, field.proficiencia, 0) + field.save_wis_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "save_cha_treinado",
+        "name": "Salvaguarda de Carisma — proficiente",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Salvaguardas — treinamento"
+      },
+      {
+        "id": "save_cha_extra",
+        "name": "Salvaguarda de Carisma — bônus adicional",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Salvaguardas — ajustes"
+      },
+      {
+        "id": "save_cha",
+        "name": "Salvaguarda de Carisma",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.cha_mod + if(field.save_cha_treinado, field.proficiencia, 0) + field.save_cha_extra",
+        "section": "Salvaguardas — bônus finais"
+      },
+      {
+        "id": "percepcao_passivo_ajuste",
+        "name": "Percepção passiva — vantagem +5 / desvantagem -5",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Testes passivos — ajustes"
+      },
+      {
+        "id": "percepcao_passiva",
+        "name": "Percepção passiva",
+        "type": "formula",
+        "initial": 0,
+        "formula": "10 + field.percepcao_bonus + field.percepcao_passivo_ajuste",
+        "section": "Testes passivos"
+      },
+      {
+        "id": "investigacao_passivo_ajuste",
+        "name": "Investigação passiva — vantagem +5 / desvantagem -5",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Testes passivos — ajustes"
+      },
+      {
+        "id": "investigacao_passiva",
+        "name": "Investigação passiva",
+        "type": "formula",
+        "initial": 0,
+        "formula": "10 + field.investigacao_bonus + field.investigacao_passivo_ajuste",
+        "section": "Testes passivos"
+      },
+      {
+        "id": "intuicao_passivo_ajuste",
+        "name": "Intuição passiva — vantagem +5 / desvantagem -5",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Testes passivos — ajustes"
+      },
+      {
+        "id": "intuicao_passiva",
+        "name": "Intuição passiva",
+        "type": "formula",
+        "initial": 0,
+        "formula": "10 + field.intuicao_bonus + field.intuicao_passivo_ajuste",
+        "section": "Testes passivos"
+      },
+      {
+        "id": "armadura_base",
+        "name": "CA base da armadura",
+        "type": "number",
+        "initial": 10,
+        "formula": "",
+        "section": "Defesa — configuração"
+      },
+      {
+        "id": "armadura_limite_dex",
+        "name": "Limite do modificador de Destreza: 99 / 2 / 0",
+        "type": "number",
+        "initial": 99,
+        "formula": "",
+        "section": "Defesa — configuração"
+      },
+      {
+        "id": "armadura_pesada",
+        "name": "Usa armadura pesada (ignora Destreza)",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Defesa — configuração"
+      },
+      {
+        "id": "escudo_bonus",
+        "name": "Bônus de escudo: 0 ou 2",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Defesa — configuração"
+      },
+      {
+        "id": "ca_extra",
+        "name": "Outros bônus de CA",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Defesa — configuração"
+      },
+      {
+        "id": "ca",
+        "name": "Classe de Armadura",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.armadura_base + if(field.armadura_pesada, 0, min(field.dex_mod, field.armadura_limite_dex)) + field.escudo_bonus + field.ca_extra",
+        "section": "Combate — valores finais"
+      },
+      {
+        "id": "iniciativa_extra",
+        "name": "Bônus adicional de iniciativa",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Combate — configuração"
+      },
+      {
+        "id": "iniciativa",
+        "name": "Bônus de iniciativa",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.dex_mod + field.iniciativa_extra",
+        "section": "Combate — valores finais"
+      },
+      {
+        "id": "velocidade",
+        "name": "Deslocamento em metros",
+        "type": "number",
+        "initial": 9,
+        "formula": "",
+        "section": "Combate — configuração"
+      },
+      {
+        "id": "dano_recebido",
+        "name": "Dano de uma única fonte: CD de concentração",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Combate — configuração"
+      },
+      {
+        "id": "cd_concentracao",
+        "name": "CD de concentração",
+        "type": "formula",
+        "initial": 0,
+        "formula": "max(10, floor(field.dano_recebido / 2))",
+        "section": "Combate — valores finais"
+      },
+      {
+        "id": "primeiro_dado_vida",
+        "name": "Faces do dado de vida da classe inicial",
+        "type": "number",
+        "initial": 6,
+        "formula": "",
+        "section": "Vida — configuração"
+      },
+      {
+        "id": "pv_extra",
+        "name": "Ajuste de PV máximos (rolagens, talentos e outras fontes)",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Vida — configuração"
+      },
+      {
+        "id": "pv_max_calculados",
+        "name": "PV máximos — avanço por média",
+        "type": "formula",
+        "initial": 0,
+        "formula": "max(1, field.nv_barbaro * max(1, 7 + field.con_mod) + field.nv_bardo * max(1, 5 + field.con_mod) + field.nv_clerigo * max(1, 5 + field.con_mod) + field.nv_druida * max(1, 5 + field.con_mod) + field.nv_guerreiro * max(1, 6 + field.con_mod) + field.nv_monge * max(1, 5 + field.con_mod) + field.nv_paladino * max(1, 6 + field.con_mod) + field.nv_patrulheiro * max(1, 6 + field.con_mod) + field.nv_ladino * max(1, 5 + field.con_mod) + field.nv_feiticeiro * max(1, 4 + field.con_mod) + field.nv_bruxo * max(1, 5 + field.con_mod) + field.nv_mago * max(1, 4 + field.con_mod) - max(1, floor(field.primeiro_dado_vida / 2) + 1 + field.con_mod) + max(1, field.primeiro_dado_vida + field.con_mod) + field.pv_extra)",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "dados_vida_d6",
+        "name": "Dados de vida d6 — máximo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.nv_feiticeiro + field.nv_mago",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "dados_vida_d8",
+        "name": "Dados de vida d8 — máximo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.nv_bardo + field.nv_clerigo + field.nv_druida + field.nv_monge + field.nv_ladino + field.nv_bruxo",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "dados_vida_d10",
+        "name": "Dados de vida d10 — máximo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.nv_guerreiro + field.nv_paladino + field.nv_patrulheiro",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "dados_vida_d12",
+        "name": "Dados de vida d12 — máximo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.nv_barbaro",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "dados_vida_recuperar",
+        "name": "Dados de vida recuperáveis por descanso longo",
+        "type": "formula",
+        "initial": 0,
+        "formula": "max(1, floor(field.nivel / 2))",
+        "section": "Vida — limites calculados"
+      },
+      {
+        "id": "capacidade_carga",
+        "name": "Capacidade normal de carga em libras",
+        "type": "formula",
+        "initial": 0,
+        "formula": "15 * field.str",
+        "section": "Exploração — cálculos"
+      },
+      {
+        "id": "arma_nome",
+        "name": "Arma principal (dano configurado: 1d4)",
+        "type": "text",
+        "initial": "Adaga",
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "arma_usa_dex",
+        "name": "Arma principal usa Destreza",
+        "type": "boolean",
+        "initial": true,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "arma_usa_magia",
+        "name": "Arma principal usa atributo de conjuração",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "arma_proficiente",
+        "name": "Proficiente com a arma principal",
+        "type": "boolean",
+        "initial": true,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "arma_magica",
+        "name": "Bônus mágico da arma principal",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "ataque_extra",
+        "name": "Outros bônus de ataque",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "dano_extra",
+        "name": "Outros bônus fixos de dano",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "ataques_override",
+        "name": "Ataques por ação — substituição manual (0 = automático)",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Ataques — configuração"
+      },
+      {
+        "id": "arma_mod",
+        "name": "Atributo da arma principal",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.arma_usa_magia, field.mod_conjuracao, if(field.arma_usa_dex, field.dex_mod, field.str_mod))",
+        "section": "Ataques — valores finais"
+      },
+      {
+        "id": "ataque_arma",
+        "name": "Ataque com arma principal",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.arma_mod + if(field.arma_proficiente, field.proficiencia, 0) + field.arma_magica + field.ataque_extra",
+        "section": "Ataques — valores finais"
+      },
+      {
+        "id": "dano_arma",
+        "name": "Modificador de dano da arma principal",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.arma_mod + field.arma_magica + field.dano_extra",
+        "section": "Ataques — valores finais"
+      },
+      {
+        "id": "ataques_por_acao",
+        "name": "Ataques por ação Atacar",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.ataques_override > 0, field.ataques_override, max(if(field.nv_guerreiro >= 20, 4, if(field.nv_guerreiro >= 11, 3, if(field.nv_guerreiro >= 5, 2, 1))), if(field.nv_barbaro >= 5, 2, 1), if(field.nv_monge >= 5, 2, 1), if(field.nv_paladino >= 5, 2, 1), if(field.nv_patrulheiro >= 5, 2, 1)))",
+        "section": "Ataques — valores finais"
+      },
+      {
+        "id": "atributo_magia",
+        "name": "Atributo de conjuração: 1 INT / 2 SAB / 3 CAR",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Conjuração — configuração"
+      },
+      {
+        "id": "magia_cd_extra",
+        "name": "Bônus adicional na CD de magias",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Conjuração — configuração"
+      },
+      {
+        "id": "magia_ataque_extra",
+        "name": "Bônus adicional no ataque mágico",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Conjuração — configuração"
+      },
+      {
+        "id": "guerreiro_conjura",
+        "name": "Guerreiro usa progressão de um terço",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Conjuração — configuração"
+      },
+      {
+        "id": "ladino_conjura",
+        "name": "Ladino usa progressão de um terço",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Conjuração — configuração"
+      },
+      {
+        "id": "mod_conjuracao",
+        "name": "Modificador de conjuração",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.atributo_magia == 1, field.int_mod, if(field.atributo_magia == 2, field.wis_mod, field.cha_mod))",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "cd_magia",
+        "name": "CD de resistência a magias",
+        "type": "formula",
+        "initial": 0,
+        "formula": "8 + field.proficiencia + field.mod_conjuracao + field.magia_cd_extra",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "ataque_magia",
+        "name": "Bônus de ataque mágico",
+        "type": "formula",
+        "initial": 0,
+        "formula": "field.proficiencia + field.mod_conjuracao + field.magia_ataque_extra",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "classes_conjuradoras",
+        "name": "Classes com Conjuração (sem pacto)",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_bardo > 0, 1, 0) + if(field.nv_clerigo > 0, 1, 0) + if(field.nv_druida > 0, 1, 0) + if(field.nv_feiticeiro > 0, 1, 0) + if(field.nv_mago > 0, 1, 0) + if(field.nv_paladino >= 2, 1, 0) + if(field.nv_patrulheiro >= 2, 1, 0) + if(field.guerreiro_conjura, if(field.nv_guerreiro >= 3, 1, 0), 0) + if(field.ladino_conjura, if(field.nv_ladino >= 3, 1, 0), 0)",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "nivel_conjurador",
+        "name": "Nível equivalente para espaços (sem pacto)",
+        "type": "formula",
+        "initial": 0,
+        "formula": "clamp(field.nv_bardo + field.nv_clerigo + field.nv_druida + field.nv_feiticeiro + field.nv_mago + if(field.nv_paladino >= 2, if(field.classes_conjuradoras > 1, floor(field.nv_paladino / 2), ceil(field.nv_paladino / 2)), 0) + if(field.nv_patrulheiro >= 2, if(field.classes_conjuradoras > 1, floor(field.nv_patrulheiro / 2), ceil(field.nv_patrulheiro / 2)), 0) + if(field.guerreiro_conjura, if(field.nv_guerreiro >= 3, if(field.classes_conjuradoras > 1, floor(field.nv_guerreiro / 3), ceil(field.nv_guerreiro / 3)), 0), 0) + if(field.ladino_conjura, if(field.nv_ladino >= 3, if(field.classes_conjuradoras > 1, floor(field.nv_ladino / 3), ceil(field.nv_ladino / 3)), 0), 0), 0, 20)",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "slots_1_max",
+        "name": "Espaços de 1º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 3, 4, if(field.nivel_conjurador >= 2, 3, if(field.nivel_conjurador >= 1, 2, 0)))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_2_max",
+        "name": "Espaços de 2º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 4, 3, if(field.nivel_conjurador >= 3, 2, 0))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_3_max",
+        "name": "Espaços de 3º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 6, 3, if(field.nivel_conjurador >= 5, 2, 0))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_4_max",
+        "name": "Espaços de 4º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 9, 3, if(field.nivel_conjurador >= 8, 2, if(field.nivel_conjurador >= 7, 1, 0)))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_5_max",
+        "name": "Espaços de 5º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 18, 3, if(field.nivel_conjurador >= 10, 2, if(field.nivel_conjurador >= 9, 1, 0)))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_6_max",
+        "name": "Espaços de 6º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 19, 2, if(field.nivel_conjurador >= 11, 1, 0))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_7_max",
+        "name": "Espaços de 7º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 20, 2, if(field.nivel_conjurador >= 13, 1, 0))",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_8_max",
+        "name": "Espaços de 8º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 15, 1, 0)",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "slots_9_max",
+        "name": "Espaços de 9º círculo — máximo calculado",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nivel_conjurador >= 17, 1, 0)",
+        "section": "Conjuração — limites de espaços"
+      },
+      {
+        "id": "pacto_quantidade",
+        "name": "Pacto — quantidade de espaços",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_bruxo >= 17, 4, if(field.nv_bruxo >= 11, 3, if(field.nv_bruxo >= 2, 2, if(field.nv_bruxo >= 1, 1, 0))))",
+        "section": "Conjuração — pacto"
+      },
+      {
+        "id": "pacto_circulo",
+        "name": "Pacto — círculo dos espaços",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_bruxo > 0, min(5, ceil(field.nv_bruxo / 2)), 0)",
+        "section": "Conjuração — pacto"
+      },
+      {
+        "id": "truque_dados",
+        "name": "Dados dos truques com escala 1/5/11/17",
+        "type": "formula",
+        "initial": 0,
+        "formula": "1 + if(field.nivel >= 5, 1, 0) + if(field.nivel >= 11, 1, 0) + if(field.nivel >= 17, 1, 0)",
+        "section": "Conjuração — cálculos"
+      },
+      {
+        "id": "pv_temporarios",
+        "name": "Pontos de vida temporários",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "concentrando",
+        "name": "Concentrando em uma magia",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "morte_sucessos",
+        "name": "Sucessos contra a morte — 0 a 3",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "morte_falhas",
+        "name": "Falhas contra a morte — 0 a 3",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "inspiracao",
+        "name": "Possui Inspiração",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "exaustao",
+        "name": "Nível de exaustão — 0 a 6",
+        "type": "number",
+        "initial": 0,
+        "formula": "",
+        "section": "Estado — acompanhamento manual"
+      },
+      {
+        "id": "cond_agarrado",
+        "name": "Agarrado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_amedrontado",
+        "name": "Amedrontado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_atordoado",
+        "name": "Atordoado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_caido",
+        "name": "Caído — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_cego",
+        "name": "Cego — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_enfeiticado",
+        "name": "Enfeitiçado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_envenenado",
+        "name": "Envenenado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_impedido",
+        "name": "Impedido — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_incapacitado",
+        "name": "Incapacitado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_inconsciente",
+        "name": "Inconsciente — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_invisivel",
+        "name": "Invisível — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_paralisado",
+        "name": "Paralisado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_petrificado",
+        "name": "Petrificado — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "cond_surdo",
+        "name": "Surdo — somente anotação",
+        "type": "boolean",
+        "initial": false,
+        "formula": "",
+        "section": "Condições — acompanhamento manual"
+      },
+      {
+        "id": "preparadas_mago",
+        "name": "Mago — limite básico de magias preparadas",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_mago > 0, max(1, field.nv_mago + field.int_mod), 0)",
+        "section": "Conjuração — preparação de referência"
+      },
+      {
+        "id": "preparadas_clerigo",
+        "name": "Clérigo — limite básico de magias preparadas",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_clerigo > 0, max(1, field.nv_clerigo + field.wis_mod), 0)",
+        "section": "Conjuração — preparação de referência"
+      },
+      {
+        "id": "preparadas_druida",
+        "name": "Druida — limite básico de magias preparadas",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_druida > 0, max(1, field.nv_druida + field.wis_mod), 0)",
+        "section": "Conjuração — preparação de referência"
+      },
+      {
+        "id": "preparadas_paladino",
+        "name": "Paladino — limite básico de magias preparadas",
+        "type": "formula",
+        "initial": 0,
+        "formula": "if(field.nv_paladino >= 2, max(1, floor(field.nv_paladino / 2) + field.cha_mod), 0)",
+        "section": "Conjuração — preparação de referência"
+      }
+    ],
+    "resources": [
+      {
+        "id": "slots_1",
+        "name": "Espaços de 1º círculo",
+        "maximum": 4,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_1_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_2",
+        "name": "Espaços de 2º círculo",
+        "maximum": 3,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_2_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_3",
+        "name": "Espaços de 3º círculo",
+        "maximum": 2,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_3_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_4",
+        "name": "Espaços de 4º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_4_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_5",
+        "name": "Espaços de 5º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_5_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_6",
+        "name": "Espaços de 6º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_6_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_7",
+        "name": "Espaços de 7º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_7_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_8",
+        "name": "Espaços de 8º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_8_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "slots_9",
+        "name": "Espaços de 9º círculo",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.slots_9_max",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "pv",
+        "name": "Pontos de vida",
+        "maximum": 32,
+        "recovery": "rest",
+        "maximumFormula": "field.pv_max_calculados",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "dados_d6",
+        "name": "Dados de vida d6 — recuperação manual",
+        "maximum": 5,
+        "recovery": "none",
+        "maximumFormula": "field.dados_vida_d6",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "dados_d8",
+        "name": "Dados de vida d8 — recuperação manual",
+        "maximum": 0,
+        "recovery": "none",
+        "maximumFormula": "field.dados_vida_d8",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "dados_d10",
+        "name": "Dados de vida d10 — recuperação manual",
+        "maximum": 0,
+        "recovery": "none",
+        "maximumFormula": "field.dados_vida_d10",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "dados_d12",
+        "name": "Dados de vida d12 — recuperação manual",
+        "maximum": 0,
+        "recovery": "none",
+        "maximumFormula": "field.dados_vida_d12",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "pacto",
+        "name": "Espaços de pacto — curto descanso manual",
+        "maximum": 0,
+        "recovery": "rest",
+        "maximumFormula": "field.pacto_quantidade",
+        "resize": "preserveSpent"
+      },
+      {
+        "id": "acao",
+        "name": "Ação — reiniciar manualmente no próprio turno",
+        "maximum": 1,
+        "recovery": "none"
+      },
+      {
+        "id": "acao_bonus",
+        "name": "Ação bônus — reiniciar manualmente no próprio turno",
+        "maximum": 1,
+        "recovery": "none"
+      },
+      {
+        "id": "reacao",
+        "name": "Reação — recuperar manualmente no próprio turno",
+        "maximum": 1,
+        "recovery": "none"
+      }
+    ],
+    "rolls": [
+      {
+        "id": "teste_str",
+        "name": "Atributo — Força",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.str_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_str_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_str_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_str_vantagem",
+        "name": "Atributo — Força · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.str_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_str_desvantagem",
+        "name": "Atributo — Força · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.str_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_dex",
+        "name": "Atributo — Destreza",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.dex_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_dex_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_dex_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_dex_vantagem",
+        "name": "Atributo — Destreza · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.dex_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_dex_desvantagem",
+        "name": "Atributo — Destreza · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.dex_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_con",
+        "name": "Atributo — Constituição",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.con_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_con_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_con_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_con_vantagem",
+        "name": "Atributo — Constituição · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.con_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_con_desvantagem",
+        "name": "Atributo — Constituição · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.con_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_int",
+        "name": "Atributo — Inteligência",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.int_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_int_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_int_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_int_vantagem",
+        "name": "Atributo — Inteligência · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.int_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_int_desvantagem",
+        "name": "Atributo — Inteligência · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.int_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_wis",
+        "name": "Atributo — Sabedoria",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.wis_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_wis_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_wis_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_wis_vantagem",
+        "name": "Atributo — Sabedoria · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.wis_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_wis_desvantagem",
+        "name": "Atributo — Sabedoria · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.wis_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_cha",
+        "name": "Atributo — Carisma",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.cha_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "teste_cha_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "teste_cha_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "teste_cha_vantagem",
+        "name": "Atributo — Carisma · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.cha_mod",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "teste_cha_desvantagem",
+        "name": "Atributo — Carisma · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.cha_mod",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_acrobacia",
+        "name": "Perícia — Acrobacia",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.acrobacia_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_acrobacia_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_acrobacia_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_acrobacia_vantagem",
+        "name": "Perícia — Acrobacia · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.acrobacia_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_acrobacia_desvantagem",
+        "name": "Perícia — Acrobacia · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.acrobacia_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_arcanismo",
+        "name": "Perícia — Arcanismo",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.arcanismo_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_arcanismo_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_arcanismo_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_arcanismo_vantagem",
+        "name": "Perícia — Arcanismo · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.arcanismo_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_arcanismo_desvantagem",
+        "name": "Perícia — Arcanismo · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.arcanismo_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_atletismo",
+        "name": "Perícia — Atletismo",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.atletismo_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_atletismo_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_atletismo_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_atletismo_vantagem",
+        "name": "Perícia — Atletismo · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.atletismo_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_atletismo_desvantagem",
+        "name": "Perícia — Atletismo · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.atletismo_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_atuacao",
+        "name": "Perícia — Atuação",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.atuacao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_atuacao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_atuacao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_atuacao_vantagem",
+        "name": "Perícia — Atuação · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.atuacao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_atuacao_desvantagem",
+        "name": "Perícia — Atuação · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.atuacao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_enganacao",
+        "name": "Perícia — Enganação",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.enganacao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_enganacao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_enganacao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_enganacao_vantagem",
+        "name": "Perícia — Enganação · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.enganacao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_enganacao_desvantagem",
+        "name": "Perícia — Enganação · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.enganacao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_furtividade",
+        "name": "Perícia — Furtividade",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.furtividade_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_furtividade_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_furtividade_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_furtividade_vantagem",
+        "name": "Perícia — Furtividade · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.furtividade_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_furtividade_desvantagem",
+        "name": "Perícia — Furtividade · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.furtividade_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_historia",
+        "name": "Perícia — História",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.historia_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_historia_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_historia_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_historia_vantagem",
+        "name": "Perícia — História · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.historia_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_historia_desvantagem",
+        "name": "Perícia — História · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.historia_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_intimidacao",
+        "name": "Perícia — Intimidação",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.intimidacao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_intimidacao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_intimidacao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_intimidacao_vantagem",
+        "name": "Perícia — Intimidação · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.intimidacao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_intimidacao_desvantagem",
+        "name": "Perícia — Intimidação · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.intimidacao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_intuicao",
+        "name": "Perícia — Intuição",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.intuicao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_intuicao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_intuicao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_intuicao_vantagem",
+        "name": "Perícia — Intuição · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.intuicao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_intuicao_desvantagem",
+        "name": "Perícia — Intuição · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.intuicao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_investigacao",
+        "name": "Perícia — Investigação",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.investigacao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_investigacao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_investigacao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_investigacao_vantagem",
+        "name": "Perícia — Investigação · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.investigacao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_investigacao_desvantagem",
+        "name": "Perícia — Investigação · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.investigacao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_lidar_animais",
+        "name": "Perícia — Lidar com Animais",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.lidar_animais_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_lidar_animais_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_lidar_animais_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_lidar_animais_vantagem",
+        "name": "Perícia — Lidar com Animais · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.lidar_animais_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_lidar_animais_desvantagem",
+        "name": "Perícia — Lidar com Animais · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.lidar_animais_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_medicina",
+        "name": "Perícia — Medicina",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.medicina_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_medicina_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_medicina_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_medicina_vantagem",
+        "name": "Perícia — Medicina · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.medicina_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_medicina_desvantagem",
+        "name": "Perícia — Medicina · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.medicina_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_natureza",
+        "name": "Perícia — Natureza",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.natureza_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_natureza_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_natureza_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_natureza_vantagem",
+        "name": "Perícia — Natureza · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.natureza_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_natureza_desvantagem",
+        "name": "Perícia — Natureza · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.natureza_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_percepcao",
+        "name": "Perícia — Percepção",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.percepcao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_percepcao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_percepcao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_percepcao_vantagem",
+        "name": "Perícia — Percepção · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.percepcao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_percepcao_desvantagem",
+        "name": "Perícia — Percepção · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.percepcao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_persuasao",
+        "name": "Perícia — Persuasão",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.persuasao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_persuasao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_persuasao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_persuasao_vantagem",
+        "name": "Perícia — Persuasão · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.persuasao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_persuasao_desvantagem",
+        "name": "Perícia — Persuasão · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.persuasao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_prestidigitacao",
+        "name": "Perícia — Prestidigitação",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.prestidigitacao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_prestidigitacao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_prestidigitacao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_prestidigitacao_vantagem",
+        "name": "Perícia — Prestidigitação · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.prestidigitacao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_prestidigitacao_desvantagem",
+        "name": "Perícia — Prestidigitação · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.prestidigitacao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_religiao",
+        "name": "Perícia — Religião",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.religiao_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_religiao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_religiao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_religiao_vantagem",
+        "name": "Perícia — Religião · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.religiao_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_religiao_desvantagem",
+        "name": "Perícia — Religião · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.religiao_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_sobrevivencia",
+        "name": "Perícia — Sobrevivência",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.sobrevivencia_bonus",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "pericia_sobrevivencia_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "pericia_sobrevivencia_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "pericia_sobrevivencia_vantagem",
+        "name": "Perícia — Sobrevivência · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.sobrevivencia_bonus",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "pericia_sobrevivencia_desvantagem",
+        "name": "Perícia — Sobrevivência · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.sobrevivencia_bonus",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_str",
+        "name": "Salvaguarda — Força",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_str",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_str_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_str_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_str_vantagem",
+        "name": "Salvaguarda — Força · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_str",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_str_desvantagem",
+        "name": "Salvaguarda — Força · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_str",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_dex",
+        "name": "Salvaguarda — Destreza",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_dex",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_dex_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_dex_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_dex_vantagem",
+        "name": "Salvaguarda — Destreza · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_dex",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_dex_desvantagem",
+        "name": "Salvaguarda — Destreza · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_dex",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_con",
+        "name": "Salvaguarda — Constituição",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_con_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_con_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_con_vantagem",
+        "name": "Salvaguarda — Constituição · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_con_desvantagem",
+        "name": "Salvaguarda — Constituição · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_int",
+        "name": "Salvaguarda — Inteligência",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_int",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_int_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_int_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_int_vantagem",
+        "name": "Salvaguarda — Inteligência · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_int",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_int_desvantagem",
+        "name": "Salvaguarda — Inteligência · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_int",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_wis",
+        "name": "Salvaguarda — Sabedoria",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_wis",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_wis_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_wis_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_wis_vantagem",
+        "name": "Salvaguarda — Sabedoria · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_wis",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_wis_desvantagem",
+        "name": "Salvaguarda — Sabedoria · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_wis",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_cha",
+        "name": "Salvaguarda — Carisma",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_cha",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "save_cha_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "save_cha_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "save_cha_vantagem",
+        "name": "Salvaguarda — Carisma · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_cha",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "save_cha_desvantagem",
+        "name": "Salvaguarda — Carisma · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_cha",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "recuperar_d6",
+        "name": "Curto descanso — rolar dado de vida d6",
+        "count": "1",
+        "sides": 6,
+        "modifier": "field.con_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "recuperar_d8",
+        "name": "Curto descanso — rolar dado de vida d8",
+        "count": "1",
+        "sides": 8,
+        "modifier": "field.con_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "recuperar_d10",
+        "name": "Curto descanso — rolar dado de vida d10",
+        "count": "1",
+        "sides": 10,
+        "modifier": "field.con_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "recuperar_d12",
+        "name": "Curto descanso — rolar dado de vida d12",
+        "count": "1",
+        "sides": 12,
+        "modifier": "field.con_mod",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "iniciativa",
+        "name": "Iniciativa — ignore o rótulo sucesso/falha",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.iniciativa",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "iniciativa_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "iniciativa_desvantagem"
+          }
+        ],
+        "resultKind": "value"
+      },
+      {
+        "id": "iniciativa_vantagem",
+        "name": "Iniciativa — ignore o rótulo sucesso/falha · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.iniciativa",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "iniciativa_desvantagem",
+        "name": "Iniciativa — ignore o rótulo sucesso/falha · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.iniciativa",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "concentracao",
+        "name": "Concentração — ajuste a dificuldade antes do teste",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 10,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "concentracao_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "concentracao_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "concentracao_vantagem",
+        "name": "Concentração — ajuste a dificuldade antes do teste · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 10
+      },
+      {
+        "id": "concentracao_desvantagem",
+        "name": "Concentração — ajuste a dificuldade antes do teste · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.save_con",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 10
+      },
+      {
+        "id": "contra_morte",
+        "name": "Salvaguarda contra a morte — interpretar 1/20 manualmente",
+        "count": "1",
+        "sides": 20,
+        "modifier": "0",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 10,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "contra_morte_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "contra_morte_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "contra_morte_vantagem",
+        "name": "Salvaguarda contra a morte — interpretar 1/20 manualmente · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "0",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 10
+      },
+      {
+        "id": "contra_morte_desvantagem",
+        "name": "Salvaguarda contra a morte — interpretar 1/20 manualmente · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "0",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 10
+      },
+      {
+        "id": "ataque_arma",
+        "name": "Ataque — arma principal",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.ataque_arma",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "ataque_arma_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "ataque_arma_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "ataque_arma_vantagem",
+        "name": "Ataque — arma principal · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.ataque_arma",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "ataque_arma_desvantagem",
+        "name": "Ataque — arma principal · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.ataque_arma",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "ataque_magia",
+        "name": "Ataque — magia",
+        "count": "1",
+        "sides": 20,
+        "modifier": "field.ataque_magia",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 15,
+        "alternatives": [
+          {
+            "id": "advantage",
+            "label": "Vantagem",
+            "rollId": "ataque_magia_vantagem"
+          },
+          {
+            "id": "disadvantage",
+            "label": "Desvantagem",
+            "rollId": "ataque_magia_desvantagem"
+          }
+        ]
+      },
+      {
+        "id": "ataque_magia_vantagem",
+        "name": "Ataque — magia · vantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.ataque_magia",
+        "mode": "highest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "ataque_magia_desvantagem",
+        "name": "Ataque — magia · desvantagem",
+        "count": "2",
+        "sides": 20,
+        "modifier": "field.ataque_magia",
+        "mode": "lowest",
+        "target": 1,
+        "difficulty": 15
+      },
+      {
+        "id": "dano_arma",
+        "name": "Dano — arma principal (adaga 1d4; edite o dado se trocar)",
+        "count": "1",
+        "sides": 4,
+        "modifier": "field.dano_arma",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "dano_arma_critico",
+        "name": "Dano — crítico da arma principal (2d4)",
+        "count": "2",
+        "sides": 4,
+        "modifier": "field.dano_arma",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "dano_truque_fogo",
+        "name": "Dano — truque de fogo com escala d10",
+        "count": "field.truque_dados",
+        "sides": 10,
+        "modifier": "0",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "dano_truque_fogo_critico",
+        "name": "Dano — crítico do truque de fogo",
+        "count": "2 * field.truque_dados",
+        "sides": 10,
+        "modifier": "0",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "dano_truque_d8",
+        "name": "Dano — truque com escala d8 (sem ataque crítico)",
+        "count": "field.truque_dados",
+        "sides": 8,
+        "modifier": "0",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      },
+      {
+        "id": "cura_d8",
+        "name": "Cura — exemplo 1d8 + atributo de conjuração",
+        "count": "1",
+        "sides": 8,
+        "modifier": "field.mod_conjuracao",
+        "mode": "sum",
+        "target": 1,
+        "difficulty": 0,
+        "resultKind": "value"
+      }
+    ],
+    "actions": [
+      {
+        "id": "conjurar_1",
+        "name": "Conjurar usando espaço de 1º círculo",
+        "rollId": "",
+        "resourceId": "slots_1",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_2",
+        "name": "Conjurar usando espaço de 2º círculo",
+        "rollId": "",
+        "resourceId": "slots_2",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_3",
+        "name": "Conjurar usando espaço de 3º círculo",
+        "rollId": "",
+        "resourceId": "slots_3",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_4",
+        "name": "Conjurar usando espaço de 4º círculo",
+        "rollId": "",
+        "resourceId": "slots_4",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_5",
+        "name": "Conjurar usando espaço de 5º círculo",
+        "rollId": "",
+        "resourceId": "slots_5",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_6",
+        "name": "Conjurar usando espaço de 6º círculo",
+        "rollId": "",
+        "resourceId": "slots_6",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_7",
+        "name": "Conjurar usando espaço de 7º círculo",
+        "rollId": "",
+        "resourceId": "slots_7",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_8",
+        "name": "Conjurar usando espaço de 8º círculo",
+        "rollId": "",
+        "resourceId": "slots_8",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "conjurar_9",
+        "name": "Conjurar usando espaço de 9º círculo",
+        "rollId": "",
+        "resourceId": "slots_9",
+        "cost": 1,
+        "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara."
+      },
+      {
+        "id": "gastar_d6",
+        "name": "Gastar um dado de vida d6",
+        "rollId": "recuperar_d6",
+        "resourceId": "dados_d6",
+        "cost": 1,
+        "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto."
+      },
+      {
+        "id": "gastar_d8",
+        "name": "Gastar um dado de vida d8",
+        "rollId": "recuperar_d8",
+        "resourceId": "dados_d8",
+        "cost": 1,
+        "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto."
+      },
+      {
+        "id": "gastar_d10",
+        "name": "Gastar um dado de vida d10",
+        "rollId": "recuperar_d10",
+        "resourceId": "dados_d10",
+        "cost": 1,
+        "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto."
+      },
+      {
+        "id": "gastar_d12",
+        "name": "Gastar um dado de vida d12",
+        "rollId": "recuperar_d12",
+        "resourceId": "dados_d12",
+        "cost": 1,
+        "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto."
+      },
+      {
+        "id": "iniciar_atacar",
+        "name": "Ação Atacar — iniciar",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Faça as rolagens de ataque separadamente, até o número de ataques por ação indicado na ficha. Dano, alvos e acertos são resolvidos manualmente."
+      },
+      {
+        "id": "correr",
+        "name": "Ação Disparada",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Acrescente manualmente movimento igual ao seu deslocamento atual neste turno."
+      },
+      {
+        "id": "desengajar",
+        "name": "Ação Desengajar",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação; registre manualmente a proteção contra ataques de oportunidade gerados pelo seu movimento neste turno."
+      },
+      {
+        "id": "esquivar",
+        "name": "Ação Esquivar",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Aplique as regras de Esquivar manualmente até o início do seu próximo turno, enquanto suas condições permitirem."
+      },
+      {
+        "id": "ajudar",
+        "name": "Ação Ajudar",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Conceda a ajuda aplicável ao teste ou ataque apropriado; o protótipo não altera rolagens de aliados."
+      },
+      {
+        "id": "esconder",
+        "name": "Ação Esconder — teste de Furtividade",
+        "rollId": "pericia_furtividade",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação e testa Furtividade. Ajuste a dificuldade da rolagem à situação. O estado oculto é adjudicado manualmente."
+      },
+      {
+        "id": "procurar",
+        "name": "Ação Procurar — exemplo com Percepção",
+        "rollId": "pericia_percepcao",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação e testa Percepção. Use Investigação quando a situação pedir; ajuste a dificuldade antes de executar."
+      },
+      {
+        "id": "preparar",
+        "name": "Ação Preparar",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Registre gatilho e resposta; consuma a reação manualmente se o gatilho ocorrer. Magias preparadas exigem tratamento manual de concentração e espaço."
+      },
+      {
+        "id": "usar_objeto",
+        "name": "Ação Usar um Objeto",
+        "rollId": "",
+        "resourceId": "acao",
+        "cost": 1,
+        "description": "Consome uma ação. Propriedades de itens e exceções dependem de adjudicação manual."
+      },
+      {
+        "id": "usar_bonus",
+        "name": "Usar ação bônus disponível",
+        "rollId": "",
+        "resourceId": "acao_bonus",
+        "cost": 1,
+        "description": "Use somente quando uma regra específica conceder uma opção de ação bônus. Não transforma ações comuns em ações bônus."
+      },
+      {
+        "id": "usar_reacao",
+        "name": "Usar reação",
+        "rollId": "",
+        "resourceId": "reacao",
+        "cost": 1,
+        "description": "Consome a reação quando um gatilho e uma regra a permitirem. Recupere no início do seu próprio turno."
+      },
+      {
+        "id": "conjurar_pacto",
+        "name": "Conjurar usando espaço de pacto",
+        "rollId": "",
+        "resourceId": "pacto",
+        "cost": 1,
+        "description": "Consome um espaço de pacto. Use o círculo indicado na ficha; resolva manualmente a magia e a economia de ações. Ajuste antes o máximo deste recurso à quantidade calculada."
+      }
+    ],
+    "content": [
+      {
+        "id": "00_inicio",
+        "name": "00 · Como começar",
+        "category": "Guia do pacote",
+        "description": "Crie este modelo na biblioteca de pacotes ou importe o JSON. Abra Laboratório para usar a ficha de jogo. Use Configuração para ajustar atributos, níveis e parâmetros da entidade de teste; eles não alteram os valores iniciais do pacote. Em Composição da ficha você escolhe componentes, fontes, rolagens, ordem, largura e abas. O exemplo inicial é um mago de nível 5 com 32 PV e espaços 4/3/2."
+      },
+      {
+        "id": "01_limites",
+        "name": "01 · O que este JSON automatiza",
+        "category": "Guia do pacote",
+        "description": "A ficha de jogo usa uma composição configurável: cartões de atributos e resistências, perícias clicáveis e treinamento, controle de vida com cura/dano e cartões de ataque e dano. Os limites de vida e espaços são calculados por fórmulas. A entidade de teste permanece separada da campanha. Características de classe, condições com efeitos, escolha de magias, inventário por regras e alvos ainda não são implementados por este exemplo."
+      },
+      {
+        "id": "02_sincronizar",
+        "name": "02 · Sincronizar limites de recursos",
+        "category": "Guia do pacote",
+        "description": "PV, dados de vida e espaços de magia agora têm máximos calculados por fórmulas do pacote. Ao mudar os campos de nível ou Constituição na configuração da entidade de teste, os máximos acompanham os valores e preservam o montante já gasto, conforme a política de cada recurso. Dano e cura no cartão de vida alteram a entidade de teste; o dano rolado de ataques ainda não é aplicado automaticamente a alvos."
+      },
+      {
+        "id": "03_descansos",
+        "name": "03 · Descansar significa descanso LONGO",
+        "category": "Guia do pacote",
+        "description": "Use Descansar no laboratório somente para representar um descanso longo válido. O pacote restaura PV, espaços comuns e espaços de pacto, sujeitos às regras da mesa. Dados de vida não voltam todos: distribua manualmente a quantidade recuperável mostrada na ficha, respeitando o estoque de cada dado. Para descanso curto, gaste dados de vida pelas ações correspondentes e ajuste PV manualmente; recupere recursos específicos da classe manualmente. Encerrar rodada não recupera ações nem reações neste pacote."
+      },
+      {
+        "id": "04_dificuldades",
+        "name": "04 · Dificuldades e resultados especiais",
+        "category": "Guia do pacote",
+        "description": "A dificuldade de cada rolagem é fixa no editor: ajuste-a antes do teste. Ataques usam CA 15 e perícias/salvaguardas CD 15 como exemplos; iniciativa e dano usam 0 apenas para exibir um resultado numérico. O rótulo Sucesso/Falha não interpreta regras especiais. Em ataques, interprete 1 e 20 naturais manualmente. Na salvaguarda contra a morte, interprete os dados especiais e atualize PV/contadores manualmente. Para concentração, copie a CD calculada para a dificuldade da rolagem. Dano e cura exigem aplicação manual."
+      },
+      {
+        "id": "05_pericias",
+        "name": "05 · Configurar perícias e salvaguardas",
+        "category": "Guia do pacote",
+        "description": "Grau de perícia: 0 = sem proficiência, 0.5 = metade da proficiência arredondada para baixo, 1 = proficiência, 2 = especialização. O grau não concede o direito ao treinamento: atribua apenas quando a construção do personagem permitir. Bônus adicionais cobrem efeitos que você esteja autorizado a aplicar. Salvaguardas têm um marcador de proficiência e ajuste separado. Cada teste passivo tem seu próprio ajuste: use +5 para vantagem e -5 para desvantagem quando aplicável."
+      },
+      {
+        "id": "06_armadura",
+        "name": "06 · Configurar armadura",
+        "category": "Guia do pacote",
+        "description": "Sem armadura: base 10, limite de Destreza 99. Armadura leve: use a CA base do item e limite 99. Média: CA base do item e limite 2; valores negativos de Destreza continuam valendo. Pesada: marque Usa armadura pesada, que ignora Destreza. Escudo normalmente adiciona 2; demais efeitos entram em CA extra. Defesas especiais podem ser representadas editando a fórmula de CA. O pacote não verifica proficiência, requisito de Força ou efeitos do inventário."
+      },
+      {
+        "id": "07_multiclasse",
+        "name": "07 · Multiclasse e conjuração",
+        "category": "Guia do pacote",
+        "description": "Os doze campos de classe somam o nível total. Marque os indicadores de um terço de conjuração somente quando a subclasse apropriada realmente conceder essa progressão. Conjuradores plenos, meios conjuradores e terços contribuem aos espaços conforme as fórmulas; espaços de pacto ficam separados. O conjunto de magias que se pode conhecer/preparar continua dependendo de cada classe individual, não do maior espaço disponível. O atributo de conjuração é único neste exemplo; para classes com atributos diferentes, duplique/configure as rolagens e fórmulas de cada classe."
+      },
+      {
+        "id": "08_vida",
+        "name": "08 · PV, dados de vida e combate",
+        "category": "Guia do pacote",
+        "description": "PV máximos usam o máximo do dado no primeiro nível e o valor fixo médio nos demais, com Constituição e mínimo por nível. Faces do dado da classe inicial precisam corresponder à primeira classe. Ajuste PV extra para resultados de rolagens, características e correções. Dados de vida são agrupados por faces. Ataques por ação incluem a progressão básica das cinco classes marciais indicadas na fórmula, sem somar Ataque Extra de classes diferentes. Use a substituição manual para outras fontes. Ataques bônus, reações e características específicas não são concedidos por esse cálculo."
+      },
+      {
+        "id": "09_condicoes",
+        "name": "09 · Condições são anotações manuais",
+        "category": "Guia do pacote",
+        "description": "O protótipo não executa efeitos de condições. Consulte as condições no SRD; escolha variantes de vantagem/desvantagem e ajustes apropriados manualmente. Não confunda uma referência de conteúdo com uma condição ativa na sessão. Não há imposição automática de incapacidade, restrição de movimento, dano por turno, exaustão ou concentração."
+      },
+      {
+        "id": "10_licenca",
+        "name": "10 · Fonte, licença e alterações",
+        "category": "Licença",
+        "description": "Base mecânica: SRD 5.1 (quinta edição de 2014), sob CC BY 4.0. Este pacote é uma adaptação demonstrativa independente em português. Não inclui imagens, cenários proprietários, subclasses fora do SRD nem textos de livros comerciais. As descrições foram redigidas para explicar o uso deste protótipo; não substituem o documento de regras. Créditos completos e indicação das alterações estão no campo Créditos do pacote."
+      },
+      {
+        "id": "armadura_0",
+        "name": "Sem armadura",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 10; limite de Destreza 99; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_1",
+        "name": "Couro",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 11; limite de Destreza 99; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_2",
+        "name": "Couro batido",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 12; limite de Destreza 99; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_3",
+        "name": "Gibão de peles",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 12; limite de Destreza 2; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_4",
+        "name": "Camisão de malha",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 13; limite de Destreza 2; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_5",
+        "name": "Brunea",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 14; limite de Destreza 2; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_6",
+        "name": "Peitoral",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 14; limite de Destreza 2; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_7",
+        "name": "Meia armadura",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 15; limite de Destreza 2; armadura pesada não. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_8",
+        "name": "Cota de anéis",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 14; limite de Destreza 0; armadura pesada sim. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_9",
+        "name": "Cota de malha",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 16; limite de Destreza 0; armadura pesada sim. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_10",
+        "name": "Armadura de talas",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 17; limite de Destreza 0; armadura pesada sim. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "armadura_11",
+        "name": "Armadura de placas",
+        "category": "Configuração de armadura",
+        "description": "Configuração de ficha: CA base 18; limite de Destreza 0; armadura pesada sim. Propriedades adicionais, preços, peso e restrições devem ser consultados na fonte e aplicados manualmente."
+      },
+      {
+        "id": "classe_barbaro",
+        "name": "Bárbaro",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_barbaro. Dado de vida: d12. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_bardo",
+        "name": "Bardo",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_bardo. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_clerigo",
+        "name": "Clérigo",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_clerigo. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_druida",
+        "name": "Druida",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_druida. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_guerreiro",
+        "name": "Guerreiro",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_guerreiro. Dado de vida: d10. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_monge",
+        "name": "Monge",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_monge. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_paladino",
+        "name": "Paladino",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_paladino. Dado de vida: d10. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_patrulheiro",
+        "name": "Patrulheiro",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_patrulheiro. Dado de vida: d10. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_ladino",
+        "name": "Ladino",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_ladino. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_feiticeiro",
+        "name": "Feiticeiro",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_feiticeiro. Dado de vida: d6. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_bruxo",
+        "name": "Bruxo",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_bruxo. Dado de vida: d8. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "classe_mago",
+        "name": "Mago",
+        "category": "Referência de classe",
+        "description": "Campo de nível: nv_mago. Dado de vida: d6. Este registro não concede características, proficiências ou magias; use-o para identificar a configuração da classe e seu dado. Consulte o SRD para construir a classe e adicione os recursos específicos manualmente."
+      },
+      {
+        "id": "atualizar_arma",
+        "name": "Trocar a arma principal",
+        "category": "Guia de ataque",
+        "description": "A arma de exemplo é uma adaga de 1d4. Ao trocá-la, altere o nome e os seletores de atributo/proficiência nos campos; altere faces e quantidade nas rolagens de dano normal e crítico. A fórmula de atributo da arma não escolhe automaticamente o maior entre Força e Destreza; marque o atributo autorizado pela arma ou característica. A opção de atributo mágico exige que uma regra do personagem permita essa substituição. O crítico dobra os dados da arma; outros dados e exceções precisam ser configurados à parte."
+      },
+      {
+        "id": "concentracao_manual",
+        "name": "Usar os marcadores de concentração e Inspiração",
+        "category": "Guia de estado",
+        "description": "O campo Concentrando começa desmarcado. Marque enquanto estiver concentrando e desmarque ao perder ou encerrar a concentração; esse marcador não restringe conjurações nem termina efeitos automaticamente. Possui Inspiração também começa desmarcado. Quando gastar Inspiração, desmarque o campo e escolha a variante com vantagem para um teste permitido. Não é Inspiração de Bardo. Os marcadores de condições e exaustão não alteram automaticamente os valores da ficha."
+      },
+      {
+        "id": "morte_manual",
+        "name": "Iniciar contadores de morte",
+        "category": "Guia de recurso",
+        "description": "Sucessos e falhas são campos numéricos que começam em 0. Eles representam contagens acumuladas, não usos restantes. Mantenha-os entre 0 e 3. O teste não altera os contadores: ajuste resultados especiais, estabilização, cura e reinicialização manualmente. PV temporários também são um campo independente; aplique manualmente absorção, substituição e expiração conforme o efeito."
+      }
+    ],
+    "advances": [
+      {
+        "id": "nivel_1",
+        "level": 1,
+        "name": "Nível 1 — proficiência +2",
+        "description": "XP mínima: 0. Próximo nível: 300 XP. Conjurador pleno deste nível: espaços 2 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_2",
+        "level": 2,
+        "name": "Nível 2 — proficiência +2",
+        "description": "XP mínima: 300. Próximo nível: 900 XP. Conjurador pleno deste nível: espaços 3 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_3",
+        "level": 3,
+        "name": "Nível 3 — proficiência +2",
+        "description": "XP mínima: 900. Próximo nível: 2.700 XP. Conjurador pleno deste nível: espaços 4/2 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_4",
+        "level": 4,
+        "name": "Nível 4 — proficiência +2",
+        "description": "XP mínima: 2700. Próximo nível: 6.500 XP. Conjurador pleno deste nível: espaços 4/3 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_5",
+        "level": 5,
+        "name": "Nível 5 — proficiência +3",
+        "description": "XP mínima: 6500. Próximo nível: 14.000 XP. Conjurador pleno deste nível: espaços 4/3/2 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_6",
+        "level": 6,
+        "name": "Nível 6 — proficiência +3",
+        "description": "XP mínima: 14000. Próximo nível: 23.000 XP. Conjurador pleno deste nível: espaços 4/3/3 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_7",
+        "level": 7,
+        "name": "Nível 7 — proficiência +3",
+        "description": "XP mínima: 23000. Próximo nível: 34.000 XP. Conjurador pleno deste nível: espaços 4/3/3/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_8",
+        "level": 8,
+        "name": "Nível 8 — proficiência +3",
+        "description": "XP mínima: 34000. Próximo nível: 48.000 XP. Conjurador pleno deste nível: espaços 4/3/3/2 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_9",
+        "level": 9,
+        "name": "Nível 9 — proficiência +4",
+        "description": "XP mínima: 48000. Próximo nível: 64.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_10",
+        "level": 10,
+        "name": "Nível 10 — proficiência +4",
+        "description": "XP mínima: 64000. Próximo nível: 85.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_11",
+        "level": 11,
+        "name": "Nível 11 — proficiência +4",
+        "description": "XP mínima: 85000. Próximo nível: 100.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_12",
+        "level": 12,
+        "name": "Nível 12 — proficiência +4",
+        "description": "XP mínima: 100000. Próximo nível: 120.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_13",
+        "level": 13,
+        "name": "Nível 13 — proficiência +5",
+        "description": "XP mínima: 120000. Próximo nível: 140.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_14",
+        "level": 14,
+        "name": "Nível 14 — proficiência +5",
+        "description": "XP mínima: 140000. Próximo nível: 165.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_15",
+        "level": 15,
+        "name": "Nível 15 — proficiência +5",
+        "description": "XP mínima: 165000. Próximo nível: 195.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_16",
+        "level": 16,
+        "name": "Nível 16 — proficiência +5",
+        "description": "XP mínima: 195000. Próximo nível: 225.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_17",
+        "level": 17,
+        "name": "Nível 17 — proficiência +6",
+        "description": "XP mínima: 225000. Próximo nível: 265.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/2/1/1/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_18",
+        "level": 18,
+        "name": "Nível 18 — proficiência +6",
+        "description": "XP mínima: 265000. Próximo nível: 305.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/3/1/1/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_19",
+        "level": 19,
+        "name": "Nível 19 — proficiência +6",
+        "description": "XP mínima: 305000. Próximo nível: 355.000 XP. Conjurador pleno deste nível: espaços 4/3/3/3/3/2/1/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      },
+      {
+        "id": "nivel_20",
+        "level": 20,
+        "name": "Nível 20 — proficiência +6",
+        "description": "XP mínima: 355000. Patamar máximo da progressão básica. Conjurador pleno deste nível: espaços 4/3/3/3/3/2/2/1/1 do 1º círculo em diante. Esses números são referência; altere níveis individuais, escolhas e máximos dos recursos manualmente. A progressão não instala características de classe."
+      }
+    ],
+    "sheet": {
+      "version": 1,
+      "nameFieldId": "nome",
+      "blocks": [
+        {
+          "id": "vital",
+          "title": "Pontos de vida",
+          "width": "third",
+          "type": "vital",
+          "resourceId": "pv",
+          "temporaryFieldId": "pv_temporarios",
+          "absorbTemporary": true
+        },
+        {
+          "id": "stats",
+          "title": "Estatísticas",
+          "width": "twoThirds",
+          "type": "stats",
+          "items": [
+            {
+              "id": "ca",
+              "label": "CA",
+              "fieldId": "ca"
+            },
+            {
+              "id": "initiative",
+              "label": "Iniciativa",
+              "fieldId": "iniciativa",
+              "signed": true,
+              "rollId": "iniciativa"
+            },
+            {
+              "id": "move",
+              "label": "Deslocamento",
+              "fieldId": "velocidade",
+              "suffix": " m"
+            },
+            {
+              "id": "prof",
+              "label": "Proficiência",
+              "fieldId": "proficiencia",
+              "signed": true
+            },
+            {
+              "id": "passive",
+              "label": "Percepção passiva",
+              "fieldId": "percepcao_passiva"
+            },
+            {
+              "id": "dc",
+              "label": "CD de magia",
+              "fieldId": "cd_magia"
+            },
+            {
+              "id": "magic",
+              "label": "Ataque mágico",
+              "fieldId": "ataque_magia",
+              "signed": true,
+              "rollId": "ataque_magia"
+            },
+            {
+              "id": "level",
+              "label": "Nível",
+              "fieldId": "nivel"
+            }
+          ]
+        },
+        {
+          "id": "attributes",
+          "title": "Atributos e resistências",
+          "width": "full",
+          "type": "attributes",
+          "items": [
+            {
+              "id": "str",
+              "label": "Força",
+              "shortLabel": "FOR",
+              "scoreFieldId": "str",
+              "modifierFieldId": "str_mod",
+              "rollId": "teste_str",
+              "saveFieldId": "save_str",
+              "saveRollId": "save_str",
+              "saveProficiencyFieldId": "save_str_treinado"
+            },
+            {
+              "id": "dex",
+              "label": "Destreza",
+              "shortLabel": "DES",
+              "scoreFieldId": "dex",
+              "modifierFieldId": "dex_mod",
+              "rollId": "teste_dex",
+              "saveFieldId": "save_dex",
+              "saveRollId": "save_dex",
+              "saveProficiencyFieldId": "save_dex_treinado"
+            },
+            {
+              "id": "con",
+              "label": "Constituição",
+              "shortLabel": "CON",
+              "scoreFieldId": "con",
+              "modifierFieldId": "con_mod",
+              "rollId": "teste_con",
+              "saveFieldId": "save_con",
+              "saveRollId": "save_con",
+              "saveProficiencyFieldId": "save_con_treinado"
+            },
+            {
+              "id": "int",
+              "label": "Inteligência",
+              "shortLabel": "INT",
+              "scoreFieldId": "int",
+              "modifierFieldId": "int_mod",
+              "rollId": "teste_int",
+              "saveFieldId": "save_int",
+              "saveRollId": "save_int",
+              "saveProficiencyFieldId": "save_int_treinado"
+            },
+            {
+              "id": "wis",
+              "label": "Sabedoria",
+              "shortLabel": "SAB",
+              "scoreFieldId": "wis",
+              "modifierFieldId": "wis_mod",
+              "rollId": "teste_wis",
+              "saveFieldId": "save_wis",
+              "saveRollId": "save_wis",
+              "saveProficiencyFieldId": "save_wis_treinado"
+            },
+            {
+              "id": "cha",
+              "label": "Carisma",
+              "shortLabel": "CAR",
+              "scoreFieldId": "cha",
+              "modifierFieldId": "cha_mod",
+              "rollId": "teste_cha",
+              "saveFieldId": "save_cha",
+              "saveRollId": "save_cha",
+              "saveProficiencyFieldId": "save_cha_treinado"
+            }
+          ]
+        },
+        {
+          "id": "attacks",
+          "title": "Ataques e dano",
+          "width": "full",
+          "type": "attacks",
+          "tab": "Ataques",
+          "items": [
+            {
+              "id": "weapon",
+              "name": "Arma principal",
+              "nameFieldId": "arma_nome",
+              "attackRollId": "ataque_arma",
+              "damageRollId": "dano_arma",
+              "criticalRollId": "dano_arma_critico",
+              "hands": 1,
+              "description": "Ataque e dano independentes, com o atributo e os bônus definidos pelas fórmulas do pacote. O resultado de dano não é aplicado automaticamente a alvos."
+            },
+            {
+              "id": "spell",
+              "name": "Truque de fogo",
+              "attackRollId": "ataque_magia",
+              "damageRollId": "dano_truque_fogo",
+              "criticalRollId": "dano_truque_fogo_critico",
+              "description": "Exemplo de ataque mágico com dano em d10 escalonado pelo nível. Efeitos, alcance e alvos continuam sujeitos às regras da magia."
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "Perícias",
+          "width": "full",
+          "type": "checks",
+          "tab": "Perícias",
+          "items": [
+            {
+              "id": "acrobacia",
+              "label": "Acrobacia",
+              "valueFieldId": "acrobacia_bonus",
+              "rollId": "pericia_acrobacia",
+              "training": {
+                "fieldId": "acrobacia_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "arcanismo",
+              "label": "Arcanismo",
+              "valueFieldId": "arcanismo_bonus",
+              "rollId": "pericia_arcanismo",
+              "training": {
+                "fieldId": "arcanismo_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "atletismo",
+              "label": "Atletismo",
+              "valueFieldId": "atletismo_bonus",
+              "rollId": "pericia_atletismo",
+              "training": {
+                "fieldId": "atletismo_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "atuacao",
+              "label": "Atuação",
+              "valueFieldId": "atuacao_bonus",
+              "rollId": "pericia_atuacao",
+              "training": {
+                "fieldId": "atuacao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "enganacao",
+              "label": "Enganação",
+              "valueFieldId": "enganacao_bonus",
+              "rollId": "pericia_enganacao",
+              "training": {
+                "fieldId": "enganacao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "furtividade",
+              "label": "Furtividade",
+              "valueFieldId": "furtividade_bonus",
+              "rollId": "pericia_furtividade",
+              "training": {
+                "fieldId": "furtividade_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "historia",
+              "label": "História",
+              "valueFieldId": "historia_bonus",
+              "rollId": "pericia_historia",
+              "training": {
+                "fieldId": "historia_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "intimidacao",
+              "label": "Intimidação",
+              "valueFieldId": "intimidacao_bonus",
+              "rollId": "pericia_intimidacao",
+              "training": {
+                "fieldId": "intimidacao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "intuicao",
+              "label": "Intuição",
+              "valueFieldId": "intuicao_bonus",
+              "rollId": "pericia_intuicao",
+              "training": {
+                "fieldId": "intuicao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "investigacao",
+              "label": "Investigação",
+              "valueFieldId": "investigacao_bonus",
+              "rollId": "pericia_investigacao",
+              "training": {
+                "fieldId": "investigacao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "lidar_animais",
+              "label": "Lidar com Animais",
+              "valueFieldId": "lidar_animais_bonus",
+              "rollId": "pericia_lidar_animais",
+              "training": {
+                "fieldId": "lidar_animais_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "medicina",
+              "label": "Medicina",
+              "valueFieldId": "medicina_bonus",
+              "rollId": "pericia_medicina",
+              "training": {
+                "fieldId": "medicina_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "natureza",
+              "label": "Natureza",
+              "valueFieldId": "natureza_bonus",
+              "rollId": "pericia_natureza",
+              "training": {
+                "fieldId": "natureza_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "percepcao",
+              "label": "Percepção",
+              "valueFieldId": "percepcao_bonus",
+              "rollId": "pericia_percepcao",
+              "training": {
+                "fieldId": "percepcao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "persuasao",
+              "label": "Persuasão",
+              "valueFieldId": "persuasao_bonus",
+              "rollId": "pericia_persuasao",
+              "training": {
+                "fieldId": "persuasao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "prestidigitacao",
+              "label": "Prestidigitação",
+              "valueFieldId": "prestidigitacao_bonus",
+              "rollId": "pericia_prestidigitacao",
+              "training": {
+                "fieldId": "prestidigitacao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "religiao",
+              "label": "Religião",
+              "valueFieldId": "religiao_bonus",
+              "rollId": "pericia_religiao",
+              "training": {
+                "fieldId": "religiao_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            },
+            {
+              "id": "sobrevivencia",
+              "label": "Sobrevivência",
+              "valueFieldId": "sobrevivencia_bonus",
+              "rollId": "pericia_sobrevivencia",
+              "training": {
+                "fieldId": "sobrevivencia_grau",
+                "steps": [
+                  {
+                    "label": "Sem proficiência",
+                    "value": 0
+                  },
+                  {
+                    "label": "Meia proficiência",
+                    "value": 0.5
+                  },
+                  {
+                    "label": "Proficiente",
+                    "value": 1
+                  },
+                  {
+                    "label": "Especialização",
+                    "value": 2
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "resources",
+          "title": "Recursos e espaços",
+          "width": "full",
+          "type": "resources",
+          "tab": "Recursos",
+          "resourceIds": [
+            "slots_1",
+            "slots_2",
+            "slots_3",
+            "slots_4",
+            "slots_5",
+            "slots_6",
+            "slots_7",
+            "slots_8",
+            "slots_9",
+            "dados_d6",
+            "dados_d8",
+            "dados_d10",
+            "dados_d12",
+            "pacto",
+            "acao",
+            "acao_bonus",
+            "reacao"
+          ]
+        }
+      ]
+    }
+  }
+}

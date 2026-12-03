@@ -1,12 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRulePackage } from "../src/features/rule-packages/model.ts";
+import {
+  COMPONENTS,
+  addCanvasComponent,
+  componentSources,
+} from "../src/features/rule-packages/canvasModel.ts";
 import {
   evaluateRuleFormula,
   executeTestAction,
   initialTestState,
   rollRule,
   validatePackage,
+  getResourceMaximum,
+  setTestField,
+  adjustVitalResource,
+  resolveRollVariant,
 } from "../src/features/rule-packages/runtime.ts";
 import {
   duplicatePackage,
@@ -17,6 +27,175 @@ import {
   releasePackage,
   savePackages,
 } from "../src/features/rule-packages/persistence.ts";
+
+function fiveE() {
+  return importPackageFile(
+    readFileSync(
+      new URL(
+        "../src/features/rule-packages/examples/fantasia-5e.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ).draft;
+}
+
+test("canvas tools create working mechanics and exportable components from an empty sheet atomically", () => {
+  const original = createRulePackage("blank", "Author").draft;
+  let d = original;
+  for (const kind of Object.keys(COMPONENTS)) {
+    const next = addCanvasComponent(d, kind);
+    assert.equal(next.definition.sheet.blocks.at(-1).id, next.blockId);
+    d = next.definition;
+    assert.deepEqual(validatePackage(d), [], kind);
+  }
+  assert.equal(original.fields.length, 0);
+  assert.equal(original.sheet, undefined);
+  assert.equal(d.sheet.blocks.length, 9);
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+  const state = initialTestState(d);
+  for (const roll of d.rolls)
+    assert.ok(Number.isFinite(rollRule(roll, d, state).total));
+});
+
+test("component inspector includes transitive dependencies and terminates for cycles", () => {
+  const { definition: d } = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "attributes",
+  );
+  const block = d.sheet.blocks[0];
+  const sources = componentSources(d, block);
+  assert.equal(sources.fields.length, 2);
+  assert.equal(sources.rolls.length, 1);
+  d.fields[0].type = "formula";
+  d.fields[0].formula = `field.${d.fields[1].id}`;
+  assert.equal(componentSources(d, block).fields.length, 2);
+  assert.ok(validatePackage(d).length > 0);
+});
+
+test("canvas appearance persists and unsupported styles are rejected on import", () => {
+  const { definition: d } = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "number",
+  );
+  d.sheet.blocks[0].tone = "accent";
+  d.sheet.blocks[0].columns = 3;
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+  d.sheet.blocks[0].columns = 999;
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+});
+
+test("5e example binds shared sheet components to six attributes, eighteen checks, life and attacks", () => {
+  const d = fiveE();
+  assert.deepEqual(validatePackage(d), []);
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "attributes").items.length,
+    6,
+  );
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "checks").items.length,
+    18,
+  );
+  assert.ok(d.sheet.blocks.some((b) => b.type === "vital"));
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "attacks").items.length,
+    2,
+  );
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+});
+
+test("calculated life preserves damage when Constitution changes and does not refill on rerender", () => {
+  const d = fiveE();
+  let state = initialTestState(d);
+  state = adjustVitalResource("pv", 10, "damage", d, state);
+  assert.equal(state.resources.pv, 22);
+  state = setTestField("con", 16, d, state);
+  assert.equal(getResourceMaximum("pv", d, state), 37);
+  assert.equal(state.resources.pv, 27);
+  assert.equal(setTestField("con", 16, d, state).resources.pv, 27);
+  assert.equal(
+    adjustVitalResource("pv", 100, "heal", d, state).resources.pv,
+    37,
+  );
+});
+
+test("temporary absorption is a package binding and never mutates the input", () => {
+  const d = fiveE(),
+    state = initialTestState(d);
+  state.fields.pv_temporarios = 5;
+  const absorbed = adjustVitalResource(
+    "pv",
+    8,
+    "damage",
+    d,
+    state,
+    "pv_temporarios",
+    true,
+  );
+  assert.equal(absorbed.resources.pv, 29);
+  assert.equal(absorbed.fields.pv_temporarios, 0);
+  assert.equal(state.fields.pv_temporarios, 5);
+  assert.equal(state.resources.pv, 32);
+  assert.equal(
+    adjustVitalResource("pv", 8, "damage", d, state, "pv_temporarios", false)
+      .resources.pv,
+    24,
+  );
+  assert.throws(() => adjustVitalResource("pv", -1, "damage", d, state));
+});
+
+test("training changes and level-dependent slots use package formulas", () => {
+  const d = fiveE();
+  let state = initialTestState(d);
+  state = setTestField("arcanismo_grau", 2, d, state);
+  assert.equal(evaluateRuleFormula("field.arcanismo_bonus", d, state), 9);
+  state.resources.slots_3 = 1;
+  state = setTestField("nv_mago", 6, d, state);
+  assert.equal(getResourceMaximum("slots_3", d, state), 3);
+  assert.equal(state.resources.slots_3, 2);
+});
+
+test("roll alternatives are references, independent of names or dice size", () => {
+  const d = fiveE(),
+    state = initialTestState(d),
+    base = d.rolls.find((r) => r.id === "teste_str");
+  const advantage = resolveRollVariant(base, "advantage", d);
+  assert.equal(rollRule(advantage, d, state, [3, 18]).total, 17);
+  assert.equal(resolveRollVariant(base, "_default", d), base);
+  assert.equal(
+    resolveRollVariant(
+      d.rolls.find((r) => r.id === "dano_arma"),
+      "advantage",
+      d,
+    ).id,
+    "dano_arma",
+  );
+});
+
+test("unknown bindings and cyclic resource maxima prevent release", () => {
+  const d = fiveE();
+  d.sheet.blocks.find((b) => b.type === "attributes").items[0].scoreFieldId =
+    "absent";
+  assert.ok(validatePackage(d).some((i) => i.includes("absent")));
+  const simple = createRulePackage("pool", "Author").draft;
+  simple.resources[0].maximumFormula = "resource.breath.maximum + 1";
+  assert.ok(validatePackage(simple).some((i) => i.includes("circular")));
+});
+
+test("untrusted composition shapes are rejected while old files without layouts remain importable", () => {
+  const d = fiveE(),
+    file = JSON.parse(exportPackageFile(d));
+  file.definition.sheet.blocks[0].type = "executeJavascript";
+  assert.throws(() => importPackageFile(JSON.stringify(file)), /Composição/);
+  delete file.definition.sheet;
+  assert.ok(importPackageFile(JSON.stringify(file)).draft);
+});
 
 test("all templates validate, including a classless success-pool system", () => {
   for (const template of ["blank", "d20", "pool"])
@@ -188,7 +367,11 @@ test("storage failures and corrupt data propagate without overwriting originals"
 test("an invalid draft shape cannot overwrite a readable local collection", () => {
   const pack = createRulePackage("pool", "Author");
   let saved;
-  const storage = { setItem: (_key, value) => { saved = value; } };
+  const storage = {
+    setItem: (_key, value) => {
+      saved = value;
+    },
+  };
   savePackages(storage, "alice", [pack]);
   const original = saved;
   pack.draft.resources[0].maximum = Infinity;

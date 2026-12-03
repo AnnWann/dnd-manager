@@ -7,7 +7,8 @@ library. Authoring does not bootstrap characters, campaigns, spells or a session
 ## Implemented
 
 - User-scoped browser persistence with explicit save errors and corrupt-data protection.
-- Empty, d20 and classless d6 success-pool templates; no publisher content is bundled.
+- Empty, d20 and classless d6 success-pool templates, plus a composed 5e example
+  based on SRD 5.1 under CC BY 4.0 (attribution is included in the JSON).
 - Editable metadata, entity label, numeric/text/boolean/calculated fields and sheet groups.
 - Configurable dice counts, faces, sum/keep-highest/keep-lowest/success counting and modifiers.
 - Resources, action costs and manual/rest/end-of-round recovery in a disposable test bench.
@@ -15,6 +16,21 @@ library. Authoring does not bootstrap characters, campaigns, spells or a session
 - Descriptive content and progression references.
 - Schema-checked JSON import/export, duplication and deletion.
 - Local immutable release snapshots, increasing versions, authorship and license metadata.
+- Package-owned `sheet.version: 1` composition: attribute/save cards, stats, checks,
+  vital resources, attack cards and resource indicators, with widths and game tabs.
+- Canvas-first authoring: new packages open on a blank sheet. A component palette
+  creates its fields, resources and rolls atomically with usable defaults.
+- Select the real rendered component to edit appearance and mechanics in a local
+  inspector. Numeric/text/toggle fields, widths, columns and visual styles are supported.
+- Values, formulas, roll setup and resource limits are editable beside the sheet;
+  formulas show their result or error inline. Referenced fields can be inserted by name.
+- Test mode runs on the same canvas with disposable values. Source bindings and
+  the standalone field/roll editors remain available under advanced options.
+- Shared `game-ui` presentation components, also used by the current character sheet;
+  the package renderer does not branch on system IDs or D&D attribute names.
+- Separate play/configuration views for a disposable test entity, immediate roll feedback,
+  package-defined roll variants, life damage/healing and optional temporary absorption.
+- Resource maximum formulas with explicit preserve-current/preserve-spent resize policies.
 
 The formula adapter reuses `CustomFormulaEngine` without a character context or
 arbitrary JavaScript evaluation. Cycle checks precede evaluation. Action execution
@@ -27,8 +43,14 @@ by authenticated user ID, and must be exported to transfer or back up. License a
 dependency fields are descriptive; the app does not establish legal clearance or
 resolve dependencies. Content and progression are references, not executable effects.
 No campaign installation, marketplace, public publishing, server-side package API,
-automatic D&D migration, generic multiplayer engine, target/effect builder or full
-sheet layout builder is included. Existing campaigns keep their current behavior.
+automatic D&D migration, generic multiplayer engine or target/effect builder is included.
+Existing campaigns keep their current behavior. Layout composition covers the supported
+component contracts; it does not provide arbitrary HTML/CSS execution. Old packages
+without `sheet` remain importable and their values remain available in Configuration;
+add a composition or use the new 5e template to get the play sheet.
+The canvas uses a responsive grid with explicit ordering rather than free positioning.
+Duplicating a visual deliberately keeps its rule bindings shared; adding a new tool
+creates independent mechanics. Inspector changes to shared rules affect all their users.
 
 ## Verification
 

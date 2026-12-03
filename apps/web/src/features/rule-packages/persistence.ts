@@ -6,6 +6,7 @@ import {
   type RulePackage,
 } from "./model.ts";
 import { validatePackage } from "./runtime.ts";
+import { parseRuleSheet } from "./sheetValidation.ts";
 
 export const packageStorageKey = (ownerId: string) =>
   `rpg.rule-packages.prototype.v1:${encodeURIComponent(ownerId)}`;
@@ -66,13 +67,20 @@ export function parsePackageDefinition(value: unknown): PackageDefinition {
       if (typeof f.initial !== "boolean") fail();
     } else if (!text(f.initial)) fail();
   }
-  for (const r of candidate.resources)
+  for (const r of candidate.resources) {
     if (
       !Number.isFinite(r.maximum) ||
       !["none", "rest", "round"].includes(r.recovery)
     )
       fail();
-  for (const r of candidate.rolls)
+    if (r.maximumFormula !== undefined && !text(r.maximumFormula)) fail();
+    if (
+      r.resize !== undefined &&
+      !["preserveCurrent", "preserveSpent"].includes(r.resize)
+    )
+      fail();
+  }
+  for (const r of candidate.rolls) {
     if (
       !text(r.count) ||
       !text(r.modifier) ||
@@ -82,6 +90,23 @@ export function parsePackageDefinition(value: unknown): PackageDefinition {
       !Number.isFinite(r.difficulty)
     )
       fail();
+    if (
+      r.resultKind !== undefined &&
+      !["check", "value"].includes(r.resultKind)
+    )
+      fail();
+    if (r.alternatives !== undefined) {
+      if (!Array.isArray(r.alternatives) || r.alternatives.length > 10) fail();
+      for (const variant of r.alternatives)
+        if (
+          !variant ||
+          !text(variant.id) ||
+          !text(variant.label) ||
+          !text(variant.rollId)
+        )
+          fail();
+    }
+  }
   for (const a of candidate.actions)
     if (
       !text(a.rollId) ||
@@ -94,6 +119,7 @@ export function parsePackageDefinition(value: unknown): PackageDefinition {
     if (!text(c.category) || !text(c.description)) fail();
   for (const a of candidate.advances)
     if (!Number.isFinite(a.level) || !text(a.description)) fail();
+  if (candidate.sheet !== undefined) parseRuleSheet(candidate.sheet);
   return structuredClone(candidate);
 }
 
@@ -197,7 +223,8 @@ export function savePackages(
   for (const pack of packages) {
     // Accept unfinished rules, but never persist a shape the loader cannot read.
     parsePackageDefinition(pack.draft);
-    for (const release of pack.releases) parsePackageDefinition(release.definition);
+    for (const release of pack.releases)
+      parsePackageDefinition(release.definition);
   }
   // Propagate quota/security failures; the UI must never claim a failed save succeeded.
   storage.setItem(
