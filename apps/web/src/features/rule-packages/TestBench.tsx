@@ -16,7 +16,7 @@ import { PackageSheet } from "./PackageSheet";
 import { setTestCollectionItems } from "./collections";
 import {
   adjustVitalResource,
-  executeSheetButton,
+  executeSheetInteraction,
   errorMessage,
   evaluateRuleFormula,
   executeTestAction,
@@ -71,8 +71,10 @@ export function PackageTestBench({
     try {
       fn();
       setError("");
+      return true;
     } catch (e) {
       setError(errorMessage(e));
+      return false;
     }
   }
   function manualResults() {
@@ -271,14 +273,13 @@ export function PackageTestBench({
               if (action) runAction(action);
             }}
             disabled={invalid}
-            onButton={(block, amount) =>
+            onButton={(block, values) =>
               attempt(() => {
-                const next = executeSheetButton(
-                  block.effects,
+                const next = executeSheetInteraction(
+                  block,
                   d,
-                  block.prompt && amount !== undefined
-                    ? setTestField(block.prompt.fieldId, amount, d, state)
-                    : state,
+                  state,
+                  values,
                   block.effects.some((e) => e.type === "roll")
                     ? manualResults()
                     : undefined,
