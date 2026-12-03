@@ -23,6 +23,10 @@ library. Authoring does not bootstrap characters, campaigns, spells or a session
   editable values, resources and configurable buttons. Containers/text have no mechanics.
 - Nested component trees, parent selection, sibling ordering and subtree duplication.
   Groups use columns; sections add a heading/border; carousels show one child per page.
+- Drag handles move blocks before/after siblings or into containers, with visible drop
+  indicators. A bottom-right handle resizes width in grid cells and minimum height;
+  the preview stays local until release. Escape cancels and keyboard arrows resize.
+  Width/height are saved in the JSON and automatic sizing can be restored in the inspector.
 - Buttons execute ordered, atomic declarative actions: add/subtract/set a resource
   or numeric field, or roll dice. Expressions may reference other sheet values.
 - The 5e example's life panel is assembled from text, a resource, input values,

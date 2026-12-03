@@ -47,6 +47,7 @@ import {
   reparentSheetBlock,
   insertSheetBlock,
   cloneSheetBlock,
+  dropSheetBlock,
 } from "./sheetTree";
 import { PrimitiveInspector } from "./PrimitiveInspector";
 
@@ -135,8 +136,8 @@ export function SheetComposer({
         <div>
           <strong>Sua ficha, em construção</strong>
           <p>
-            Clique em um componente para editar. As alterações aparecem no
-            quadro.
+            Arraste pela alça para mover. Arraste o canto inferior direito para
+            ajustar o tamanho.
           </p>
         </div>
         <Button
@@ -202,6 +203,22 @@ export function SheetComposer({
             <PackageSheet
               definition={d}
               state={state}
+              onMoveBlock={(id, target) =>
+                attempt(() => {
+                  onChange({
+                    ...d,
+                    sheet: {
+                      ...sheet,
+                      blocks: dropSheetBlock(sheet.blocks, id, target),
+                    },
+                  });
+                  select(id);
+                })
+              }
+              onResizeBlock={(id, size) => {
+                const block = findSheetBlock(sheet.blocks, id);
+                if (block) updateBlock({ ...block, ...size });
+              }}
               onButton={(block) =>
                 attempt(() => {
                   const next = executeSheetButton(block.effects, d, state);
@@ -353,14 +370,21 @@ export function SheetComposer({
                 <div className="rpc-two-columns">
                   <Label name="Largura">
                     <Select
-                      value={selected.width}
+                      value={selected.span ? "custom" : selected.width}
                       onChange={(e) =>
                         updateBlock({
                           ...selected,
                           width: e.target.value as SheetBlock["width"],
+                          span: undefined,
                         })
                       }
                     >
+                      {selected.span && (
+                        <option value="custom" disabled>
+                          Personalizada (
+                          {Math.round((selected.span / 12) * 100)}%)
+                        </option>
+                      )}
                       <option value="third">Um terço</option>
                       <option value="half">Metade</option>
                       <option value="twoThirds">Dois terços</option>
@@ -388,6 +412,42 @@ export function SheetComposer({
                     </Select>
                   </Label>
                 </div>
+                <Label name="Altura mínima (px)">
+                  <input
+                    type="number"
+                    min={24}
+                    max={2000}
+                    placeholder="Automática"
+                    key={`${selected.id}:${selected.minHeight ?? "auto"}`}
+                    defaultValue={selected.minHeight ?? ""}
+                    onBlur={(e) => {
+                      const n = Number(e.target.value);
+                      if (
+                        !e.target.value ||
+                        (Number.isInteger(n) && n >= 24 && n <= 2000)
+                      )
+                        updateBlock({
+                          ...selected,
+                          minHeight: e.target.value ? n : undefined,
+                        });
+                      else e.currentTarget.reportValidity();
+                    }}
+                  />
+                </Label>
+                {(selected.span || selected.minHeight) && (
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      updateBlock({
+                        ...selected,
+                        span: undefined,
+                        minHeight: undefined,
+                      })
+                    }
+                  >
+                    Restaurar tamanho automático
+                  </Button>
+                )}
                 <Label name="Estilo">
                   <Select
                     value={selected.tone ?? "default"}

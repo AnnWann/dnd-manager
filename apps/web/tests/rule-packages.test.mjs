@@ -25,7 +25,89 @@ import {
   reparentSheetBlock,
   cloneSheetBlock,
   moveSheetBlock,
+  dropSheetBlock,
 } from "../src/features/rule-packages/sheetTree.ts";
+
+test("dragging reorders siblings and moves subtrees across containers without changing rules", () => {
+  let d = createRulePackage("blank", "Author").draft;
+  const group = addCanvasComponent(d, "section");
+  d = group.definition;
+  const a = addCanvasComponent(d, "number", group.blockId);
+  d = a.definition;
+  const b = addCanvasComponent(d, "text", group.blockId);
+  d = b.definition;
+  const outside = addCanvasComponent(d, "button");
+  d = outside.definition;
+  const original = structuredClone(d);
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, b.blockId, {
+    targetId: a.blockId,
+    placement: "before",
+  });
+  assert.deepEqual(
+    findSheetBlock(d.sheet.blocks, group.blockId).children.map(
+      (node) => node.id,
+    ),
+    [b.blockId, a.blockId],
+  );
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, outside.blockId, {
+    targetId: b.blockId,
+    placement: "after",
+  });
+  assert.deepEqual(
+    findSheetBlock(d.sheet.blocks, group.blockId).children.map(
+      (node) => node.id,
+    ),
+    [b.blockId, outside.blockId, a.blockId],
+  );
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, a.blockId, {
+    placement: "inside",
+    tab: "Detalhes",
+  });
+  assert.equal(d.sheet.blocks.at(-1).id, a.blockId);
+  assert.equal(d.sheet.blocks.at(-1).tab, "Detalhes");
+  assert.deepEqual(d.fields, original.fields);
+  assert.deepEqual(validatePackage(d), []);
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+  assert.throws(
+    () =>
+      dropSheetBlock(original.sheet.blocks, group.blockId, {
+        targetId: b.blockId,
+        placement: "before",
+      }),
+    /dentro dele mesmo/,
+  );
+  assert.throws(
+    () =>
+      dropSheetBlock(original.sheet.blocks, a.blockId, {
+        targetId: b.blockId,
+        placement: "inside",
+      }),
+    /grupo/,
+  );
+  assert.equal(flattenSheetBlocks(original.sheet.blocks).length, 4);
+});
+
+test("resized block dimensions survive export and untrusted sizes are bounded", () => {
+  const d = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "text",
+  ).definition;
+  d.sheet.blocks[0].span = 7;
+  d.sheet.blocks[0].minHeight = 180;
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+  for (const bad of [0, 13, 1.5, "4"]) {
+    d.sheet.blocks[0].span = bad;
+    assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  }
+  d.sheet.blocks[0].span = 7;
+  for (const bad of [0, 2001, 25.5, "80"]) {
+    d.sheet.blocks[0].minHeight = bad;
+    assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  }
+});
 import {
   duplicatePackage,
   exportPackageFile,

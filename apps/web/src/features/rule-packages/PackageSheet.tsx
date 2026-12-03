@@ -14,7 +14,12 @@ import { ResourcePill } from "@dnd-manager/game-ui/resource-pill";
 import { CharacterCheckRow } from "@dnd-manager/game-ui/character-check-row";
 import { Button } from "../../components/ui/Button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { flattenSheetBlocks } from "./sheetTree";
+import { flattenSheetBlocks, type SheetDropTarget } from "./sheetTree";
+import {
+  SheetBlockFrame,
+  type BlockSize,
+  type BlockDrag,
+} from "./SheetBlockFrame";
 import type { PackageDefinition, SheetBlock, SheetAttack } from "./model";
 import {
   evaluateRuleFormula,
@@ -36,6 +41,8 @@ export function PackageSheet({
   onSelectBlock,
   selectedBlockId,
   onButton,
+  onMoveBlock,
+  onResizeBlock,
 }: {
   definition: PackageDefinition;
   state: TestState;
@@ -43,6 +50,8 @@ export function PackageSheet({
   onSelectBlock?: (id: string) => void;
   selectedBlockId?: string;
   onButton?: (block: Extract<SheetBlock, { type: "button" }>) => void;
+  onMoveBlock?: (id: string, target: SheetDropTarget) => void;
+  onResizeBlock?: (id: string, size: BlockSize) => void;
   onFieldChange: (id: string, value: string | number | boolean) => void;
   onResourceChange: (id: string, value: number) => void;
   onRoll: (id: string) => void;
@@ -58,6 +67,7 @@ export function PackageSheet({
   const activeTab = tabs.includes(selectedTab) ? selectedTab : tabs[0];
   const [checkSearch, setCheckSearch] = useState("");
   const [pages, setPages] = useState<Record<string, number>>({});
+  const [drag, setDrag] = useState<BlockDrag>();
   function value(id?: string): string | number | boolean {
     const field = d.fields.find((f) => f.id === id);
     if (!field) return "—";
@@ -183,6 +193,7 @@ export function PackageSheet({
             {renderBlocks(
               children,
               block.layout === "carousel" ? 1 : (block.columns ?? 2),
+              block.id,
             )}
           </div>
           {block.layout === "carousel" && block.children.length > 0 && (
@@ -425,7 +436,12 @@ export function PackageSheet({
       </div>
     );
   }
-  function renderBlocks(items: SheetBlock[], containerColumns?: number) {
+  function renderBlocks(
+    items: SheetBlock[],
+    containerColumns?: number,
+    parentId?: string,
+    tab?: string,
+  ) {
     return (
       <div
         className="rps-grid"
@@ -438,30 +454,17 @@ export function PackageSheet({
         }
       >
         {items.map((block) => (
-          <div
+          <SheetBlockFrame
             key={block.id}
-            className={`rps-width-${block.width} rps-component rps-tone-${block.tone ?? "default"} ${onSelectBlock && block.type !== "container" ? "rps-editable" : ""} ${selectedBlockId === block.id ? "rps-selected" : ""}`}
-            style={
-              {
-                ...(block.columns ? { "--rps-columns": block.columns } : {}),
-                ...(containerColumns
-                  ? {
-                      "--rps-parent-span": Math.max(
-                        1,
-                        Math.round(
-                          containerColumns *
-                            {
-                              full: 1,
-                              half: 0.5,
-                              third: 1 / 3,
-                              twoThirds: 2 / 3,
-                            }[block.width],
-                        ),
-                      ),
-                    }
-                  : {}),
-              } as React.CSSProperties
-            }
+            block={block}
+            editing={!!onSelectBlock}
+            selected={selectedBlockId === block.id}
+            columns={containerColumns ?? 12}
+            drag={drag}
+            onSelect={onSelectBlock}
+            onDrag={setDrag}
+            onMove={onMoveBlock}
+            onResize={onResizeBlock}
           >
             {block.type === "container" ||
             block.type === "text" ||
@@ -473,17 +476,18 @@ export function PackageSheet({
                 {renderBlock(block)}
               </CharacterSheetSection>
             )}
-            {onSelectBlock && block.type !== "container" && (
-              <button
-                type="button"
-                className="rps-select-component"
-                aria-label={`Editar componente ${block.title}`}
-                aria-pressed={selectedBlockId === block.id}
-                onClick={() => onSelectBlock(block.id)}
-              />
-            )}
-          </div>
+          </SheetBlockFrame>
         ))}
+        {!!drag && onSelectBlock && (
+          <div
+            className={`rps-drop-end ${drag.target?.placement === "inside" && drag.target.targetId === parentId && drag.target.tab === tab ? "rps-drop-active" : ""}`}
+            data-rps-drop-end={parentId ?? ""}
+            data-rps-tab={tab ?? ""}
+          >
+            Solte aqui para mover{" "}
+            {parentId ? "para este grupo" : "para a ficha"}
+          </div>
+        )}
       </div>
     );
   }
@@ -516,10 +520,30 @@ export function PackageSheet({
               activeTab={activeTab}
               onChange={setSelectedTab}
             />
-            {renderBlocks(blocks.filter((b) => b.tab === activeTab))}
+            {renderBlocks(
+              blocks.filter((b) => b.tab === activeTab),
+              undefined,
+              undefined,
+              activeTab,
+            )}
           </>
         )}
       </fieldset>
+      {drag && (
+        <div
+          className="rps-drag-preview"
+          style={{ left: drag.x + 12, top: drag.y + 12 }}
+          aria-live="polite"
+        >
+          {drag.target
+            ? drag.target.placement === "inside"
+              ? "Mover para dentro"
+              : drag.target.placement === "before"
+                ? "Mover antes"
+                : "Mover depois"
+            : "Escolha onde soltar"}
+        </div>
+      )}
     </div>
   );
 }

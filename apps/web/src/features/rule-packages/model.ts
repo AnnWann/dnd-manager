@@ -75,6 +75,10 @@ export type SheetBlockBase = {
   tab?: string;
   columns?: 1 | 2 | 3 | 4 | 6;
   tone?: "default" | "accent" | "muted";
+  /** Width in twelfths of the containing grid; omitted uses the named width. */
+  span?: number;
+  /** Minimum height in pixels. Contents may grow beyond it. */
+  minHeight?: number;
 };
 export type SheetAttribute = {
   id: string;

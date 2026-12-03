@@ -31,6 +31,14 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       !text(b.title) ||
       !["full", "half", "third", "twoThirds"].includes(String(b.width)) ||
       !optionalText(b.tab) ||
+      (b.span !== undefined &&
+        (!Number.isInteger(b.span) ||
+          Number(b.span) < 1 ||
+          Number(b.span) > 12)) ||
+      (b.minHeight !== undefined &&
+        (!Number.isInteger(b.minHeight) ||
+          Number(b.minHeight) < 24 ||
+          Number(b.minHeight) > 2000)) ||
       (b.columns !== undefined &&
         ![1, 2, 3, 4, 6].includes(Number(b.columns))) ||
       (b.columns !== undefined && typeof b.columns !== "number") ||

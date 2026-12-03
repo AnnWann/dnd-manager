@@ -93,3 +93,62 @@ export function cloneSheetBlock(block: SheetBlock): SheetBlock {
       : {}),
   } as SheetBlock;
 }
+
+export type SheetDropTarget = {
+  targetId?: string;
+  placement: "before" | "after" | "inside";
+  tab?: string;
+};
+
+/** Moves a complete subtree; rules stay untouched and descendants can never contain their parent. */
+export function dropSheetBlock(
+  blocks: SheetBlock[],
+  id: string,
+  target: SheetDropTarget,
+): SheetBlock[] {
+  const node = findSheetBlock(blocks, id);
+  if (!node) throw new Error("Componente não encontrado.");
+  if (flattenSheetBlocks([node]).some((b) => b.id === target.targetId))
+    throw new Error("Não é possível arrastar um grupo para dentro dele mesmo.");
+  const destination = findSheetBlock(blocks, target.targetId);
+  if (target.targetId && !destination)
+    throw new Error("Destino não encontrado.");
+  const parent =
+    target.placement === "inside"
+      ? destination
+      : flattenSheetBlocks(blocks).find(
+          (b) =>
+            b.type === "container" &&
+            b.children.some((c) => c.id === target.targetId),
+        );
+  if (parent && parent.type !== "container")
+    throw new Error("Solte dentro de um grupo, seção ou carrossel.");
+  const reparented = reparentSheetBlock(blocks, id, parent?.id);
+  const moved = {
+    ...node,
+    tab: parent
+      ? undefined
+      : target.placement === "inside"
+        ? target.tab
+        : destination?.tab,
+  };
+  if (moved.tab === undefined) delete moved.tab;
+  const removed = mapSheetBlocks(reparented, (b) =>
+    b.id === id ? undefined : b,
+  );
+  function insert(items: SheetBlock[]): SheetBlock[] {
+    if (target.placement === "inside") return [...items, moved];
+    const index = items.findIndex((b) => b.id === target.targetId);
+    if (index < 0) throw new Error("Destino não encontrado.");
+    const next = [...items];
+    next.splice(index + (target.placement === "after" ? 1 : 0), 0, moved);
+    return next;
+  }
+  return parent
+    ? mapSheetBlocks(removed, (b) =>
+        b.id === parent.id && b.type === "container"
+          ? { ...b, children: insert(b.children) }
+          : b,
+      )
+    : insert(removed);
+}
