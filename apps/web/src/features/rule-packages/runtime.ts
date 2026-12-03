@@ -3,8 +3,14 @@ import type {
   CustomSystemDefinition,
   CharacterCustomSystemState,
 } from "../../models/customSystems/CustomSystemDefinition";
-import type { PackageDefinition, RuleAction, RuleRoll } from "./model.ts";
+import type {
+  PackageDefinition,
+  RuleAction,
+  RuleRoll,
+  SheetButtonEffect,
+} from "./model.ts";
 import { validateSheetBindings } from "./sheetValidation.ts";
+import { flattenSheetBlocks } from "./sheetTree.ts";
 
 export type TestState = {
   fields: Record<string, string | number | boolean>;
@@ -121,6 +127,63 @@ export function adjustVitalResource(
       ? Math.min(maximum, current + applied)
       : Math.max(0, current - applied);
   return next;
+}
+
+/** Declarative button effects commit together; a failing later step cannot spend a resource. */
+export function executeSheetButton(
+  effects: SheetButtonEffect[],
+  definition: PackageDefinition,
+  state: TestState,
+  physicalResults?: number[],
+) {
+  let next = structuredClone(state);
+  const rolls: {
+    name: string;
+    result: RollResult;
+    resultKind?: "check" | "value";
+  }[] = [];
+  let diceUsed = 0;
+  for (const e of effects) {
+    if (e.type === "roll") {
+      const roll = definition.rolls.find((r) => r.id === e.rollId);
+      if (!roll) throw new Error("Escolha a rolagem do botão.");
+      const count = evaluateRuleFormula(roll.count, definition, next);
+      rolls.push({
+        name: roll.name,
+        result: rollRule(
+          roll,
+          definition,
+          next,
+          physicalResults?.slice(diceUsed, diceUsed + count),
+        ),
+        resultKind: roll.resultKind,
+      });
+      diceUsed += count;
+      continue;
+    }
+    const amount = evaluateRuleFormula(e.value, definition, next);
+    const current =
+      e.type === "resource"
+        ? (next.resources[e.resourceId] ?? 0)
+        : Number(next.fields[e.fieldId] ?? 0);
+    const value =
+      e.operation === "set"
+        ? amount
+        : e.operation === "add"
+          ? current + amount
+          : current - amount;
+    if (!Number.isFinite(value))
+      throw new Error("O botão calculou um valor inválido.");
+    if (e.type === "resource") {
+      const maximum = getResourceMaximum(e.resourceId, definition, next);
+      next.resources[e.resourceId] = Math.max(0, Math.min(maximum, value));
+    } else next = setTestField(e.fieldId, value, definition, next);
+  }
+  if (physicalResults && diceUsed !== physicalResults.length)
+    throw new Error(
+      "Informe exatamente os dados exigidos pelas ações do botão.",
+    );
+  return { state: next, rolls };
 }
 
 /** Reuses the existing expression parser, without character or campaign context. */
@@ -380,6 +443,17 @@ export function validatePackage(definition: PackageDefinition): string[] {
   for (const advance of definition.advances) {
     if (!Number.isInteger(advance.level) || advance.level < 1)
       issues.push(`${advance.name}: marco deve ser um inteiro positivo.`);
+  }
+  for (const block of flattenSheetBlocks(definition.sheet?.blocks ?? [])) {
+    if (block.type !== "button") continue;
+    for (const effect of block.effects)
+      if (effect.type !== "roll") {
+        try {
+          evaluateRuleFormula(effect.value, definition, state);
+        } catch (error) {
+          issues.push(`${block.title}: ${errorMessage(error)}`);
+        }
+      }
   }
   return [...new Set([...issues, ...validateSheetBindings(definition)])];
 }

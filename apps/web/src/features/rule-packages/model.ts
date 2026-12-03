@@ -110,6 +110,27 @@ export type SheetAttack = {
 export type SheetBlock = SheetBlockBase &
   (
     | {
+        type: "container";
+        layout: "group" | "section" | "carousel";
+        children: SheetBlock[];
+      }
+    | {
+        type: "text";
+        text: string;
+        textStyle?: "body" | "heading" | "label";
+        fieldId?: string;
+      }
+    | {
+        type: "resource";
+        resourceId: string;
+        display: "number" | "bar" | "both";
+      }
+    | {
+        type: "button";
+        variant?: "primary" | "secondary" | "ghost";
+        effects: SheetButtonEffect[];
+      }
+    | {
         type: "fields";
         items: { id: string; label: string; fieldId: string }[];
       }
@@ -135,6 +156,20 @@ export type SheetBlock = SheetBlockBase &
     | { type: "attacks"; items: SheetAttack[] }
     | { type: "resources"; resourceIds: string[] }
   );
+export type SheetButtonEffect =
+  | {
+      type: "resource";
+      resourceId: string;
+      operation: "add" | "subtract" | "set";
+      value: string;
+    }
+  | {
+      type: "field";
+      fieldId: string;
+      operation: "add" | "subtract" | "set";
+      value: string;
+    }
+  | { type: "roll"; rollId: string };
 export type RuleSheet = {
   version: 1;
   nameFieldId?: string;

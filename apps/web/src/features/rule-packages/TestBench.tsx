@@ -15,6 +15,7 @@ import type {
 import { PackageSheet } from "./PackageSheet";
 import {
   adjustVitalResource,
+  executeSheetButton,
   errorMessage,
   evaluateRuleFormula,
   executeTestAction,
@@ -260,6 +261,33 @@ export function PackageTestBench({
             definition={d}
             state={state}
             disabled={invalid}
+            onButton={(block) =>
+              attempt(() => {
+                const next = executeSheetButton(
+                  block.effects,
+                  d,
+                  state,
+                  block.effects.some((e) => e.type === "roll")
+                    ? manualResults()
+                    : undefined,
+                );
+                setState(next.state);
+                if (next.rolls.length)
+                  next.rolls.forEach((r) =>
+                    addEntry({
+                      name: r.name,
+                      detail: block.title,
+                      result: r.result,
+                      resultKind: r.resultKind,
+                    }),
+                  );
+                else
+                  addEntry({
+                    name: block.title,
+                    detail: "Ações aplicadas à entidade de teste.",
+                  });
+              })
+            }
             onFieldChange={changeField}
             onResourceChange={changeResource}
             onRoll={(id) => {

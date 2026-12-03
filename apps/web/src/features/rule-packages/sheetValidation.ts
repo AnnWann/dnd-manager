@@ -1,4 +1,5 @@
 import type { PackageDefinition, RuleSheet, SheetBlock } from "./model.ts";
+import { flattenSheetBlocks } from "./sheetTree.ts";
 
 /** Structural validation for untrusted JSON. Semantic references are checked separately. */
 export function parseRuleSheet(value: unknown): RuleSheet {
@@ -17,7 +18,13 @@ export function parseRuleSheet(value: unknown): RuleSheet {
     value.blocks.length > 50
   )
     return fail();
-  for (const b of value.blocks) {
+  const pending = value.blocks.map((b) => ({ node: b as unknown, depth: 1 }));
+  let total = 0;
+  while (pending.length) {
+    const { node, depth } = pending.shift()!;
+    if (++total > 200 || depth > 8) fail();
+    if (!object(node)) fail();
+    const b = node as Record<string, unknown>;
     if (
       !object(b) ||
       !text(b.id) ||
@@ -31,7 +38,56 @@ export function parseRuleSheet(value: unknown): RuleSheet {
         !["default", "accent", "muted"].includes(String(b.tone)))
     )
       fail();
-    if (b.type === "vital") {
+    if (b.type === "container") {
+      if (
+        !["group", "section", "carousel"].includes(String(b.layout)) ||
+        !Array.isArray(b.children) ||
+        b.children.length > 200
+      )
+        fail();
+      pending.push(
+        ...(b.children as unknown[]).map((node) => ({
+          node,
+          depth: depth + 1,
+        })),
+      );
+    } else if (b.type === "text") {
+      if (
+        !text(b.text) ||
+        !optionalText(b.fieldId) ||
+        (b.textStyle !== undefined &&
+          !["body", "heading", "label"].includes(String(b.textStyle)))
+      )
+        fail();
+    } else if (b.type === "resource") {
+      if (
+        !text(b.resourceId) ||
+        !["number", "bar", "both"].includes(String(b.display))
+      )
+        fail();
+    } else if (b.type === "button") {
+      if (
+        !Array.isArray(b.effects) ||
+        b.effects.length > 20 ||
+        (b.variant !== undefined &&
+          !["primary", "secondary", "ghost"].includes(String(b.variant)))
+      )
+        fail();
+      for (const effect of b.effects as unknown[]) {
+        if (!object(effect)) fail();
+        const e = effect as Record<string, unknown>;
+        if (e.type === "roll") {
+          if (!text(e.rollId)) fail();
+        } else if (e.type === "field" || e.type === "resource") {
+          if (
+            !text(e.type === "field" ? e.fieldId : e.resourceId) ||
+            !text(e.value) ||
+            !["add", "subtract", "set"].includes(String(e.operation))
+          )
+            fail();
+        } else fail();
+      }
+    } else if (b.type === "vital") {
       if (
         !text(b.resourceId) ||
         !optionalText(b.temporaryFieldId) ||
@@ -147,10 +203,35 @@ export function validateSheetBindings(definition: PackageDefinition): string[] {
   };
   const ids = new Set<string>();
   field(definition.sheet.nameFieldId);
-  for (const block of definition.sheet.blocks) {
+  for (const block of flattenSheetBlocks(definition.sheet.blocks)) {
     if (!block.id || ids.has(block.id))
       issues.push("Ficha: identificador de bloco vazio ou repetido.");
     ids.add(block.id);
+    if (block.type === "container") continue;
+    if (block.type === "text") {
+      field(block.fieldId);
+      continue;
+    }
+    if (block.type === "resource") {
+      resource(block.resourceId);
+      continue;
+    }
+    if (block.type === "button") {
+      for (const e of block.effects) {
+        if (e.type === "roll") roll(e.rollId);
+        else if (e.type === "resource") resource(e.resourceId);
+        else field(e.fieldId, true, true);
+        if (
+          !(e.type === "roll"
+            ? e.rollId
+            : e.type === "resource"
+              ? e.resourceId
+              : e.fieldId)
+        )
+          issues.push(`Ficha: configure o destino do botão ${block.title}.`);
+      }
+      continue;
+    }
     if (block.type === "vital") {
       resource(block.resourceId);
       field(block.temporaryFieldId, true, true);

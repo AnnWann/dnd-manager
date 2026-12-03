@@ -20,6 +20,17 @@ export function BlockBindingsEditor({
   definition: PackageDefinition;
   onChange: (block: SheetBlock) => void;
 }) {
+  if (
+    b.type === "container" ||
+    b.type === "text" ||
+    b.type === "resource" ||
+    b.type === "button"
+  )
+    return (
+      <p className="rp-muted">
+        Use os controles do componente acima para editar seus vínculos.
+      </p>
+    );
   const numberFields = d.fields.filter(
     (f) => f.type === "number" || f.type === "formula",
   );

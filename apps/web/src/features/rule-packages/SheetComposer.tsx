@@ -12,7 +12,6 @@ import {
 import { Button } from "../../components/ui/Button";
 import { Select } from "../../components/ui/Select";
 import {
-  newRuleId,
   type PackageDefinition,
   type RuleField,
   type RuleResource,
@@ -35,10 +34,21 @@ import {
   rollRule,
   setTestField,
   adjustVitalResource,
+  executeSheetButton,
   type TestState,
 } from "./runtime";
 import { BlockBindingsEditor } from "./BlockBindingsEditor";
 import { validateSheetBindings } from "./sheetValidation";
+import {
+  flattenSheetBlocks,
+  findSheetBlock,
+  mapSheetBlocks,
+  moveSheetBlock,
+  reparentSheetBlock,
+  insertSheetBlock,
+  cloneSheetBlock,
+} from "./sheetTree";
+import { PrimitiveInspector } from "./PrimitiveInspector";
 
 export function SheetComposer({
   definition: d,
@@ -53,7 +63,15 @@ export function SheetComposer({
   const [testState, setTestState] = useState<TestState>();
   const [testDefinition, setTestDefinition] = useState<PackageDefinition>();
   const sheet = d.sheet ?? { version: 1 as const, blocks: [] };
-  const selected = sheet.blocks.find((b) => b.id === selectedId);
+  const allBlocks = flattenSheetBlocks(sheet.blocks);
+  const selected = findSheetBlock(sheet.blocks, selectedId);
+  const parent = allBlocks.find(
+    (b) =>
+      b.type === "container" &&
+      b.children.some((child) => child.id === selectedId),
+  );
+  const insertionParentId =
+    selected?.type === "container" ? selected.id : parent?.id;
   // Editing definitions always previews their defaults; test values stay separate.
   let state: TestState;
   try {
@@ -83,13 +101,15 @@ export function SheetComposer({
       ...d,
       sheet: {
         ...sheet,
-        blocks: sheet.blocks.map((b) => (b.id === block.id ? block : b)),
+        blocks: mapSheetBlocks(sheet.blocks, (b) =>
+          b.id === block.id ? block : b,
+        ),
       },
     });
   }
   function add(kind: ComponentKind) {
     attempt(() => {
-      const next = addCanvasComponent(d, kind);
+      const next = addCanvasComponent(d, kind, insertionParentId);
       onChange(next.definition);
       select(next.blockId);
       setPlaying(false);
@@ -97,15 +117,14 @@ export function SheetComposer({
     });
   }
   function move(delta: number) {
-    const index = sheet.blocks.findIndex((b) => b.id === selectedId);
-    if (index < 0 || index + delta < 0 || index + delta >= sheet.blocks.length)
-      return;
-    const blocks = [...sheet.blocks];
-    [blocks[index], blocks[index + delta]] = [
-      blocks[index + delta],
-      blocks[index],
-    ];
-    onChange({ ...d, sheet: { ...sheet, blocks } });
+    if (selectedId)
+      onChange({
+        ...d,
+        sheet: {
+          ...sheet,
+          blocks: moveSheetBlock(sheet.blocks, selectedId, delta),
+        },
+      });
   }
   const localIssues = selected
     ? validateSheetBindings({ ...d, sheet: { version: 1, blocks: [selected] } })
@@ -135,7 +154,16 @@ export function SheetComposer({
       <div className="rpc-layout">
         <aside className="rpc-palette" aria-label="Adicionar componentes">
           <h3>Componentes</h3>
-          <p>Adicione à ficha</p>
+          <p>
+            {insertionParentId
+              ? `Dentro de ${findSheetBlock(sheet.blocks, insertionParentId)?.title}`
+              : "Adicione à ficha"}
+          </p>
+          {selectedId && (
+            <Button size="sm" onClick={() => select(undefined)}>
+              Adicionar na raiz
+            </Button>
+          )}
           {Object.entries(COMPONENTS).map(([kind, info]) => (
             <button
               type="button"
@@ -155,7 +183,7 @@ export function SheetComposer({
         <div className="rpc-board" aria-label="Quadro da ficha">
           <div className="rpc-board-label">
             <span>{playing ? "MODO DE TESTE" : "QUADRO DA FICHA"}</span>
-            <span>{sheet.blocks.length} componentes</span>
+            <span>{allBlocks.length} componentes</span>
           </div>
           {!sheet.blocks.length ? (
             <div className="rpc-blank">
@@ -174,6 +202,19 @@ export function SheetComposer({
             <PackageSheet
               definition={d}
               state={state}
+              onButton={(block) =>
+                attempt(() => {
+                  const next = executeSheetButton(block.effects, d, state);
+                  updateState(next.state);
+                  setResult(
+                    next.rolls.length
+                      ? next.rolls
+                          .map((r) => `${r.name}: ${r.result.total}`)
+                          .join(" · ")
+                      : `${block.title}: ações aplicadas.`,
+                  );
+                })
+              }
               selectedBlockId={playing ? undefined : selectedId}
               onSelectBlock={playing ? undefined : select}
               onFieldChange={(id, value) =>
@@ -253,8 +294,8 @@ export function SheetComposer({
                       ...d,
                       sheet: {
                         ...sheet,
-                        blocks: sheet.blocks.filter(
-                          (b) => b.id !== selected.id,
+                        blocks: mapSheetBlocks(sheet.blocks, (b) =>
+                          b.id === selected.id ? undefined : b,
                         ),
                       },
                     });
@@ -266,6 +307,41 @@ export function SheetComposer({
               </div>
               <div className="rpc-inspector-section">
                 <h4>Aparência</h4>
+                <Label name="Dentro de">
+                  <Select
+                    value={parent?.id ?? ""}
+                    onChange={(e) =>
+                      attempt(() =>
+                        onChange({
+                          ...d,
+                          sheet: {
+                            ...sheet,
+                            blocks: reparentSheetBlock(
+                              sheet.blocks,
+                              selected.id,
+                              e.target.value || undefined,
+                            ),
+                          },
+                        }),
+                      )
+                    }
+                  >
+                    <option value="">Raiz da ficha</option>
+                    {allBlocks
+                      .filter(
+                        (b) =>
+                          b.type === "container" &&
+                          !flattenSheetBlocks([selected]).some(
+                            (child) => child.id === b.id,
+                          ),
+                      )
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title}
+                        </option>
+                      ))}
+                  </Select>
+                </Label>
                 <Label name="Título">
                   <input
                     value={selected.title}
@@ -344,7 +420,11 @@ export function SheetComposer({
                     size="sm"
                     onClick={() => move(-1)}
                     aria-label="Mover componente para cima"
-                    disabled={sheet.blocks[0]?.id === selectedId}
+                    disabled={
+                      (parent?.type === "container"
+                        ? parent.children
+                        : sheet.blocks)[0]?.id === selectedId
+                    }
                   >
                     <ArrowUp size={14} />
                   </Button>
@@ -352,20 +432,29 @@ export function SheetComposer({
                     size="sm"
                     onClick={() => move(1)}
                     aria-label="Mover componente para baixo"
-                    disabled={sheet.blocks.at(-1)?.id === selectedId}
+                    disabled={
+                      (parent?.type === "container"
+                        ? parent.children
+                        : sheet.blocks
+                      ).at(-1)?.id === selectedId
+                    }
                   >
                     <ArrowDown size={14} />
                   </Button>
                   <Button
                     size="sm"
                     onClick={() => {
-                      const copy = {
-                        ...structuredClone(selected),
-                        id: newRuleId(),
-                      };
+                      const copy = cloneSheetBlock(selected);
                       onChange({
                         ...d,
-                        sheet: { ...sheet, blocks: [...sheet.blocks, copy] },
+                        sheet: {
+                          ...sheet,
+                          blocks: insertSheetBlock(
+                            sheet.blocks,
+                            copy,
+                            parent?.id,
+                          ),
+                        },
                       });
                       select(copy.id);
                     }}
@@ -510,9 +599,26 @@ function ComponentMechanics({
       </div>
     );
   }
+  if (block.type === "container")
+    return (
+      <PrimitiveInspector
+        definition={d}
+        block={block}
+        onChange={onChange}
+        updateBlock={updateBlock}
+        formula={formula}
+      />
+    );
   return (
     <div className="rpc-inspector-section">
       <h4>Valores e mecânicas</h4>
+      <PrimitiveInspector
+        definition={d}
+        block={block}
+        onChange={onChange}
+        updateBlock={updateBlock}
+        formula={formula}
+      />
       {items.length > 1 && (
         <Label name="Item do componente">
           <Select

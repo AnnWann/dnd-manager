@@ -13,6 +13,8 @@ import { HpActionButtons } from "@dnd-manager/game-ui/hp-action-buttons";
 import { ResourcePill } from "@dnd-manager/game-ui/resource-pill";
 import { CharacterCheckRow } from "@dnd-manager/game-ui/character-check-row";
 import { Button } from "../../components/ui/Button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { flattenSheetBlocks } from "./sheetTree";
 import type { PackageDefinition, SheetBlock, SheetAttack } from "./model";
 import {
   evaluateRuleFormula,
@@ -33,12 +35,14 @@ export function PackageSheet({
   disabled,
   onSelectBlock,
   selectedBlockId,
+  onButton,
 }: {
   definition: PackageDefinition;
   state: TestState;
   disabled?: boolean;
   onSelectBlock?: (id: string) => void;
   selectedBlockId?: string;
+  onButton?: (block: Extract<SheetBlock, { type: "button" }>) => void;
   onFieldChange: (id: string, value: string | number | boolean) => void;
   onResourceChange: (id: string, value: number) => void;
   onRoll: (id: string) => void;
@@ -53,6 +57,7 @@ export function PackageSheet({
   const tabs = [...new Set(blocks.flatMap((b) => (b.tab ? [b.tab] : [])))];
   const activeTab = tabs.includes(selectedTab) ? selectedTab : tabs[0];
   const [checkSearch, setCheckSearch] = useState("");
+  const [pages, setPages] = useState<Record<string, number>>({});
   function value(id?: string): string | number | boolean {
     const field = d.fields.find((f) => f.id === id);
     if (!field) return "—";
@@ -92,6 +97,127 @@ export function PackageSheet({
     }
   }
   function renderBlock(block: SheetBlock) {
+    if (block.type === "text") {
+      const text = block.fieldId ? String(value(block.fieldId)) : block.text;
+      return (
+        <div className={`rps-text rps-text-${block.textStyle ?? "body"}`}>
+          {text}
+        </div>
+      );
+    }
+    if (block.type === "resource") {
+      const max = maximum(block.resourceId),
+        current = state.resources[block.resourceId] ?? max;
+      return (
+        <div className="rps-primitive-resource">
+          {block.display !== "bar" && (
+            <output aria-label={block.title}>
+              {current} / {max}
+            </output>
+          )}
+          {block.display !== "number" && (
+            <progress
+              className="rps-vital-progress"
+              max={max || 1}
+              value={current}
+              aria-label={`${block.title}: ${current} de ${max}`}
+            />
+          )}
+        </div>
+      );
+    }
+    if (block.type === "button")
+      return (
+        <Button
+          variant={block.variant ?? "primary"}
+          disabled={disabled || !block.effects.length}
+          onClick={() => onButton?.(block)}
+        >
+          {block.title}
+        </Button>
+      );
+    if (block.type === "container") {
+      const selectedPage = onSelectBlock
+        ? block.children.findIndex((child) =>
+            flattenSheetBlocks([child]).some((b) => b.id === selectedBlockId),
+          )
+        : -1;
+      const page = Math.min(
+        Math.max(0, selectedPage >= 0 ? selectedPage : (pages[block.id] ?? 0)),
+        Math.max(0, block.children.length - 1),
+      );
+      const children =
+        block.layout === "carousel"
+          ? block.children.slice(page, page + 1)
+          : block.children;
+      return (
+        <div className={`rps-container rps-container-${block.layout}`}>
+          {(block.layout !== "group" || onSelectBlock) && (
+            <div className="rps-container-heading">
+              <strong>{block.title}</strong>
+              {onSelectBlock && (
+                <button
+                  type="button"
+                  onClick={() => onSelectBlock(block.id)}
+                  aria-label={`Editar componente ${block.title}`}
+                >
+                  Editar organização
+                </button>
+              )}
+            </div>
+          )}
+          {!children.length && (
+            <p className="rp-muted rps-container-empty">
+              {onSelectBlock
+                ? "Selecione este contêiner e adicione componentes dentro dele."
+                : ""}
+            </p>
+          )}
+          <div
+            className={
+              block.layout === "carousel"
+                ? "rps-carousel-page"
+                : "rps-container-grid"
+            }
+          >
+            {renderBlocks(
+              children,
+              block.layout === "carousel" ? 1 : (block.columns ?? 2),
+            )}
+          </div>
+          {block.layout === "carousel" && block.children.length > 0 && (
+            <div className="rps-carousel-controls">
+              <button
+                type="button"
+                aria-label={`Anterior em ${block.title}`}
+                disabled={page === 0}
+                onClick={() => {
+                  onSelectBlock?.(block.id);
+                  setPages({ ...pages, [block.id]: page - 1 });
+                }}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span>
+                {page + 1} / {block.children.length} ·{" "}
+                {block.children[page]?.title}
+              </span>
+              <button
+                type="button"
+                aria-label={`Próximo em ${block.title}`}
+                disabled={page === block.children.length - 1}
+                onClick={() => {
+                  onSelectBlock?.(block.id);
+                  setPages({ ...pages, [block.id]: page + 1 });
+                }}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
     if (block.type === "fields")
       return (
         <div className="rps-fields">
@@ -299,23 +425,55 @@ export function PackageSheet({
       </div>
     );
   }
-  function renderBlocks(items: SheetBlock[]) {
+  function renderBlocks(items: SheetBlock[], containerColumns?: number) {
     return (
-      <div className="rps-grid">
+      <div
+        className="rps-grid"
+        style={
+          containerColumns
+            ? ({
+                "--rps-parent-columns": containerColumns,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
         {items.map((block) => (
           <div
             key={block.id}
-            className={`rps-width-${block.width} rps-component rps-tone-${block.tone ?? "default"} ${onSelectBlock ? "rps-editable" : ""} ${selectedBlockId === block.id ? "rps-selected" : ""}`}
+            className={`rps-width-${block.width} rps-component rps-tone-${block.tone ?? "default"} ${onSelectBlock && block.type !== "container" ? "rps-editable" : ""} ${selectedBlockId === block.id ? "rps-selected" : ""}`}
             style={
-              block.columns
-                ? ({ "--rps-columns": block.columns } as React.CSSProperties)
-                : undefined
+              {
+                ...(block.columns ? { "--rps-columns": block.columns } : {}),
+                ...(containerColumns
+                  ? {
+                      "--rps-parent-span": Math.max(
+                        1,
+                        Math.round(
+                          containerColumns *
+                            {
+                              full: 1,
+                              half: 0.5,
+                              third: 1 / 3,
+                              twoThirds: 2 / 3,
+                            }[block.width],
+                        ),
+                      ),
+                    }
+                  : {}),
+              } as React.CSSProperties
             }
           >
-            <CharacterSheetSection title={block.title} className="h-full">
-              {renderBlock(block)}
-            </CharacterSheetSection>
-            {onSelectBlock && (
+            {block.type === "container" ||
+            block.type === "text" ||
+            block.type === "button" ||
+            block.type === "resource" ? (
+              renderBlock(block)
+            ) : (
+              <CharacterSheetSection title={block.title} className="h-full">
+                {renderBlock(block)}
+              </CharacterSheetSection>
+            )}
+            {onSelectBlock && block.type !== "container" && (
               <button
                 type="button"
                 className="rps-select-component"
@@ -338,15 +496,17 @@ export function PackageSheet({
     );
   return (
     <div className="rps-sheet">
-      <CharacterSheetHeader
-        name={String(
-          value(d.sheet?.nameFieldId) === "—"
-            ? d.entityName
-            : value(d.sheet?.nameFieldId),
-        )}
-        summary={d.entityName}
-        extra={<span className="rp-badge">Entidade de teste</span>}
-      />
+      {d.sheet?.nameFieldId && (
+        <CharacterSheetHeader
+          name={String(
+            value(d.sheet?.nameFieldId) === "—"
+              ? d.entityName
+              : value(d.sheet?.nameFieldId),
+          )}
+          summary={d.entityName}
+          extra={<span className="rp-badge">Entidade de teste</span>}
+        />
+      )}
       <fieldset disabled={disabled} className="contents">
         {renderBlocks(blocks.filter((b) => !b.tab))}
         {!!tabs.length && (

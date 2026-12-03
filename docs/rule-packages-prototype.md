@@ -19,7 +19,15 @@ library. Authoring does not bootstrap characters, campaigns, spells or a session
 - Package-owned `sheet.version: 1` composition: attribute/save cards, stats, checks,
   vital resources, attack cards and resource indicators, with widths and game tabs.
 - Canvas-first authoring: new packages open on a blank sheet. A component palette
-  creates its fields, resources and rolls atomically with usable defaults.
+  separates structural containers (group, section and carousel) from static text,
+  editable values, resources and configurable buttons. Containers/text have no mechanics.
+- Nested component trees, parent selection, sibling ordering and subtree duplication.
+  Groups use columns; sections add a heading/border; carousels show one child per page.
+- Buttons execute ordered, atomic declarative actions: add/subtract/set a resource
+  or numeric field, or roll dice. Expressions may reference other sheet values.
+- The 5e example's life panel is assembled from text, a resource, input values,
+  a group and buttons; temporary absorption is expressed as generic button actions.
+  Legacy domain-specific cards remain readable but are not in the primitive palette.
 - Select the real rendered component to edit appearance and mechanics in a local
   inspector. Numeric/text/toggle fields, widths, columns and visual styles are supported.
 - Values, formulas, roll setup and resource limits are editable beside the sheet;
@@ -43,7 +51,7 @@ by authenticated user ID, and must be exported to transfer or back up. License a
 dependency fields are descriptive; the app does not establish legal clearance or
 resolve dependencies. Content and progression are references, not executable effects.
 No campaign installation, marketplace, public publishing, server-side package API,
-automatic D&D migration, generic multiplayer engine or target/effect builder is included.
+automatic D&D migration, generic multiplayer engine or cross-entity effects are included.
 Existing campaigns keep their current behavior. Layout composition covers the supported
 component contracts; it does not provide arbitrary HTML/CSS execution. Old packages
 without `sheet` remain importable and their values remain available in Configuration;
@@ -51,6 +59,8 @@ add a composition or use the new 5e template to get the play sheet.
 The canvas uses a responsive grid with explicit ordering rather than free positioning.
 Duplicating a visual deliberately keeps its rule bindings shared; adding a new tool
 creates independent mechanics. Inspector changes to shared rules affect all their users.
+Trees are limited to eight levels and 200 nodes. Button effects target the current
+test entity; roll results are shown but cannot yet be referenced by subsequent actions.
 
 ## Verification
 

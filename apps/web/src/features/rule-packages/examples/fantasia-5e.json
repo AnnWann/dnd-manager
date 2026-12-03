@@ -1538,6 +1538,14 @@
         "initial": 0,
         "formula": "if(field.nv_paladino >= 2, max(1, floor(field.nv_paladino / 2) + field.cha_mod), 0)",
         "section": "Conjuração — preparação de referência"
+      },
+      {
+        "id": "ajuste_pv",
+        "name": "Quantidade para ajuste de PV",
+        "type": "number",
+        "initial": 1,
+        "formula": "",
+        "section": "Vida — controles"
       }
     ],
     "resources": [
@@ -3827,10 +3835,91 @@
           "id": "vital",
           "title": "Pontos de vida",
           "width": "third",
-          "type": "vital",
-          "resourceId": "pv",
-          "temporaryFieldId": "pv_temporarios",
-          "absorbTemporary": true
+          "type": "container",
+          "layout": "section",
+          "columns": 1,
+          "children": [
+            {
+              "id": "pv_titulo",
+              "title": "Rótulo",
+              "width": "full",
+              "type": "text",
+              "text": "Pontos de vida",
+              "textStyle": "label"
+            },
+            {
+              "id": "pv_indicador",
+              "title": "Pontos de vida",
+              "width": "full",
+              "type": "resource",
+              "resourceId": "pv",
+              "display": "both"
+            },
+            {
+              "id": "pv_controles",
+              "title": "Ajuste de vida",
+              "width": "full",
+              "type": "fields",
+              "items": [
+                {
+                  "id": "quantidade",
+                  "label": "Quantidade",
+                  "fieldId": "ajuste_pv"
+                },
+                {
+                  "id": "temporarios",
+                  "label": "Temporários",
+                  "fieldId": "pv_temporarios"
+                }
+              ]
+            },
+            {
+              "id": "pv_botoes",
+              "title": "Ajustar",
+              "width": "full",
+              "type": "container",
+              "layout": "group",
+              "columns": 2,
+              "children": [
+                {
+                  "id": "pv_curar",
+                  "title": "Curar",
+                  "width": "full",
+                  "type": "button",
+                  "variant": "secondary",
+                  "effects": [
+                    {
+                      "type": "resource",
+                      "resourceId": "pv",
+                      "operation": "add",
+                      "value": "field.ajuste_pv"
+                    }
+                  ]
+                },
+                {
+                  "id": "pv_dano",
+                  "title": "Dano",
+                  "width": "full",
+                  "type": "button",
+                  "variant": "primary",
+                  "effects": [
+                    {
+                      "type": "resource",
+                      "resourceId": "pv",
+                      "operation": "subtract",
+                      "value": "max(0, field.ajuste_pv - field.pv_temporarios)"
+                    },
+                    {
+                      "type": "field",
+                      "fieldId": "pv_temporarios",
+                      "operation": "set",
+                      "value": "max(0, field.pv_temporarios - field.ajuste_pv)"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "stats",

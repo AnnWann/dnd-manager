@@ -10,6 +10,7 @@ import {
 import {
   evaluateRuleFormula,
   executeTestAction,
+  executeSheetButton,
   initialTestState,
   rollRule,
   validatePackage,
@@ -18,6 +19,13 @@ import {
   adjustVitalResource,
   resolveRollVariant,
 } from "../src/features/rule-packages/runtime.ts";
+import {
+  flattenSheetBlocks,
+  findSheetBlock,
+  reparentSheetBlock,
+  cloneSheetBlock,
+  moveSheetBlock,
+} from "../src/features/rule-packages/sheetTree.ts";
 import {
   duplicatePackage,
   exportPackageFile,
@@ -51,7 +59,7 @@ test("canvas tools create working mechanics and exportable components from an em
   }
   assert.equal(original.fields.length, 0);
   assert.equal(original.sheet, undefined);
-  assert.equal(d.sheet.blocks.length, 9);
+  assert.equal(d.sheet.blocks.length, 10);
   assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
   const state = initialTestState(d);
   for (const roll of d.rolls)
@@ -61,16 +69,127 @@ test("canvas tools create working mechanics and exportable components from an em
 test("component inspector includes transitive dependencies and terminates for cycles", () => {
   const { definition: d } = addCanvasComponent(
     createRulePackage("blank", "Author").draft,
-    "attributes",
+    "number",
   );
-  const block = d.sheet.blocks[0];
-  const sources = componentSources(d, block);
+  const next = addCanvasComponent(d, "stats").definition;
+  const calculated = next.fields.at(-1);
+  calculated.formula = `field.${next.fields[0].id}`;
+  const sources = componentSources(next, next.sheet.blocks.at(-1));
   assert.equal(sources.fields.length, 2);
-  assert.equal(sources.rolls.length, 1);
-  d.fields[0].type = "formula";
-  d.fields[0].formula = `field.${d.fields[1].id}`;
-  assert.equal(componentSources(d, block).fields.length, 2);
-  assert.ok(validatePackage(d).length > 0);
+  assert.equal(sources.rolls.length, 0);
+  next.fields[0].type = "formula";
+  next.fields[0].formula = `field.${calculated.id}`;
+  assert.equal(
+    componentSources(next, next.sheet.blocks.at(-1)).fields.length,
+    2,
+  );
+  assert.ok(validatePackage(next).length > 0);
+});
+
+test("structural containers create no mechanics and nest, move and clone without cycles or ID collisions", () => {
+  let d = createRulePackage("blank", "Author").draft;
+  const group = addCanvasComponent(d, "group");
+  d = group.definition;
+  const carousel = addCanvasComponent(d, "carousel", group.blockId);
+  d = carousel.definition;
+  const text = addCanvasComponent(d, "text", carousel.blockId);
+  d = text.definition;
+  assert.equal(d.fields.length + d.resources.length + d.rolls.length, 0);
+  assert.equal(flattenSheetBlocks(d.sheet.blocks).length, 3);
+  assert.ok(findSheetBlock(d.sheet.blocks, text.blockId));
+  assert.throws(
+    () => reparentSheetBlock(d.sheet.blocks, group.blockId, text.blockId),
+    /dentro dele mesmo/,
+  );
+  const lifted = reparentSheetBlock(d.sheet.blocks, text.blockId);
+  assert.equal(lifted.length, 2);
+  assert.equal(moveSheetBlock(lifted, text.blockId, -1)[0].id, text.blockId);
+  const cloned = cloneSheetBlock(d.sheet.blocks[0]);
+  const originalIds = new Set(
+    flattenSheetBlocks(d.sheet.blocks).map((b) => b.id),
+  );
+  assert.ok(flattenSheetBlocks([cloned]).every((b) => !originalIds.has(b.id)));
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+});
+
+test("life is composed from primitives and generic button effects preserve temporary absorption", () => {
+  const d = fiveE();
+  const nodes = flattenSheetBlocks(d.sheet.blocks);
+  assert.ok(!nodes.some((b) => b.type === "vital"));
+  const damage = nodes.find((b) => b.id === "pv_dano");
+  const heal = nodes.find((b) => b.id === "pv_curar");
+  const initial = initialTestState(d);
+  initial.fields.ajuste_pv = 8;
+  initial.fields.pv_temporarios = 5;
+  const next = executeSheetButton(damage.effects, d, initial);
+  assert.equal(next.state.resources.pv, 29);
+  assert.equal(next.state.fields.pv_temporarios, 0);
+  assert.equal(initial.resources.pv, 32);
+  assert.equal(initial.fields.pv_temporarios, 5);
+  assert.equal(
+    executeSheetButton(heal.effects, d, next.state).state.resources.pv,
+    32,
+  );
+  assert.throws(() =>
+    executeSheetButton(
+      [
+        ...damage.effects,
+        {
+          type: "resource",
+          resourceId: "missing",
+          operation: "subtract",
+          value: "1",
+        },
+      ],
+      d,
+      initial,
+    ),
+  );
+  assert.equal(initial.resources.pv, 32);
+});
+
+test("nested definitions reject unsupported actions, missing targets and excessive nesting", () => {
+  const d = fiveE();
+  const button = findSheetBlock(d.sheet.blocks, "pv_dano");
+  button.effects[0].resourceId = "missing";
+  assert.ok(validatePackage(d).some((issue) => issue.includes("missing")));
+  button.effects[0].type = "javascript";
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  let nested = {
+    id: "text",
+    type: "text",
+    title: "Text",
+    width: "full",
+    text: "Hello",
+  };
+  for (let i = 0; i < 9; i++)
+    nested = {
+      id: `group${i}`,
+      type: "container",
+      layout: "group",
+      title: "Group",
+      width: "full",
+      children: [nested],
+    };
+  d.sheet.blocks = [nested];
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+});
+
+test("button rolls consume physical results in order and failed resolution does not spend a resource", () => {
+  const d = createRulePackage("d20", "Author").draft;
+  const state = initialTestState(d);
+  const effects = [
+    { type: "roll", rollId: d.rolls[0].id },
+    { type: "roll", rollId: d.rolls[0].id },
+  ];
+  const result = executeSheetButton(effects, d, state, [3, 17]);
+  assert.deepEqual(
+    result.rolls.map((r) => r.result.dice),
+    [[3], [17]],
+  );
+  assert.throws(() => executeSheetButton(effects, d, state, [3]));
+  assert.throws(() => executeSheetButton(effects, d, state, [3, 17, 5]));
+  assert.deepEqual(state, initialTestState(d));
 });
 
 test("canvas appearance persists and unsupported styles are rejected on import", () => {
@@ -99,7 +218,11 @@ test("5e example binds shared sheet components to six attributes, eighteen check
     d.sheet.blocks.find((b) => b.type === "checks").items.length,
     18,
   );
-  assert.ok(d.sheet.blocks.some((b) => b.type === "vital"));
+  assert.ok(
+    flattenSheetBlocks(d.sheet.blocks).some(
+      (b) => b.type === "resource" && b.resourceId === "pv",
+    ),
+  );
   assert.equal(
     d.sheet.blocks.find((b) => b.type === "attacks").items.length,
     2,
