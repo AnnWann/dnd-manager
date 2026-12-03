@@ -168,7 +168,12 @@ export function loadPackages(
 ): RulePackage[] {
   const raw = storage.getItem(packageStorageKey(ownerId));
   if (!raw) return [];
-  const parsed = JSON.parse(raw) as {
+  return parseStoredPackages(JSON.parse(raw));
+}
+
+/** Shared by legacy migration and IndexedDB; reject unreadable snapshots. */
+export function parseStoredPackages(value: unknown): RulePackage[] {
+  const parsed = value as {
     schemaVersion: number;
     packages: RulePackage[];
   };

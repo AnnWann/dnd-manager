@@ -51,11 +51,10 @@ import {
   duplicatePackage,
   exportPackageFile,
   importPackageFile,
-  loadPackages,
   MAX_PACKAGE_FILE_BYTES,
   releasePackage,
-  savePackages,
 } from "./persistence";
+import { usePackageLibrary } from "./usePackageLibrary";
 import { errorMessage, validatePackage } from "./runtime";
 import { PackageTestBench } from "./TestBench";
 import { SheetComposer } from "./SheetComposer";
@@ -94,18 +93,9 @@ function PackageStudio({
 }) {
   const navigate = useNavigate();
   const { packageId, section = "sheet" } = useParams();
-  const [loaded] = useState(() => {
-    try {
-      return {
-        packages: loadPackages(window.localStorage, ownerId),
-        error: "",
-      };
-    } catch (e) {
-      return { packages: [] as RulePackage[], error: errorMessage(e) };
-    }
-  });
-  const [packages, setPackages] = useState(loaded.packages);
-  const [message, setMessage] = useState(loaded.error);
+  const library = usePackageLibrary(ownerId);
+  const { packages } = library;
+  const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -114,11 +104,11 @@ function PackageStudio({
   const pack = packages.find((p) => p.id === packageId);
   const activeSection = SECTIONS.find((s) => s.id === section)?.id;
 
-  function persist(next: RulePackage[]) {
+  function persist(
+    next: RulePackage[] | ((current: RulePackage[]) => RulePackage[]),
+  ) {
     try {
-      if (loaded.error) throw new Error(loaded.error);
-      savePackages(window.localStorage, ownerId, next);
-      setPackages(next);
+      if (!library.persist(next)) return false;
       setMessage("");
       setNotice("");
       return true;
@@ -130,11 +120,12 @@ function PackageStudio({
   function update(definition: PackageDefinition) {
     if (!pack) return;
     persist(
-      packages.map((p) =>
-        p.id === pack.id
-          ? { ...p, draft: definition, updatedAt: new Date().toISOString() }
-          : p,
-      ),
+      (current) =>
+        current.map((p) =>
+          p.id === pack.id
+            ? { ...p, draft: definition, updatedAt: new Date().toISOString() }
+            : p,
+        ),
     );
   }
   function create(template: TemplateKind | "five-e") {
@@ -147,14 +138,14 @@ function PackageStudio({
             ) as PackageDefinition,
           }
         : createRulePackage(template, author);
-    if (persist([...packages, next])) {
+    if (persist((current) => [...current, next])) {
       setCreating(false);
       navigate(`${ROOT}/${next.id}`);
     }
   }
   function duplicate(p: RulePackage) {
     const next = duplicatePackage(p);
-    if (persist([...packages, next])) navigate(`${ROOT}/${next.id}`);
+    if (persist((current) => [...current, next])) navigate(`${ROOT}/${next.id}`);
   }
   function remove(p: RulePackage) {
     if (
@@ -163,7 +154,8 @@ function PackageStudio({
       )
     )
       return;
-    if (persist(packages.filter((entry) => entry.id !== p.id))) navigate(ROOT);
+    if (persist((current) => current.filter((entry) => entry.id !== p.id)))
+      navigate(ROOT);
   }
   async function importFile(file?: File) {
     if (!file) return;
@@ -171,7 +163,7 @@ function PackageStudio({
       if (file.size > MAX_PACKAGE_FILE_BYTES)
         throw new Error("O arquivo deve ter no máximo 2 MB.");
       const next = importPackageFile(await file.text());
-      if (persist([...packages, next])) navigate(`${ROOT}/${next.id}`);
+      if (persist((current) => [...current, next])) navigate(`${ROOT}/${next.id}`);
     } catch (e) {
       setMessage(errorMessage(e));
     } finally {
@@ -206,6 +198,32 @@ function PackageStudio({
           com campanhas ainda não está disponível.
         </span>
       </div>
+      {library.error && (
+        <div className="rp-error" role="alert">
+          <span>
+            {library.canEdit
+              ? "Não foi possível salvar. "
+              : "Não foi possível carregar os pacotes. "}
+            {library.error}
+            {library.unsaved &&
+              " Há alterações não salvas; exporte uma cópia antes de fechar."}
+          </span>
+          <Button onClick={() => void library.retry()}>
+            {library.canEdit ? "Tentar salvar novamente" : "Tentar carregar novamente"}
+          </Button>
+        </div>
+      )}
+      <p className="rp-save-status" role="status" aria-live="polite">
+        {{
+          loading: "Carregando pacotes…",
+          saved: "Alterações salvas neste navegador",
+          pending: "Alterações não salvas · aguardando gravação…",
+          saving: "Salvando alterações…",
+          error: library.unsaved
+            ? "Alterações não salvas"
+            : "Armazenamento indisponível",
+        }[library.status]}
+      </p>
       {message && (
         <div className="rp-error" role="alert">
           {message}
@@ -224,7 +242,11 @@ function PackageStudio({
           <span>{notice}</span>
         </div>
       )}
-      {!packageId ? (
+      {library.status === "loading" ? (
+        <section className="rp-empty" aria-busy="true">
+          Carregando sua biblioteca de pacotes…
+        </section>
+      ) : !packageId ? (
         <>
           <header className="rp-page-heading">
             <div>
@@ -233,14 +255,17 @@ function PackageStudio({
               <p>Seu sistema, do primeiro dado à ficha pronta para jogar.</p>
             </div>
             <div className="rp-toolbar">
-              <Button onClick={() => importRef.current?.click()}>
+              <Button
+                disabled={!library.canEdit}
+                onClick={() => importRef.current?.click()}
+              >
                 <Upload size={16} />
                 Importar
               </Button>
               <Button
                 variant="primary"
                 onClick={() => setCreating(true)}
-                disabled={!!loaded.error}
+                disabled={!library.canEdit}
               >
                 <Plus size={17} />
                 Criar pacote
@@ -377,7 +402,7 @@ function PackageStudio({
                 <Button
                   variant="primary"
                   onClick={() => setCreating(true)}
-                  disabled={!!loaded.error}
+                  disabled={!library.canEdit}
                 >
                   <Plus size={16} />
                   Criar meu primeiro pacote
@@ -397,28 +422,28 @@ function PackageStudio({
               description="Nove abas, habilidades, magias, equipamento e inventário configuráveis."
               icon={<LayoutTemplate />}
               onClick={() => create("five-e")}
-              disabled={!!loaded.error}
+              disabled={!library.canEdit}
             />
             <TemplateCard
               name="Página em branco"
               description="Defina os conceitos e as regras do seu próprio jogo."
               icon={<WandSparkles />}
               onClick={() => create("blank")}
-              disabled={!!loaded.error}
+              disabled={!library.canEdit}
             />
             <TemplateCard
               name="Atributos e d20"
               description="Explore valores derivados, dificuldades e testes com modificadores."
               icon={<Dices />}
               onClick={() => create("d20")}
-              disabled={!!loaded.error}
+              disabled={!library.canEdit}
             />
             <TemplateCard
               name="Reserva de dados"
               description="Role vários d6 e conte sucessos em um sistema sem classes."
               icon={<Sparkles />}
               onClick={() => create("pool")}
-              disabled={!!loaded.error}
+              disabled={!library.canEdit}
             />
           </div>
         </>
@@ -443,9 +468,7 @@ function PackageStudio({
                 {PACKAGE_KIND_LABELS[pack.draft.kind]}
               </div>
               <h1>{pack.draft.name || "Pacote sem nome"}</h1>
-              <p>
-                Rascunho · alterações salvas automaticamente neste navegador
-              </p>
+              <p>Rascunho · salvamento automático neste navegador</p>
             </div>
             <div className="rp-toolbar">
               <Button onClick={() => download(pack.draft)}>
@@ -503,32 +526,34 @@ function PackageStudio({
               </details>
             </nav>
             <main className="rp-editor-content">
-              <PackageEditor
-                key={`${pack.id}:${activeSection}`}
-                pack={pack}
-                section={activeSection}
-                update={update}
-                onRelease={(version) => {
-                  try {
-                    const next = releasePackage(pack, version);
-                    if (
-                      persist(
-                        packages.map((p) => (p.id === pack.id ? next : p)),
-                      )
-                    ) {
-                      setNotice(
-                        `Versão ${version} criada neste navegador. O rascunho continua editável.`,
-                      );
-                      return true;
+              <fieldset disabled={!library.canEdit} className="rp-storage-guard">
+                <PackageEditor
+                  key={`${pack.id}:${activeSection}`}
+                  pack={pack}
+                  section={activeSection}
+                  update={update}
+                  onRelease={(version) => {
+                    try {
+                      const next = releasePackage(pack, version);
+                      if (
+                        persist(
+                          (current) => current.map((p) => (p.id === pack.id ? next : p)),
+                        )
+                      ) {
+                        setNotice(
+                          `Versão ${version} preparada. Acompanhe o salvamento acima. O rascunho continua editável.`,
+                        );
+                        return true;
+                      }
+                    } catch (e) {
+                      setMessage(errorMessage(e));
                     }
-                  } catch (e) {
-                    setMessage(errorMessage(e));
-                  }
-                  return false;
-                }}
-                onDuplicate={() => duplicate(pack)}
-                onDelete={() => remove(pack)}
-              />
+                    return false;
+                  }}
+                  onDuplicate={() => duplicate(pack)}
+                  onDelete={() => remove(pack)}
+                />
+              </fieldset>
             </main>
           </div>
         </>

@@ -969,3 +969,14 @@
     font-size: 1.6rem;
   }
 }
+.rp-studio .rp-save-status {
+  margin: -12px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.rp-storage-guard {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
