@@ -1,3 +1,4 @@
+import { EntityEntryRow } from "@dnd-manager/game-ui/entity-entry-row"
 import { EntityVisual, spellIcon } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useRef } from "react"
 
@@ -56,59 +57,10 @@ export function CompactSpellCard({
 
   return (
     <>
-      <article className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2">
-        {canTogglePrepared ? (
-          <input
-            className="h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50"
-            type="checkbox"
-            checked={prepared}
-            disabled={preparationDisabled}
-            aria-label={`${prepared ? "Despreparar" : "Preparar"} ${spellName}`}
-            title={
-              preparationDisabled
-                ? "Limite de magias preparadas atingido"
-                : prepared
-                  ? "Despreparar magia"
-                  : "Preparar magia"
-            }
-            onChange={(event) => togglePrepared(event.target.checked)}
-          />
-        ) : null}
-
-        <EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} />
-        <div className="min-w-0 flex-1"><button type="button" onClick={openDetails} className="break-words text-left text-sm font-semibold text-textH">{spellName}</button>{accessLabel && <div className="break-words text-[10px] text-textMuted">{accessLabel}</div>}</div>
-
-        <span className="shrink-0 text-xs text-textMuted" aria-hidden="true">
-          —
-        </span>
-
-        <div className="shrink-0 whitespace-nowrap text-xs text-text">
-          {formatSpellLevel(spell)}
-        </div>
-
-        {availableAsRitual ? (
-          <span
-            className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-accentBorder bg-accentBg px-1 text-[10px] font-bold text-accent"
-            title="Disponível como ritual"
-            aria-label="Disponível como ritual"
-          >
-            R
-          </span>
-        ) : null}
-
-        <span className="shrink-0 text-xs text-textMuted" aria-hidden="true">
-          —
-        </span>
-
-        <Button
-          className="shrink-0"
-          size="sm"
-          variant="secondary"
-          onClick={openDetails}
-        >
-          Visualizar
-        </Button>
-      </article>
+      <EntityEntryRow variant="divided" title={spellName} subtitle={accessLabel} metadata={formatSpellLevel(spell)} onOpen={openDetails}
+        visual={<EntityVisual appearance={spell.appearance} fallback={spellIcon(spell.school)} />}
+        leading={canTogglePrepared ? <input className="h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50" type="checkbox" checked={prepared} disabled={preparationDisabled} aria-label={`${prepared ? "Despreparar" : "Preparar"} ${spellName}`} title={preparationDisabled ? "Limite de magias preparadas atingido" : prepared ? "Despreparar magia" : "Preparar magia"} onChange={(event) => togglePrepared(event.target.checked)} /> : undefined}
+        trailing={<>{availableAsRitual && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-accentBorder bg-accentBg px-1 text-[10px] font-bold text-accent" title="Disponível como ritual" aria-label="Disponível como ritual">R</span>}<span className="shrink-0 text-xs text-textMuted" aria-hidden="true">—</span><Button className="shrink-0" size="sm" variant="secondary" onClick={openDetails}>Visualizar</Button></>} />
 
       <div ref={hiddenCardRef} className="hidden" aria-hidden="true">
         <SpellCard

@@ -394,7 +394,7 @@ function PackageStudio({
           <div className="rp-template-grid">
             <TemplateCard
               name="Ficha de fantasia 5e"
-              description="Atributos, perícias, vida e ataques com a apresentação da ficha atual."
+              description="Nove abas, habilidades, magias, equipamento e inventário configuráveis."
               icon={<LayoutTemplate />}
               onClick={() => create("five-e")}
               disabled={!!loaded.error}
@@ -632,7 +632,7 @@ function CreatePackageDialog({
         <div className="rp-stack">
           <TemplateCard
             name="Ficha de fantasia 5e"
-            description="Componentes da ficha atual conectados às regras do pacote."
+            description="A estrutura completa de abas da ficha atual, com listas e regras editáveis."
             icon={<LayoutTemplate />}
             onClick={() => onCreate("five-e")}
           />

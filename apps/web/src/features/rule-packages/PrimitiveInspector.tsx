@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/Button";
 import { Select } from "../../components/ui/Select";
+import { Input } from "../../components/ui/Input";
+import { CollectionInspector } from "./CollectionInspector";
 import {
   newRuleId,
   type PackageDefinition,
@@ -33,6 +35,37 @@ export function PrimitiveInspector({
   updateBlock,
   formula,
 }: Props) {
+  if (b.type === "collection")
+    return (
+      <CollectionInspector
+        definition={d}
+        block={b}
+        onChange={onChange}
+        updateBlock={updateBlock}
+      />
+    );
+  if (b.type === "resources")
+    return (
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={!!b.hideEmpty}
+          onChange={(e) => updateBlock({ ...b, hideEmpty: e.target.checked })}
+        />
+        Ocultar recursos com máximo zero
+      </label>
+    );
+  if (b.type === "fields")
+    return (
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={!!b.multiline}
+          onChange={(e) => updateBlock({ ...b, multiline: e.target.checked })}
+        />
+        Texto longo nos campos de texto
+      </label>
+    );
   if (b.type === "container")
     return (
       <div className="rpc-inspector-section">
@@ -47,6 +80,7 @@ export function PrimitiveInspector({
             <option value="group">Grupo: grade sem título</option>
             <option value="section">Seção: título e borda</option>
             <option value="carousel">Carrossel: uma página por vez</option>
+            <option value="tabs">Abas: uma seção por vez</option>
           </Select>
         </Label>
         <p className="rp-muted">
@@ -125,6 +159,7 @@ export function PrimitiveInspector({
             <option value="number">Atual / máximo</option>
             <option value="bar">Barra</option>
             <option value="both">Valor e barra</option>
+            <option value="summary">Cartões de atual e máximo</option>
           </Select>
         </Label>
         <p className="rp-muted">
@@ -142,6 +177,39 @@ export function PrimitiveInspector({
   const numeric = d.fields.filter((f) => f.type === "number");
   return (
     <>
+      <Label name="Pedir valor ao clicar">
+        <Select
+          value={b.prompt?.fieldId ?? ""}
+          onChange={(e) =>
+            updateBlock({
+              ...b,
+              prompt: e.target.value
+                ? { fieldId: e.target.value, label: "Quantidade" }
+                : undefined,
+            })
+          }
+        >
+          <option value="">Executar diretamente</option>
+          {numeric.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </Select>
+      </Label>
+      {b.prompt && (
+        <Label name="Pergunta do botão">
+          <Input
+            value={b.prompt.label}
+            onChange={(e) =>
+              updateBlock({
+                ...b,
+                prompt: { ...b.prompt!, label: e.target.value },
+              })
+            }
+          />
+        </Label>
+      )}
       <Label name="Aparência do botão">
         <Select
           value={b.variant ?? "primary"}

@@ -22,6 +22,7 @@ export function BlockBindingsEditor({
 }) {
   if (
     b.type === "container" ||
+    b.type === "collection" ||
     b.type === "text" ||
     b.type === "resource" ||
     b.type === "button"

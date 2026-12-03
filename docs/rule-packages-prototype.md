@@ -43,6 +43,19 @@ library. Authoring does not bootstrap characters, campaigns, spells or a session
 - Separate play/configuration views for a disposable test entity, immediate roll feedback,
   package-defined roll variants, life damage/healing and optional temporary absorption.
 - Resource maximum formulas with explicit preserve-current/preserve-spent resize policies.
+- Explicit sheet pages with icons, inline naming, ordering and removal that preserves
+  their blocks. Nested tabs provide tool/equipment subpanels without manually typed labels.
+- Searchable editable collections with typed columns, compact/divided rows, inventory
+  tiles and tables. Multiple components can share one collection, with optional filters.
+  Records in the model are separate from the disposable entity's records.
+- Collections support quantities/weight totals, boolean markers and package action
+  bindings. Inventory/equipment share records; spell lists share preparation markers.
+- The complete 5e template has the nine current character tabs. The renderer reuses
+  inventory tiles and the ability/spell row presentation shared with the current sheet.
+- Palette recipes, a per-page layer tree, collapsible positioning/appearance settings,
+  editable header bindings and an expanded interactive preview.
+- Generic resource summary tiles and buttons that request a numeric input in a dialog.
+  The life example uses these primitives instead of a dedicated life widget.
 
 The formula adapter reuses `CustomFormulaEngine` without a character context or
 arbitrary JavaScript evaluation. Cycle checks precede evaluation. Action execution
@@ -65,6 +78,13 @@ Duplicating a visual deliberately keeps its rule bindings shared; adding a new t
 creates independent mechanics. Inspector changes to shared rules affect all their users.
 Trees are limited to eight levels and 200 nodes. Button effects target the current
 test entity; roll results are shown but cannot yet be referenced by subsequent actions.
+Collections support at most 20 columns and 500 records each (50 definitions per package).
+Equipment flags, preparation markers and conditions are data configured by the author;
+automatic equipment bonuses, class spell-preparation limits and the current character
+engine's other system-specific effects are not implicitly imported. The example data
+demonstrates the UI and is not an exhaustive content catalog. Collections' actions use
+the entity's existing package fields/resources; row formulas and cross-entity transfers
+are not implemented. Existing browser drafts are not overwritten by template changes.
 
 ## Verification
 

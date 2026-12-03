@@ -1,4 +1,5 @@
-import { ChevronRight, Pencil } from "lucide-react"
+import { EntityEntryRow } from "@dnd-manager/game-ui/entity-entry-row"
+import { Pencil } from "lucide-react"
 import { abilityCatalogueIcon } from "./AbilityCatalogue"
 import { EntityVisual } from "../../../../../../packages/game-ui/src/GameEntityCard"
 import { useEffect, useState } from "react"
@@ -67,15 +68,12 @@ export function CompactAbilityCard({
 
   return (
     <>
-      <article className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border bg-bg px-2 py-1.5">
-        {managing && onToggleSelected && <input type="checkbox" aria-label={`Selecionar ${abilityName}`} checked={selected} onChange={onToggleSelected} className="h-4 w-4 shrink-0" />}
-        <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left hover:bg-accentBg">
-          <EntityVisual appearance={ability.appearance} fallback={abilityCatalogueIcon(ability)} />
-          <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-textH">{abilityName}</span><span className="block break-words text-[11px] text-textMuted">{compactLabel}{requiresActivation ? benefitsActive ? " · Ativa" : " · Inativa" : ""}{usage && resolvedMax !== null ? ` · ${remaining}/${resolvedMax} usos` : ""}</span></span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-textMuted" />
-        </button>
-        {onEdit && <button type="button" aria-label={`Editar ${abilityName}`} title="Editar" onClick={onEdit} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-accentBg"><Pencil className="h-4 w-4" /></button>}
-      </article>
+      <EntityEntryRow title={abilityName}
+        subtitle={`${compactLabel}${requiresActivation ? benefitsActive ? " · Ativa" : " · Inativa" : ""}${usage && resolvedMax !== null ? ` · ${remaining}/${resolvedMax} usos` : ""}`}
+        visual={<EntityVisual appearance={ability.appearance} fallback={abilityCatalogueIcon(ability)} />}
+        leading={managing && onToggleSelected ? <input type="checkbox" aria-label={`Selecionar ${abilityName}`} checked={selected} onChange={onToggleSelected} className="h-4 w-4 shrink-0" /> : undefined}
+        onOpen={() => setOpen(true)}
+        trailing={onEdit ? <button type="button" aria-label={`Editar ${abilityName}`} title="Editar" onClick={onEdit} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-textMuted hover:bg-accentBg"><Pencil className="h-4 w-4" /></button> : undefined} />
 
       {open && typeof document !== "undefined"
         ? createPortal(

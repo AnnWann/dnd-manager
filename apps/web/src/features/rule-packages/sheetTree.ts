@@ -98,6 +98,7 @@ export type SheetDropTarget = {
   targetId?: string;
   placement: "before" | "after" | "inside";
   tab?: string;
+  pageId?: string;
 };
 
 /** Moves a complete subtree; rules stay untouched and descendants can never contain their parent. */
@@ -133,6 +134,13 @@ export function dropSheetBlock(
         : destination?.tab,
   };
   if (moved.tab === undefined) delete moved.tab;
+  const pageId = parent
+    ? undefined
+    : target.placement === "inside"
+      ? target.pageId
+      : destination?.pageId;
+  if (pageId) moved.pageId = pageId;
+  else delete moved.pageId;
   const removed = mapSheetBlocks(reparented, (b) =>
     b.id === id ? undefined : b,
   );
