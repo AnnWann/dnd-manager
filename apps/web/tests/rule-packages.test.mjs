@@ -1,13 +1,113 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRulePackage } from "../src/features/rule-packages/model.ts";
+import {
+  COMPONENTS,
+  addCanvasComponent,
+  componentSources,
+} from "../src/features/rule-packages/canvasModel.ts";
 import {
   evaluateRuleFormula,
   executeTestAction,
+  executeSheetButton,
   initialTestState,
   rollRule,
   validatePackage,
+  getResourceMaximum,
+  setTestField,
+  adjustVitalResource,
+  resolveRollVariant,
 } from "../src/features/rule-packages/runtime.ts";
+import {
+  flattenSheetBlocks,
+  findSheetBlock,
+  reparentSheetBlock,
+  cloneSheetBlock,
+  moveSheetBlock,
+  dropSheetBlock,
+} from "../src/features/rule-packages/sheetTree.ts";
+
+test("dragging reorders siblings and moves subtrees across containers without changing rules", () => {
+  let d = createRulePackage("blank", "Author").draft;
+  const group = addCanvasComponent(d, "section");
+  d = group.definition;
+  const a = addCanvasComponent(d, "number", group.blockId);
+  d = a.definition;
+  const b = addCanvasComponent(d, "text", group.blockId);
+  d = b.definition;
+  const outside = addCanvasComponent(d, "button");
+  d = outside.definition;
+  const original = structuredClone(d);
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, b.blockId, {
+    targetId: a.blockId,
+    placement: "before",
+  });
+  assert.deepEqual(
+    findSheetBlock(d.sheet.blocks, group.blockId).children.map(
+      (node) => node.id,
+    ),
+    [b.blockId, a.blockId],
+  );
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, outside.blockId, {
+    targetId: b.blockId,
+    placement: "after",
+  });
+  assert.deepEqual(
+    findSheetBlock(d.sheet.blocks, group.blockId).children.map(
+      (node) => node.id,
+    ),
+    [b.blockId, outside.blockId, a.blockId],
+  );
+  d.sheet.blocks = dropSheetBlock(d.sheet.blocks, a.blockId, {
+    placement: "inside",
+    tab: "Detalhes",
+  });
+  assert.equal(d.sheet.blocks.at(-1).id, a.blockId);
+  assert.equal(d.sheet.blocks.at(-1).tab, "Detalhes");
+  assert.deepEqual(d.fields, original.fields);
+  assert.deepEqual(validatePackage(d), []);
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+  assert.throws(
+    () =>
+      dropSheetBlock(original.sheet.blocks, group.blockId, {
+        targetId: b.blockId,
+        placement: "before",
+      }),
+    /dentro dele mesmo/,
+  );
+  assert.throws(
+    () =>
+      dropSheetBlock(original.sheet.blocks, a.blockId, {
+        targetId: b.blockId,
+        placement: "inside",
+      }),
+    /grupo/,
+  );
+  assert.equal(flattenSheetBlocks(original.sheet.blocks).length, 4);
+});
+
+test("resized block dimensions survive export and untrusted sizes are bounded", () => {
+  const d = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "text",
+  ).definition;
+  d.sheet.blocks[0].span = 7;
+  d.sheet.blocks[0].minHeight = 180;
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+  for (const bad of [0, 13, 1.5, "4"]) {
+    d.sheet.blocks[0].span = bad;
+    assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  }
+  d.sheet.blocks[0].span = 7;
+  for (const bad of [0, 2001, 25.5, "80"]) {
+    d.sheet.blocks[0].minHeight = bad;
+    assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  }
+});
 import {
   duplicatePackage,
   exportPackageFile,
@@ -17,6 +117,290 @@ import {
   releasePackage,
   savePackages,
 } from "../src/features/rule-packages/persistence.ts";
+
+function fiveE() {
+  return importPackageFile(
+    readFileSync(
+      new URL(
+        "../src/features/rule-packages/examples/fantasia-5e.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ).draft;
+}
+
+test("canvas tools create working mechanics and exportable components from an empty sheet atomically", () => {
+  const original = createRulePackage("blank", "Author").draft;
+  let d = original;
+  for (const kind of Object.keys(COMPONENTS)) {
+    const next = addCanvasComponent(d, kind);
+    assert.equal(next.definition.sheet.blocks.at(-1).id, next.blockId);
+    d = next.definition;
+    assert.deepEqual(validatePackage(d), [], kind);
+  }
+  assert.equal(original.fields.length, 0);
+  assert.equal(original.sheet, undefined);
+  assert.equal(d.sheet.blocks.length, 10);
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+  const state = initialTestState(d);
+  for (const roll of d.rolls)
+    assert.ok(Number.isFinite(rollRule(roll, d, state).total));
+});
+
+test("component inspector includes transitive dependencies and terminates for cycles", () => {
+  const { definition: d } = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "number",
+  );
+  const next = addCanvasComponent(d, "stats").definition;
+  const calculated = next.fields.at(-1);
+  calculated.formula = `field.${next.fields[0].id}`;
+  const sources = componentSources(next, next.sheet.blocks.at(-1));
+  assert.equal(sources.fields.length, 2);
+  assert.equal(sources.rolls.length, 0);
+  next.fields[0].type = "formula";
+  next.fields[0].formula = `field.${calculated.id}`;
+  assert.equal(
+    componentSources(next, next.sheet.blocks.at(-1)).fields.length,
+    2,
+  );
+  assert.ok(validatePackage(next).length > 0);
+});
+
+test("structural containers create no mechanics and nest, move and clone without cycles or ID collisions", () => {
+  let d = createRulePackage("blank", "Author").draft;
+  const group = addCanvasComponent(d, "group");
+  d = group.definition;
+  const carousel = addCanvasComponent(d, "carousel", group.blockId);
+  d = carousel.definition;
+  const text = addCanvasComponent(d, "text", carousel.blockId);
+  d = text.definition;
+  assert.equal(d.fields.length + d.resources.length + d.rolls.length, 0);
+  assert.equal(flattenSheetBlocks(d.sheet.blocks).length, 3);
+  assert.ok(findSheetBlock(d.sheet.blocks, text.blockId));
+  assert.throws(
+    () => reparentSheetBlock(d.sheet.blocks, group.blockId, text.blockId),
+    /dentro dele mesmo/,
+  );
+  const lifted = reparentSheetBlock(d.sheet.blocks, text.blockId);
+  assert.equal(lifted.length, 2);
+  assert.equal(moveSheetBlock(lifted, text.blockId, -1)[0].id, text.blockId);
+  const cloned = cloneSheetBlock(d.sheet.blocks[0]);
+  const originalIds = new Set(
+    flattenSheetBlocks(d.sheet.blocks).map((b) => b.id),
+  );
+  assert.ok(flattenSheetBlocks([cloned]).every((b) => !originalIds.has(b.id)));
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+});
+
+test("life is composed from primitives and generic button effects preserve temporary absorption", () => {
+  const d = fiveE();
+  const nodes = flattenSheetBlocks(d.sheet.blocks);
+  assert.ok(!nodes.some((b) => b.type === "vital"));
+  const damage = nodes.find((b) => b.id === "pv_dano");
+  const heal = nodes.find((b) => b.id === "pv_curar");
+  const initial = initialTestState(d);
+  initial.fields.ajuste_pv = 8;
+  initial.fields.pv_temporarios = 5;
+  const next = executeSheetButton(damage.effects, d, initial);
+  assert.equal(next.state.resources.pv, 29);
+  assert.equal(next.state.fields.pv_temporarios, 0);
+  assert.equal(initial.resources.pv, 32);
+  assert.equal(initial.fields.pv_temporarios, 5);
+  assert.equal(
+    executeSheetButton(heal.effects, d, next.state).state.resources.pv,
+    32,
+  );
+  assert.throws(() =>
+    executeSheetButton(
+      [
+        ...damage.effects,
+        {
+          type: "resource",
+          resourceId: "missing",
+          operation: "subtract",
+          value: "1",
+        },
+      ],
+      d,
+      initial,
+    ),
+  );
+  assert.equal(initial.resources.pv, 32);
+});
+
+test("nested definitions reject unsupported actions, missing targets and excessive nesting", () => {
+  const d = fiveE();
+  const button = findSheetBlock(d.sheet.blocks, "pv_dano");
+  button.effects[0].resourceId = "missing";
+  assert.ok(validatePackage(d).some((issue) => issue.includes("missing")));
+  button.effects[0].type = "javascript";
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+  let nested = {
+    id: "text",
+    type: "text",
+    title: "Text",
+    width: "full",
+    text: "Hello",
+  };
+  for (let i = 0; i < 9; i++)
+    nested = {
+      id: `group${i}`,
+      type: "container",
+      layout: "group",
+      title: "Group",
+      width: "full",
+      children: [nested],
+    };
+  d.sheet.blocks = [nested];
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+});
+
+test("button rolls consume physical results in order and failed resolution does not spend a resource", () => {
+  const d = createRulePackage("d20", "Author").draft;
+  const state = initialTestState(d);
+  const effects = [
+    { type: "roll", rollId: d.rolls[0].id },
+    { type: "roll", rollId: d.rolls[0].id },
+  ];
+  const result = executeSheetButton(effects, d, state, [3, 17]);
+  assert.deepEqual(
+    result.rolls.map((r) => r.result.dice),
+    [[3], [17]],
+  );
+  assert.throws(() => executeSheetButton(effects, d, state, [3]));
+  assert.throws(() => executeSheetButton(effects, d, state, [3, 17, 5]));
+  assert.deepEqual(state, initialTestState(d));
+});
+
+test("canvas appearance persists and unsupported styles are rejected on import", () => {
+  const { definition: d } = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "number",
+  );
+  d.sheet.blocks[0].tone = "accent";
+  d.sheet.blocks[0].columns = 3;
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+  d.sheet.blocks[0].columns = 999;
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /Composição/);
+});
+
+test("5e example binds shared sheet components to six attributes, eighteen checks, life and attacks", () => {
+  const d = fiveE();
+  assert.deepEqual(validatePackage(d), []);
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "attributes").items.length,
+    6,
+  );
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "checks").items.length,
+    18,
+  );
+  assert.ok(
+    flattenSheetBlocks(d.sheet.blocks).some(
+      (b) => b.type === "resource" && b.resourceId === "pv",
+    ),
+  );
+  assert.equal(
+    d.sheet.blocks.find((b) => b.type === "attacks").items.length,
+    2,
+  );
+  assert.deepEqual(
+    importPackageFile(exportPackageFile(d)).draft.sheet,
+    d.sheet,
+  );
+});
+
+test("calculated life preserves damage when Constitution changes and does not refill on rerender", () => {
+  const d = fiveE();
+  let state = initialTestState(d);
+  state = adjustVitalResource("pv", 10, "damage", d, state);
+  assert.equal(state.resources.pv, 22);
+  state = setTestField("con", 16, d, state);
+  assert.equal(getResourceMaximum("pv", d, state), 37);
+  assert.equal(state.resources.pv, 27);
+  assert.equal(setTestField("con", 16, d, state).resources.pv, 27);
+  assert.equal(
+    adjustVitalResource("pv", 100, "heal", d, state).resources.pv,
+    37,
+  );
+});
+
+test("temporary absorption is a package binding and never mutates the input", () => {
+  const d = fiveE(),
+    state = initialTestState(d);
+  state.fields.pv_temporarios = 5;
+  const absorbed = adjustVitalResource(
+    "pv",
+    8,
+    "damage",
+    d,
+    state,
+    "pv_temporarios",
+    true,
+  );
+  assert.equal(absorbed.resources.pv, 29);
+  assert.equal(absorbed.fields.pv_temporarios, 0);
+  assert.equal(state.fields.pv_temporarios, 5);
+  assert.equal(state.resources.pv, 32);
+  assert.equal(
+    adjustVitalResource("pv", 8, "damage", d, state, "pv_temporarios", false)
+      .resources.pv,
+    24,
+  );
+  assert.throws(() => adjustVitalResource("pv", -1, "damage", d, state));
+});
+
+test("training changes and level-dependent slots use package formulas", () => {
+  const d = fiveE();
+  let state = initialTestState(d);
+  state = setTestField("arcanismo_grau", 2, d, state);
+  assert.equal(evaluateRuleFormula("field.arcanismo_bonus", d, state), 9);
+  state.resources.slots_3 = 1;
+  state = setTestField("nv_mago", 6, d, state);
+  assert.equal(getResourceMaximum("slots_3", d, state), 3);
+  assert.equal(state.resources.slots_3, 2);
+});
+
+test("roll alternatives are references, independent of names or dice size", () => {
+  const d = fiveE(),
+    state = initialTestState(d),
+    base = d.rolls.find((r) => r.id === "teste_str");
+  const advantage = resolveRollVariant(base, "advantage", d);
+  assert.equal(rollRule(advantage, d, state, [3, 18]).total, 17);
+  assert.equal(resolveRollVariant(base, "_default", d), base);
+  assert.equal(
+    resolveRollVariant(
+      d.rolls.find((r) => r.id === "dano_arma"),
+      "advantage",
+      d,
+    ).id,
+    "dano_arma",
+  );
+});
+
+test("unknown bindings and cyclic resource maxima prevent release", () => {
+  const d = fiveE();
+  d.sheet.blocks.find((b) => b.type === "attributes").items[0].scoreFieldId =
+    "absent";
+  assert.ok(validatePackage(d).some((i) => i.includes("absent")));
+  const simple = createRulePackage("pool", "Author").draft;
+  simple.resources[0].maximumFormula = "resource.breath.maximum + 1";
+  assert.ok(validatePackage(simple).some((i) => i.includes("circular")));
+});
+
+test("untrusted composition shapes are rejected while old files without layouts remain importable", () => {
+  const d = fiveE(),
+    file = JSON.parse(exportPackageFile(d));
+  file.definition.sheet.blocks[0].type = "executeJavascript";
+  assert.throws(() => importPackageFile(JSON.stringify(file)), /Composição/);
+  delete file.definition.sheet;
+  assert.ok(importPackageFile(JSON.stringify(file)).draft);
+});
 
 test("all templates validate, including a classless success-pool system", () => {
   for (const template of ["blank", "d20", "pool"])
@@ -188,7 +572,11 @@ test("storage failures and corrupt data propagate without overwriting originals"
 test("an invalid draft shape cannot overwrite a readable local collection", () => {
   const pack = createRulePackage("pool", "Author");
   let saved;
-  const storage = { setItem: (_key, value) => { saved = value; } };
+  const storage = {
+    setItem: (_key, value) => {
+      saved = value;
+    },
+  };
   savePackages(storage, "alice", [pack]);
   const original = saved;
   pack.draft.resources[0].maximum = Infinity;

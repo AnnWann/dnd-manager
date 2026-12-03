@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
+    "./character-check-row": "./src/CharacterCheckRow.tsx",
     "./experience-progress": "./src/ExperienceProgress.tsx",
     "./hp-value": "./src/HpValue.tsx",
     "./hp-action-buttons": "./src/HpActionButtons.tsx",

@@ -14,6 +14,8 @@ export type RuleResource = {
   name: string;
   maximum: number;
   recovery: "none" | "rest" | "round";
+  maximumFormula?: string;
+  resize?: "preserveCurrent" | "preserveSpent";
 };
 export type RuleRoll = {
   id: string;
@@ -24,6 +26,8 @@ export type RuleRoll = {
   mode: "sum" | "highest" | "lowest" | "successes";
   target: number;
   difficulty: number;
+  resultKind?: "check" | "value";
+  alternatives?: { id: string; label: string; rollId: string }[];
 };
 export type RuleAction = {
   id: string;
@@ -60,6 +64,120 @@ export type PackageDefinition = {
   actions: RuleAction[];
   content: RuleContent[];
   advances: RuleAdvance[];
+  sheet?: RuleSheet;
+};
+
+export type SheetBlockBase = {
+  id: string;
+  title: string;
+  width: "full" | "half" | "third" | "twoThirds";
+  /** Blocks without a tab remain visible above the package-defined game tabs. */
+  tab?: string;
+  columns?: 1 | 2 | 3 | 4 | 6;
+  tone?: "default" | "accent" | "muted";
+  /** Width in twelfths of the containing grid; omitted uses the named width. */
+  span?: number;
+  /** Minimum height in pixels. Contents may grow beyond it. */
+  minHeight?: number;
+};
+export type SheetAttribute = {
+  id: string;
+  label: string;
+  shortLabel: string;
+  scoreFieldId: string;
+  modifierFieldId: string;
+  rollId: string;
+  saveFieldId?: string;
+  saveRollId?: string;
+  saveProficiencyFieldId?: string;
+};
+export type SheetCheck = {
+  id: string;
+  label: string;
+  valueFieldId: string;
+  rollId: string;
+  training?: {
+    fieldId: string;
+    steps: { label: string; value: number | boolean }[];
+  };
+};
+export type SheetAttack = {
+  id: string;
+  name: string;
+  nameFieldId?: string;
+  attackRollId: string;
+  damageRollId: string;
+  criticalRollId?: string;
+  hands?: 1 | 2;
+  description?: string;
+};
+export type SheetBlock = SheetBlockBase &
+  (
+    | {
+        type: "container";
+        layout: "group" | "section" | "carousel";
+        children: SheetBlock[];
+      }
+    | {
+        type: "text";
+        text: string;
+        textStyle?: "body" | "heading" | "label";
+        fieldId?: string;
+      }
+    | {
+        type: "resource";
+        resourceId: string;
+        display: "number" | "bar" | "both";
+      }
+    | {
+        type: "button";
+        variant?: "primary" | "secondary" | "ghost";
+        effects: SheetButtonEffect[];
+      }
+    | {
+        type: "fields";
+        items: { id: string; label: string; fieldId: string }[];
+      }
+    | { type: "attributes"; items: SheetAttribute[] }
+    | { type: "checks"; items: SheetCheck[] }
+    | {
+        type: "stats";
+        items: {
+          id: string;
+          label: string;
+          fieldId: string;
+          rollId?: string;
+          signed?: boolean;
+          suffix?: string;
+        }[];
+      }
+    | {
+        type: "vital";
+        resourceId: string;
+        temporaryFieldId?: string;
+        absorbTemporary?: boolean;
+      }
+    | { type: "attacks"; items: SheetAttack[] }
+    | { type: "resources"; resourceIds: string[] }
+  );
+export type SheetButtonEffect =
+  | {
+      type: "resource";
+      resourceId: string;
+      operation: "add" | "subtract" | "set";
+      value: string;
+    }
+  | {
+      type: "field";
+      fieldId: string;
+      operation: "add" | "subtract" | "set";
+      value: string;
+    }
+  | { type: "roll"; rollId: string };
+export type RuleSheet = {
+  version: 1;
+  nameFieldId?: string;
+  blocks: SheetBlock[];
 };
 export type PackageRelease = {
   version: string;
@@ -247,6 +365,132 @@ export function createRulePackage(
       },
     ];
   }
+  if (template === "d20") {
+    const attributes = ["str", "dex", "con", "int", "wis", "cha"];
+    for (const id of attributes) {
+      const score = draft.fields.find((f) => f.id === id)!;
+      if (!draft.fields.some((f) => f.id === `${id}_mod`))
+        draft.fields.push({
+          id: `${id}_mod`,
+          name: `Modificador de ${score.name}`,
+          type: "formula",
+          initial: 0,
+          formula: `floor((field.${id} - 10) / 2)`,
+          section: "Valores derivados",
+        });
+      draft.rolls.push({
+        id: `attribute_${id}`,
+        name: `Teste de ${score.name}`,
+        count: "1",
+        sides: 20,
+        modifier: `field.${id}_mod`,
+        mode: "sum",
+        target: 1,
+        difficulty: 12,
+      });
+    }
+    draft.rolls.push({
+      id: "impact",
+      name: "Dano do golpe",
+      count: "1",
+      sides: 6,
+      modifier: "field.str_mod",
+      mode: "sum",
+      target: 1,
+      difficulty: 0,
+      resultKind: "value",
+    });
+    draft.sheet = {
+      version: 1,
+      nameFieldId: "name",
+      blocks: [
+        {
+          id: "life",
+          title: "Vitalidade",
+          width: "third",
+          type: "vital",
+          resourceId: "vitality",
+        },
+        {
+          id: "stats",
+          title: "Estatísticas",
+          width: "twoThirds",
+          type: "stats",
+          items: [
+            { id: "defense", label: "Defesa", fieldId: "defense" },
+            {
+              id: "proficiency",
+              label: "Proficiência",
+              fieldId: "proficiency",
+              signed: true,
+            },
+            { id: "level", label: "Nível", fieldId: "level" },
+          ],
+        },
+        {
+          id: "attributes",
+          title: "Atributos",
+          width: "full",
+          type: "attributes",
+          items: attributes.map((id) => ({
+            id,
+            label: draft.fields.find((f) => f.id === id)!.name,
+            shortLabel: draft.fields
+              .find((f) => f.id === id)!
+              .name.slice(0, 3)
+              .toUpperCase(),
+            scoreFieldId: id,
+            modifierFieldId: `${id}_mod`,
+            rollId: `attribute_${id}`,
+          })),
+        },
+        {
+          id: "attacks",
+          title: "Ataques",
+          width: "full",
+          type: "attacks",
+          tab: "Ataques",
+          items: [
+            {
+              id: "strike",
+              name: "Golpe de exemplo",
+              attackRollId: "test",
+              damageRollId: "impact",
+            },
+          ],
+        },
+      ],
+    };
+  }
+  if (template === "pool")
+    draft.sheet = {
+      version: 1,
+      nameFieldId: "name",
+      blocks: [
+        {
+          id: "stats",
+          title: "Capacidades",
+          width: "twoThirds",
+          type: "stats",
+          items: [
+            {
+              id: "body",
+              label: "Corpo",
+              fieldId: "body",
+              rollId: "challenge",
+            },
+            { id: "mind", label: "Mente", fieldId: "mind" },
+          ],
+        },
+        {
+          id: "resources",
+          title: "Fôlego",
+          width: "third",
+          type: "resources",
+          resourceIds: ["breath"],
+        },
+      ],
+    };
   return {
     id: newRuleId(),
     updatedAt: new Date().toISOString(),
