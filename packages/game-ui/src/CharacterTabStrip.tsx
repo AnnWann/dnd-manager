@@ -5,16 +5,17 @@ export type PortableSheetTab<T extends string = string> = {
   label: string
   icon?: ComponentType<{ className?: string }>
 }
-export function CharacterTabStrip<T extends string>({ activeTab, onChange, tabs }: {
+export function CharacterTabStrip<T extends string>({ activeTab, onChange, tabs, label = "Seções do personagem" }: {
   activeTab: T
   onChange: (tab: T) => void
   tabs: readonly PortableSheetTab<T>[]
+  label?: string
 }) {
   const selectedRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })
   }, [activeTab])
-  return <nav aria-label="Seções do personagem"
+  return <nav aria-label={label}
     className="overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-bg p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     <div className="flex min-w-max snap-x snap-mandatory gap-1 sm:gap-2 lg:min-w-0">
       {tabs.map(tab => {

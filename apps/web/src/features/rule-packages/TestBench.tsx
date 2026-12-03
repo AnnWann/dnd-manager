@@ -13,6 +13,7 @@ import type {
   SheetBlock,
 } from "./model";
 import { PackageSheet } from "./PackageSheet";
+import { setTestCollectionItems } from "./collections";
 import {
   adjustVitalResource,
   executeSheetButton,
@@ -260,13 +261,24 @@ export function PackageTestBench({
           <PackageSheet
             definition={d}
             state={state}
+            onCollectionChange={(id, items) =>
+              attempt(() =>
+                setState(setTestCollectionItems(id, items, d, state)),
+              )
+            }
+            onAction={(id) => {
+              const action = d.actions.find((a) => a.id === id);
+              if (action) runAction(action);
+            }}
             disabled={invalid}
-            onButton={(block) =>
+            onButton={(block, amount) =>
               attempt(() => {
                 const next = executeSheetButton(
                   block.effects,
                   d,
-                  state,
+                  block.prompt && amount !== undefined
+                    ? setTestField(block.prompt.fieldId, amount, d, state)
+                    : state,
                   block.effects.some((e) => e.type === "roll")
                     ? manualResults()
                     : undefined,

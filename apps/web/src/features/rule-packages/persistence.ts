@@ -7,6 +7,7 @@ import {
 } from "./model.ts";
 import { validatePackage } from "./runtime.ts";
 import { parseRuleSheet } from "./sheetValidation.ts";
+import { parseCollections } from "./collections.ts";
 
 export const packageStorageKey = (ownerId: string) =>
   `rpg.rule-packages.prototype.v1:${encodeURIComponent(ownerId)}`;
@@ -54,6 +55,8 @@ export function parsePackageDefinition(value: unknown): PackageDefinition {
     }
   }
   const candidate = d as unknown as PackageDefinition;
+  if (candidate.collections !== undefined)
+    parseCollections(candidate.collections);
   for (const f of candidate.fields) {
     if (
       !["number", "text", "boolean", "formula"].includes(f.type) ||

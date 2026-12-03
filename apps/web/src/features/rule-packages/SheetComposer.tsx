@@ -35,6 +35,7 @@ import {
   setTestField,
   adjustVitalResource,
   executeSheetButton,
+  executeTestAction,
   type TestState,
 } from "./runtime";
 import { BlockBindingsEditor } from "./BlockBindingsEditor";
@@ -50,6 +51,15 @@ import {
   dropSheetBlock,
 } from "./sheetTree";
 import { PrimitiveInspector } from "./PrimitiveInspector";
+import { SheetPagesEditor } from "./SheetPagesEditor";
+import { sheetPages } from "./sheetPages";
+import { SheetPageTabs } from "./SheetPageTabs";
+import { setTestCollectionItems } from "./collections";
+import {
+  addCollectionPreset,
+  COLLECTION_PRESETS,
+  type CollectionPreset,
+} from "./collectionPresets";
 
 export function SheetComposer({
   definition: d,
@@ -59,11 +69,20 @@ export function SheetComposer({
   onChange: (d: PackageDefinition) => void;
 }) {
   const [selectedId, select] = useState<string>();
+  const [currentPage, setCurrentPage] = useState("");
+  const [paletteTab, setPaletteTab] = useState("add");
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState("");
   const [testState, setTestState] = useState<TestState>();
   const [testDefinition, setTestDefinition] = useState<PackageDefinition>();
   const sheet = d.sheet ?? { version: 1 as const, blocks: [] };
+  const pageDefs = sheetPages(d);
+  const activePage = pageDefs.some((p) => p.id === currentPage)
+    ? currentPage
+    : pageDefs[0].id;
+  const visibleRoots = sheet.blocks.filter(
+    (b) => (b.pageId ?? pageDefs[0].id) === activePage,
+  );
   const allBlocks = flattenSheetBlocks(sheet.blocks);
   const selected = findSheetBlock(sheet.blocks, selectedId);
   const parent = allBlocks.find(
@@ -110,7 +129,12 @@ export function SheetComposer({
   }
   function add(kind: ComponentKind) {
     attempt(() => {
-      const next = addCanvasComponent(d, kind, insertionParentId);
+      const next = addCanvasComponent(
+        d,
+        kind,
+        insertionParentId,
+        sheet.pages?.length ? activePage : undefined,
+      );
       onChange(next.definition);
       select(next.blockId);
       setPlaying(false);
@@ -118,6 +142,22 @@ export function SheetComposer({
     });
   }
   function move(delta: number) {
+    if (selectedId && !parent) {
+      const index = visibleRoots.findIndex((b) => b.id === selectedId);
+      const target = visibleRoots[index + delta];
+      if (target)
+        onChange({
+          ...d,
+          sheet: {
+            ...sheet,
+            blocks: dropSheetBlock(sheet.blocks, selectedId, {
+              targetId: target.id,
+              placement: delta < 0 ? "before" : "after",
+            }),
+          },
+        });
+      return;
+    }
     if (selectedId)
       onChange({
         ...d,
@@ -128,8 +168,26 @@ export function SheetComposer({
       });
   }
   const localIssues = selected
-    ? validateSheetBindings({ ...d, sheet: { version: 1, blocks: [selected] } })
+    ? validateSheetBindings({
+        ...d,
+        sheet: { ...sheet, version: 1, blocks: [selected] },
+      })
     : [];
+  function renderLayers(nodes: SheetBlock[], depth = 0): ReactNode {
+    return nodes.map((node) => (
+      <div key={node.id}>
+        <button
+          type="button"
+          aria-pressed={selectedId === node.id}
+          style={{ paddingLeft: 8 + depth * 12 }}
+          onClick={() => select(node.id)}
+        >
+          {node.type === "container" ? "▦" : "•"} {node.title || "Sem título"}
+        </button>
+        {node.type === "container" && renderLayers(node.children, depth + 1)}
+      </div>
+    ));
+  }
   return (
     <div className="rpc-workspace">
       <div className="rpc-topbar">
@@ -152,9 +210,35 @@ export function SheetComposer({
           {playing ? "Voltar a editar" : "Testar no quadro"}
         </Button>
       </div>
-      <div className="rpc-layout">
+      {!playing && (
+        <SheetPagesEditor
+          definition={d}
+          activePage={activePage}
+          onPageChange={(id) => {
+            setCurrentPage(id);
+            select(undefined);
+          }}
+          onChange={onChange}
+        />
+      )}
+      <div className={`rpc-layout ${playing ? "rpc-layout-playing" : ""}`}>
         <aside className="rpc-palette" aria-label="Adicionar componentes">
-          <h3>Componentes</h3>
+          <div className="rpc-palette-tabs">
+            <button
+              type="button"
+              aria-pressed={paletteTab === "add"}
+              onClick={() => setPaletteTab("add")}
+            >
+              Adicionar
+            </button>
+            <button
+              type="button"
+              aria-pressed={paletteTab === "layers"}
+              onClick={() => setPaletteTab("layers")}
+            >
+              Estrutura
+            </button>
+          </div>
           <p>
             {insertionParentId
               ? `Dentro de ${findSheetBlock(sheet.blocks, insertionParentId)?.title}`
@@ -165,28 +249,69 @@ export function SheetComposer({
               Adicionar na raiz
             </Button>
           )}
-          {Object.entries(COMPONENTS).map(([kind, info]) => (
-            <button
-              type="button"
-              key={kind}
-              disabled={sheet.blocks.length >= 50}
-              onClick={() => add(kind as ComponentKind)}
-              aria-label={`Adicionar ${info.label}`}
-            >
-              <Plus size={15} />
-              <span>
-                <strong>{info.label}</strong>
-                <small>{info.description}</small>
-              </span>
-            </button>
-          ))}
+          {paletteTab === "add" ? (
+            <>
+              <h3>Listas prontas</h3>
+              {Object.entries(COLLECTION_PRESETS)
+                .filter(([key]) => key !== "generic")
+                .map(([key, label]) => (
+                  <button
+                    type="button"
+                    key={key}
+                    onClick={() =>
+                      attempt(() => {
+                        const next = addCollectionPreset(
+                          d,
+                          key as CollectionPreset,
+                          insertionParentId,
+                          sheet.pages?.length ? activePage : undefined,
+                        );
+                        onChange(next.definition);
+                        select(next.blockId);
+                      })
+                    }
+                  >
+                    <Plus size={15} />
+                    <span>
+                      <strong>{label}</strong>
+                      <small>Composição editável</small>
+                    </span>
+                  </button>
+                ))}
+              <h3 className="mt-4">Elementos básicos</h3>
+              {Object.entries(COMPONENTS).map(([kind, info]) => (
+                <button
+                  type="button"
+                  key={kind}
+                  disabled={sheet.blocks.length >= 50}
+                  onClick={() => add(kind as ComponentKind)}
+                  aria-label={`Adicionar ${info.label}`}
+                >
+                  <Plus size={15} />
+                  <span>
+                    <strong>{info.label}</strong>
+                    <small>{info.description}</small>
+                  </span>
+                </button>
+              ))}
+            </>
+          ) : (
+            <div className="rpc-layer-tree">{renderLayers(visibleRoots)}</div>
+          )}
         </aside>
         <div className="rpc-board" aria-label="Quadro da ficha">
           <div className="rpc-board-label">
             <span>{playing ? "MODO DE TESTE" : "QUADRO DA FICHA"}</span>
             <span>{allBlocks.length} componentes</span>
           </div>
-          {!sheet.blocks.length ? (
+          {!sheet.pages?.length && (
+            <SheetPageTabs
+              pages={pageDefs}
+              activePage={activePage}
+              onChange={setCurrentPage}
+            />
+          )}
+          {!sheet.blocks.length && !sheet.pages?.length ? (
             <div className="rpc-blank">
               <MousePointer2 size={32} />
               <h3>Comece com uma ficha vazia</h3>
@@ -203,13 +328,38 @@ export function SheetComposer({
             <PackageSheet
               definition={d}
               state={state}
+              pageId={activePage}
+              onPageChange={(id) => {
+                setCurrentPage(id);
+                select(undefined);
+              }}
+              onCollectionChange={(id, items) =>
+                attempt(() =>
+                  updateState(setTestCollectionItems(id, items, d, state)),
+                )
+              }
+              onAction={(id) =>
+                attempt(() => {
+                  const action = d.actions.find((a) => a.id === id);
+                  if (action) {
+                    const next = executeTestAction(action, d, state);
+                    updateState(next.state);
+                    setResult(
+                      `${action.name}${next.result ? `: ${next.result.total}` : ": concluído"}`,
+                    );
+                  }
+                })
+              }
               onMoveBlock={(id, target) =>
                 attempt(() => {
                   onChange({
                     ...d,
                     sheet: {
                       ...sheet,
-                      blocks: dropSheetBlock(sheet.blocks, id, target),
+                      blocks: dropSheetBlock(sheet.blocks, id, {
+                        ...target,
+                        pageId: activePage,
+                      }),
                     },
                   });
                   select(id);
@@ -219,9 +369,15 @@ export function SheetComposer({
                 const block = findSheetBlock(sheet.blocks, id);
                 if (block) updateBlock({ ...block, ...size });
               }}
-              onButton={(block) =>
+              onButton={(block, amount) =>
                 attempt(() => {
-                  const next = executeSheetButton(block.effects, d, state);
+                  const next = executeSheetButton(
+                    block.effects,
+                    d,
+                    block.prompt && amount !== undefined
+                      ? setTestField(block.prompt.fieldId, amount, d, state)
+                      : state,
+                  );
                   updateState(next.state);
                   setResult(
                     next.rolls.length
@@ -322,209 +478,258 @@ export function SheetComposer({
                   <Trash2 size={16} />
                 </Button>
               </div>
-              <div className="rpc-inspector-section">
-                <h4>Aparência</h4>
-                <Label name="Dentro de">
-                  <Select
-                    value={parent?.id ?? ""}
-                    onChange={(e) =>
-                      attempt(() =>
+              <Label name="Nome do componente">
+                <input
+                  value={selected.title}
+                  onChange={(e) =>
+                    updateBlock({ ...selected, title: e.target.value })
+                  }
+                />
+              </Label>
+              <details className="rpc-advanced">
+                <summary>Aparência, tamanho e posição</summary>
+                <div className="rpc-inspector-section">
+                  <h4>Aparência</h4>
+                  {selected.type !== "container" && (
+                    <Label name="Moldura do componente">
+                      <Select
+                        value={
+                          selected.chrome ??
+                          (["text", "button", "resource"].includes(
+                            selected.type,
+                          )
+                            ? "plain"
+                            : "card")
+                        }
+                        onChange={(e) =>
+                          updateBlock({
+                            ...selected,
+                            chrome: e.target.value as typeof selected.chrome,
+                          })
+                        }
+                      >
+                        <option value="card">Cartão com título</option>
+                        <option value="plain">Somente conteúdo</option>
+                      </Select>
+                    </Label>
+                  )}
+                  {!parent && !!sheet.pages?.length && (
+                    <Label name="Aba da ficha">
+                      <Select
+                        value={selected.pageId ?? pageDefs[0].id}
+                        onChange={(e) => {
+                          updateBlock({ ...selected, pageId: e.target.value });
+                          setCurrentPage(e.target.value);
+                        }}
+                      >
+                        {pageDefs.map((p) => (
+                          <option value={p.id} key={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Label>
+                  )}
+                  <Label name="Dentro de">
+                    <Select
+                      value={parent?.id ?? ""}
+                      onChange={(e) =>
+                        attempt(() =>
+                          onChange({
+                            ...d,
+                            sheet: {
+                              ...sheet,
+                              blocks: reparentSheetBlock(
+                                sheet.blocks,
+                                selected.id,
+                                e.target.value || undefined,
+                              ),
+                            },
+                          }),
+                        )
+                      }
+                    >
+                      <option value="">Raiz da ficha</option>
+                      {allBlocks
+                        .filter(
+                          (b) =>
+                            b.type === "container" &&
+                            flattenSheetBlocks(visibleRoots).some(
+                              (visible) => visible.id === b.id,
+                            ) &&
+                            !flattenSheetBlocks([selected]).some(
+                              (child) => child.id === b.id,
+                            ),
+                        )
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                          </option>
+                        ))}
+                    </Select>
+                  </Label>
+
+                  <div className="rpc-two-columns">
+                    <Label name="Largura">
+                      <Select
+                        value={selected.span ? "custom" : selected.width}
+                        onChange={(e) =>
+                          updateBlock({
+                            ...selected,
+                            width: e.target.value as SheetBlock["width"],
+                            span: undefined,
+                          })
+                        }
+                      >
+                        {selected.span && (
+                          <option value="custom" disabled>
+                            Personalizada (
+                            {Math.round((selected.span / 12) * 100)}%)
+                          </option>
+                        )}
+                        <option value="third">Um terço</option>
+                        <option value="half">Metade</option>
+                        <option value="twoThirds">Dois terços</option>
+                        <option value="full">Linha inteira</option>
+                      </Select>
+                    </Label>
+                    <Label name="Colunas internas">
+                      <Select
+                        value={selected.columns ?? ""}
+                        onChange={(e) =>
+                          updateBlock({
+                            ...selected,
+                            columns: e.target.value
+                              ? (Number(
+                                  e.target.value,
+                                ) as SheetBlock["columns"])
+                              : undefined,
+                          })
+                        }
+                      >
+                        <option value="">Automático</option>
+                        {[1, 2, 3, 4, 6].map((n) => (
+                          <option value={n} key={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </Select>
+                    </Label>
+                  </div>
+                  <Label name="Altura mínima (px)">
+                    <input
+                      type="number"
+                      min={24}
+                      max={2000}
+                      placeholder="Automática"
+                      key={`${selected.id}:${selected.minHeight ?? "auto"}`}
+                      defaultValue={selected.minHeight ?? ""}
+                      onBlur={(e) => {
+                        const n = Number(e.target.value);
+                        if (
+                          !e.target.value ||
+                          (Number.isInteger(n) && n >= 24 && n <= 2000)
+                        )
+                          updateBlock({
+                            ...selected,
+                            minHeight: e.target.value ? n : undefined,
+                          });
+                        else e.currentTarget.reportValidity();
+                      }}
+                    />
+                  </Label>
+                  {(selected.span || selected.minHeight) && (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        updateBlock({
+                          ...selected,
+                          span: undefined,
+                          minHeight: undefined,
+                        })
+                      }
+                    >
+                      Restaurar tamanho automático
+                    </Button>
+                  )}
+                  <Label name="Estilo">
+                    <Select
+                      value={selected.tone ?? "default"}
+                      onChange={(e) =>
+                        updateBlock({
+                          ...selected,
+                          tone: e.target.value as SheetBlock["tone"],
+                        })
+                      }
+                    >
+                      <option value="default">Cartão</option>
+                      <option value="accent">Destaque</option>
+                      <option value="muted">Discreto</option>
+                    </Select>
+                  </Label>
+                  <Label name="Subaba de ferramentas (avançado)">
+                    <input
+                      value={selected.tab ?? ""}
+                      placeholder="Vazio para aparecer no topo"
+                      onChange={(e) =>
+                        updateBlock({
+                          ...selected,
+                          tab: e.target.value || undefined,
+                        })
+                      }
+                    />
+                  </Label>
+                  <div className="rp-toolbar">
+                    <Button
+                      size="sm"
+                      onClick={() => move(-1)}
+                      aria-label="Mover componente para cima"
+                      disabled={
+                        (parent?.type === "container"
+                          ? parent.children
+                          : visibleRoots)[0]?.id === selectedId
+                      }
+                    >
+                      <ArrowUp size={14} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => move(1)}
+                      aria-label="Mover componente para baixo"
+                      disabled={
+                        (parent?.type === "container"
+                          ? parent.children
+                          : visibleRoots
+                        ).at(-1)?.id === selectedId
+                      }
+                    >
+                      <ArrowDown size={14} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const copy = cloneSheetBlock(selected);
                         onChange({
                           ...d,
                           sheet: {
                             ...sheet,
-                            blocks: reparentSheetBlock(
+                            blocks: insertSheetBlock(
                               sheet.blocks,
-                              selected.id,
-                              e.target.value || undefined,
+                              copy,
+                              parent?.id,
                             ),
                           },
-                        }),
-                      )
-                    }
-                  >
-                    <option value="">Raiz da ficha</option>
-                    {allBlocks
-                      .filter(
-                        (b) =>
-                          b.type === "container" &&
-                          !flattenSheetBlocks([selected]).some(
-                            (child) => child.id === b.id,
-                          ),
-                      )
-                      .map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.title}
-                        </option>
-                      ))}
-                  </Select>
-                </Label>
-                <Label name="Título">
-                  <input
-                    value={selected.title}
-                    onChange={(e) =>
-                      updateBlock({ ...selected, title: e.target.value })
-                    }
-                  />
-                </Label>
-                <div className="rpc-two-columns">
-                  <Label name="Largura">
-                    <Select
-                      value={selected.span ? "custom" : selected.width}
-                      onChange={(e) =>
-                        updateBlock({
-                          ...selected,
-                          width: e.target.value as SheetBlock["width"],
-                          span: undefined,
-                        })
-                      }
-                    >
-                      {selected.span && (
-                        <option value="custom" disabled>
-                          Personalizada (
-                          {Math.round((selected.span / 12) * 100)}%)
-                        </option>
-                      )}
-                      <option value="third">Um terço</option>
-                      <option value="half">Metade</option>
-                      <option value="twoThirds">Dois terços</option>
-                      <option value="full">Linha inteira</option>
-                    </Select>
-                  </Label>
-                  <Label name="Colunas internas">
-                    <Select
-                      value={selected.columns ?? ""}
-                      onChange={(e) =>
-                        updateBlock({
-                          ...selected,
-                          columns: e.target.value
-                            ? (Number(e.target.value) as SheetBlock["columns"])
-                            : undefined,
-                        })
-                      }
-                    >
-                      <option value="">Automático</option>
-                      {[1, 2, 3, 4, 6].map((n) => (
-                        <option value={n} key={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </Select>
-                  </Label>
-                </div>
-                <Label name="Altura mínima (px)">
-                  <input
-                    type="number"
-                    min={24}
-                    max={2000}
-                    placeholder="Automática"
-                    key={`${selected.id}:${selected.minHeight ?? "auto"}`}
-                    defaultValue={selected.minHeight ?? ""}
-                    onBlur={(e) => {
-                      const n = Number(e.target.value);
-                      if (
-                        !e.target.value ||
-                        (Number.isInteger(n) && n >= 24 && n <= 2000)
-                      )
-                        updateBlock({
-                          ...selected,
-                          minHeight: e.target.value ? n : undefined,
                         });
-                      else e.currentTarget.reportValidity();
-                    }}
-                  />
-                </Label>
-                {(selected.span || selected.minHeight) && (
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      updateBlock({
-                        ...selected,
-                        span: undefined,
-                        minHeight: undefined,
-                      })
-                    }
-                  >
-                    Restaurar tamanho automático
-                  </Button>
-                )}
-                <Label name="Estilo">
-                  <Select
-                    value={selected.tone ?? "default"}
-                    onChange={(e) =>
-                      updateBlock({
-                        ...selected,
-                        tone: e.target.value as SheetBlock["tone"],
-                      })
-                    }
-                  >
-                    <option value="default">Cartão</option>
-                    <option value="accent">Destaque</option>
-                    <option value="muted">Discreto</option>
-                  </Select>
-                </Label>
-                <Label name="Aba">
-                  <input
-                    value={selected.tab ?? ""}
-                    placeholder="Vazio para aparecer no topo"
-                    onChange={(e) =>
-                      updateBlock({
-                        ...selected,
-                        tab: e.target.value || undefined,
-                      })
-                    }
-                  />
-                </Label>
-                <div className="rp-toolbar">
-                  <Button
-                    size="sm"
-                    onClick={() => move(-1)}
-                    aria-label="Mover componente para cima"
-                    disabled={
-                      (parent?.type === "container"
-                        ? parent.children
-                        : sheet.blocks)[0]?.id === selectedId
-                    }
-                  >
-                    <ArrowUp size={14} />
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => move(1)}
-                    aria-label="Mover componente para baixo"
-                    disabled={
-                      (parent?.type === "container"
-                        ? parent.children
-                        : sheet.blocks
-                      ).at(-1)?.id === selectedId
-                    }
-                  >
-                    <ArrowDown size={14} />
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const copy = cloneSheetBlock(selected);
-                      onChange({
-                        ...d,
-                        sheet: {
-                          ...sheet,
-                          blocks: insertSheetBlock(
-                            sheet.blocks,
-                            copy,
-                            parent?.id,
-                          ),
-                        },
-                      });
-                      select(copy.id);
-                    }}
-                    disabled={sheet.blocks.length >= 50}
-                  >
-                    <Copy size={14} />
-                    Duplicar visual
-                  </Button>
+                        select(copy.id);
+                      }}
+                      disabled={sheet.blocks.length >= 50}
+                    >
+                      <Copy size={14} />
+                      Duplicar visual
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              </details>
               <ComponentMechanics
                 key={selected.id}
                 definition={d}

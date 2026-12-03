@@ -7,6 +7,7 @@ import {
 } from "./model.ts";
 import { flattenSheetBlocks, insertSheetBlock } from "./sheetTree.ts";
 import { parseRuleSheet } from "./sheetValidation.ts";
+import { addCollectionPreset } from "./collectionPresets.ts";
 
 export const COMPONENTS = {
   group: { label: "Grupo", description: "Organiza componentes em uma grade" },
@@ -16,6 +17,14 @@ export const COMPONENTS = {
     description: "Alterna entre componentes ou grupos",
   },
   text: { label: "Texto", description: "Título, rótulo ou texto livre" },
+  tabs: {
+    label: "Abas internas",
+    description: "Alterna entre grupos com uma barra de abas",
+  },
+  collection: {
+    label: "Lista editável",
+    description: "Registros com campos, busca e detalhes",
+  },
   input: {
     label: "Campo de texto",
     description: "Texto editável durante o jogo",
@@ -39,7 +48,10 @@ export function addCanvasComponent(
   definition: PackageDefinition,
   kind: ComponentKind,
   parentId?: string,
+  pageId?: string,
 ) {
+  if (kind === "collection")
+    return addCollectionPreset(definition, "generic", parentId, pageId);
   const d = structuredClone(definition);
   const id = newRuleId();
   const prefix = `c_${id.replaceAll("-", "_")}`;
@@ -60,7 +72,12 @@ export function addCanvasComponent(
     return id;
   }
   let block: SheetBlock;
-  if (kind === "group" || kind === "section" || kind === "carousel")
+  if (
+    kind === "group" ||
+    kind === "section" ||
+    kind === "carousel" ||
+    kind === "tabs"
+  )
     block = {
       ...base,
       width: "full",
@@ -123,6 +140,7 @@ export function addCanvasComponent(
       "Este pacote atingiu o limite de componentes ou regras do protótipo.",
     );
   parseRuleSheet(d.sheet);
+  if (!parentId && pageId) block.pageId = pageId;
   return { definition: d, blockId: id };
 }
 

@@ -8,14 +8,17 @@ import type {
   RuleAction,
   RuleRoll,
   SheetButtonEffect,
+  RuleCollectionItem,
 } from "./model.ts";
 import { validateSheetBindings } from "./sheetValidation.ts";
 import { flattenSheetBlocks } from "./sheetTree.ts";
+import { parseCollections } from "./collections.ts";
 
 export type TestState = {
   fields: Record<string, string | number | boolean>;
   resources: Record<string, number>;
   maximums?: Record<string, number>;
+  collections?: Record<string, RuleCollectionItem[]>;
 };
 export type RollResult = {
   dice: number[];
@@ -42,6 +45,10 @@ export function initialTestState(definition: PackageDefinition): TestState {
     ]),
   );
   state.resources = { ...state.maximums };
+  if (definition.collections?.length)
+    state.collections = Object.fromEntries(
+      definition.collections.map((c) => [c.id, structuredClone(c.initial)]),
+    );
   return state;
 }
 
@@ -349,6 +356,11 @@ export function executeTestAction(
 }
 
 export function validatePackage(definition: PackageDefinition): string[] {
+  try {
+    parseCollections(definition.collections);
+  } catch (e) {
+    return [errorMessage(e)];
+  }
   const issues: string[] = [];
   if (!definition.name.trim()) issues.push("Informe o nome do pacote.");
   if (!definition.author.trim()) issues.push("Informe a autoria do pacote.");
@@ -443,6 +455,15 @@ export function validatePackage(definition: PackageDefinition): string[] {
   for (const advance of definition.advances) {
     if (!Number.isInteger(advance.level) || advance.level < 1)
       issues.push(`${advance.name}: marco deve ser um inteiro positivo.`);
+  }
+  for (const collection of definition.collections ?? []) {
+    for (const field of collection.fields.filter((f) => f.type === "action")) {
+      for (const item of collection.initial) {
+        const id = item.values[field.id];
+        if (id && !definition.actions.some((a) => a.id === id))
+          issues.push(`${collection.name}: ação ${id} não encontrada.`);
+      }
+    }
   }
   for (const block of flattenSheetBlocks(definition.sheet?.blocks ?? [])) {
     if (block.type !== "button") continue;

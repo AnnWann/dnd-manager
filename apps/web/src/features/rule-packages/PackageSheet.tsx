@@ -20,7 +20,17 @@ import {
   type BlockSize,
   type BlockDrag,
 } from "./SheetBlockFrame";
-import type { PackageDefinition, SheetBlock, SheetAttack } from "./model";
+import type {
+  PackageDefinition,
+  SheetBlock,
+  SheetAttack,
+  RuleCollectionItem,
+} from "./model";
+import { CollectionList } from "./CollectionList";
+import { getCollectionItems } from "./collections";
+import { sheetPages } from "./sheetPages";
+import { SheetPageTabs } from "./SheetPageTabs";
+import { SheetActionButton } from "./SheetActionButton";
 import {
   evaluateRuleFormula,
   getResourceMaximum,
@@ -43,15 +53,26 @@ export function PackageSheet({
   onButton,
   onMoveBlock,
   onResizeBlock,
+  onCollectionChange,
+  onAction,
+  pageId,
+  onPageChange,
 }: {
   definition: PackageDefinition;
   state: TestState;
   disabled?: boolean;
   onSelectBlock?: (id: string) => void;
   selectedBlockId?: string;
-  onButton?: (block: Extract<SheetBlock, { type: "button" }>) => void;
+  onButton?: (
+    block: Extract<SheetBlock, { type: "button" }>,
+    amount?: number,
+  ) => void;
   onMoveBlock?: (id: string, target: SheetDropTarget) => void;
   onResizeBlock?: (id: string, size: BlockSize) => void;
+  onCollectionChange?: (id: string, items: RuleCollectionItem[]) => void;
+  onAction?: (id: string) => void;
+  pageId?: string;
+  onPageChange?: (id: string) => void;
   onFieldChange: (id: string, value: string | number | boolean) => void;
   onResourceChange: (id: string, value: number) => void;
   onRoll: (id: string) => void;
@@ -62,7 +83,15 @@ export function PackageSheet({
   ) => void;
 }) {
   const [selectedTab, setSelectedTab] = useState("");
-  const blocks = d.sheet?.blocks ?? [];
+  const [localPage, setLocalPage] = useState("");
+  const pageDefs = sheetPages(d);
+  const activePage = pageDefs.some((p) => p.id === (pageId ?? localPage))
+    ? (pageId ?? localPage)!
+    : pageDefs[0].id;
+  const blocks = (d.sheet?.blocks ?? []).filter(
+    (b) =>
+      !d.sheet?.pages?.length || (b.pageId ?? pageDefs[0].id) === activePage,
+  );
   const tabs = [...new Set(blocks.flatMap((b) => (b.tab ? [b.tab] : [])))];
   const activeTab = tabs.includes(selectedTab) ? selectedTab : tabs[0];
   const [checkSearch, setCheckSearch] = useState("");
@@ -107,6 +136,22 @@ export function PackageSheet({
     }
   }
   function renderBlock(block: SheetBlock) {
+    if (block.type === "collection") {
+      const c = d.collections?.find((c) => c.id === block.collectionId);
+      return c ? (
+        <CollectionList
+          collection={c}
+          block={block}
+          definition={d}
+          items={getCollectionItems(c.id, d, state)}
+          disabled={disabled || !onCollectionChange}
+          onChange={(items) => onCollectionChange?.(c.id, items)}
+          onAction={onAction}
+        />
+      ) : (
+        <p className="rp-muted">Escolha os dados desta lista no painel.</p>
+      );
+    }
     if (block.type === "text") {
       const text = block.fieldId ? String(value(block.fieldId)) : block.text;
       return (
@@ -120,7 +165,13 @@ export function PackageSheet({
         current = state.resources[block.resourceId] ?? max;
       return (
         <div className="rps-primitive-resource">
-          {block.display !== "bar" && (
+          {block.display === "summary" && (
+            <HpSummaryGrid>
+              <HpValue label="Atual" value={current} />
+              <HpValue label="Máximo" value={max} />
+            </HpSummaryGrid>
+          )}
+          {block.display !== "bar" && block.display !== "summary" && (
             <output aria-label={block.title}>
               {current} / {max}
             </output>
@@ -138,13 +189,12 @@ export function PackageSheet({
     }
     if (block.type === "button")
       return (
-        <Button
-          variant={block.variant ?? "primary"}
-          disabled={disabled || !block.effects.length}
-          onClick={() => onButton?.(block)}
-        >
-          {block.title}
-        </Button>
+        <SheetActionButton
+          block={block}
+          disabled={disabled}
+          initial={numeric(block.prompt?.fieldId) || 1}
+          onRun={(amount) => onButton?.(block, amount)}
+        />
       );
     if (block.type === "container") {
       const selectedPage = onSelectBlock
@@ -157,7 +207,7 @@ export function PackageSheet({
         Math.max(0, block.children.length - 1),
       );
       const children =
-        block.layout === "carousel"
+        block.layout === "carousel" || block.layout === "tabs"
           ? block.children.slice(page, page + 1)
           : block.children;
       return (
@@ -176,6 +226,20 @@ export function PackageSheet({
               )}
             </div>
           )}
+          {block.layout === "tabs" && (
+            <CharacterTabStrip
+              label={`Abas de ${block.title}`}
+              tabs={block.children.map((child, index) => ({
+                key: String(index),
+                label: child.title,
+              }))}
+              activeTab={String(page)}
+              onChange={(key) => {
+                onSelectBlock?.(block.id);
+                setPages({ ...pages, [block.id]: Number(key) });
+              }}
+            />
+          )}
           {!children.length && (
             <p className="rp-muted rps-container-empty">
               {onSelectBlock
@@ -192,7 +256,9 @@ export function PackageSheet({
           >
             {renderBlocks(
               children,
-              block.layout === "carousel" ? 1 : (block.columns ?? 2),
+              block.layout === "carousel" || block.layout === "tabs"
+                ? 1
+                : (block.columns ?? 2),
               block.id,
             )}
           </div>
@@ -246,6 +312,14 @@ export function PackageSheet({
                     checked={!!v}
                     onChange={(e) =>
                       onFieldChange(item.fieldId, e.target.checked)
+                    }
+                  />
+                ) : block.multiline && field?.type === "text" ? (
+                  <textarea
+                    className="input-base min-h-40"
+                    value={String(v)}
+                    onChange={(e) =>
+                      onFieldChange(item.fieldId, e.target.value)
                     }
                   />
                 ) : (
@@ -395,27 +469,33 @@ export function PackageSheet({
       );
     if (block.type === "resources")
       return (
-        <div className="grid gap-2">
-          {block.resourceIds.map((id) => {
-            const r = d.resources.find((r) => r.id === id);
-            if (!r) return null;
-            const max = maximum(id),
-              current = state.resources[id] ?? max;
-            return (
-              <ResourcePill
-                key={id}
-                label={r.name}
-                current={current}
-                max={max}
-                onDecrease={
-                  disabled ? undefined : () => onResourceChange(id, current - 1)
-                }
-                onIncrease={
-                  disabled ? undefined : () => onResourceChange(id, current + 1)
-                }
-              />
-            );
-          })}
+        <div className="rps-resources">
+          {block.resourceIds
+            .filter((id) => !block.hideEmpty || maximum(id) > 0)
+            .map((id) => {
+              const r = d.resources.find((r) => r.id === id);
+              if (!r) return null;
+              const max = maximum(id),
+                current = state.resources[id] ?? max;
+              return (
+                <ResourcePill
+                  key={id}
+                  label={r.name}
+                  current={current}
+                  max={max}
+                  onDecrease={
+                    disabled
+                      ? undefined
+                      : () => onResourceChange(id, current - 1)
+                  }
+                  onIncrease={
+                    disabled
+                      ? undefined
+                      : () => onResourceChange(id, current + 1)
+                  }
+                />
+              );
+            })}
         </div>
       );
     return (
@@ -467,9 +547,11 @@ export function PackageSheet({
             onResize={onResizeBlock}
           >
             {block.type === "container" ||
-            block.type === "text" ||
-            block.type === "button" ||
-            block.type === "resource" ? (
+            block.chrome === "plain" ||
+            (block.chrome !== "card" &&
+              (block.type === "text" ||
+                block.type === "button" ||
+                block.type === "resource")) ? (
               renderBlock(block)
             ) : (
               <CharacterSheetSection title={block.title} className="h-full">
@@ -491,13 +573,6 @@ export function PackageSheet({
       </div>
     );
   }
-  if (!blocks.length)
-    return (
-      <div className="rp-inline-empty">
-        <h3>Monte a ficha do seu jogo</h3>
-        <p>Abra o editor da ficha e adicione seu primeiro componente.</p>
-      </div>
-    );
   return (
     <div className="rps-sheet">
       {d.sheet?.nameFieldId && (
@@ -507,9 +582,40 @@ export function PackageSheet({
               ? d.entityName
               : value(d.sheet?.nameFieldId),
           )}
-          summary={d.entityName}
-          extra={<span className="rp-badge">Entidade de teste</span>}
+          summary={
+            d.sheet.summaryFieldId
+              ? String(value(d.sheet.summaryFieldId))
+              : d.entityName
+          }
+          portrait={
+            d.sheet.portraitFieldId
+              ? String(value(d.sheet.portraitFieldId))
+              : undefined
+          }
         />
+      )}
+      {!!d.sheet?.pages?.length && (
+        <SheetPageTabs
+          pages={pageDefs}
+          activePage={activePage}
+          onChange={(id) => {
+            setLocalPage(id);
+            onPageChange?.(id);
+          }}
+        />
+      )}
+      {!blocks.length && (
+        <div className="rp-inline-empty">
+          <h3>
+            {pageDefs.find((p) => p.id === activePage)?.label ||
+              "Monte a ficha do seu jogo"}
+          </h3>
+          <p>
+            {onSelectBlock
+              ? "Escolha um componente ou uma lista pronta para adicionar nesta aba."
+              : "Esta aba ainda não tem componentes."}
+          </p>
+        </div>
       )}
       <fieldset disabled={disabled} className="contents">
         {renderBlocks(blocks.filter((b) => !b.tab))}

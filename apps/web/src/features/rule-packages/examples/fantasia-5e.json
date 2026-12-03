@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "definition": {
     "name": "Fantasia 5e — SRD 5.1 (2014)",
-    "description": "Ficha de demonstração compatível com quinta edição de 2014, composta pelo pacote: atributos, perícias, PV e ataques usam os componentes compartilhados da ficha atual. O exemplo inicial é um mago de nível 5. Fórmulas, fontes visuais e rolagens são configuráveis; condições e características completas ainda dependem de adjudicação.",
+    "description": "Ficha de demonstração 5e composta e editável, com as nove abas da ficha atual. Habilidades, magias, itens, equipamento e proficiências usam listas configuráveis; a entidade de teste mantém os dados separados do modelo. Os exemplos são editáveis e não substituem a migração completa das automações do sistema atual.",
     "author": "Adaptação demonstrativa independente para o Estúdio de Regras",
     "kind": "system",
     "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
@@ -1546,6 +1546,38 @@
         "initial": 1,
         "formula": "",
         "section": "Vida — controles"
+      },
+      {
+        "id": "resumo_ficha",
+        "name": "Resumo da ficha",
+        "type": "text",
+        "initial": "Mago de nível 5 · Personagem de demonstração",
+        "formula": "",
+        "section": "Perfil"
+      },
+      {
+        "id": "retrato_ficha",
+        "name": "Retrato (URL HTTPS)",
+        "type": "text",
+        "initial": "",
+        "formula": "",
+        "section": "Perfil"
+      },
+      {
+        "id": "biografia_ficha",
+        "name": "Biografia",
+        "type": "text",
+        "initial": "Escreva a história do personagem.",
+        "formula": "",
+        "section": "Perfil"
+      },
+      {
+        "id": "notas_ficha",
+        "name": "Anotações",
+        "type": "text",
+        "initial": "",
+        "formula": "",
+        "section": "Perfil"
       }
     ],
     "resources": [
@@ -3840,20 +3872,12 @@
           "columns": 1,
           "children": [
             {
-              "id": "pv_titulo",
-              "title": "Rótulo",
-              "width": "full",
-              "type": "text",
-              "text": "Pontos de vida",
-              "textStyle": "label"
-            },
-            {
               "id": "pv_indicador",
               "title": "Pontos de vida",
               "width": "full",
               "type": "resource",
               "resourceId": "pv",
-              "display": "both"
+              "display": "summary"
             },
             {
               "id": "pv_controles",
@@ -3862,16 +3886,12 @@
               "type": "fields",
               "items": [
                 {
-                  "id": "quantidade",
-                  "label": "Quantidade",
-                  "fieldId": "ajuste_pv"
-                },
-                {
                   "id": "temporarios",
                   "label": "Temporários",
                   "fieldId": "pv_temporarios"
                 }
-              ]
+              ],
+              "chrome": "plain"
             },
             {
               "id": "pv_botoes",
@@ -3894,7 +3914,13 @@
                       "operation": "add",
                       "value": "field.ajuste_pv"
                     }
-                  ]
+                  ],
+                  "prompt": {
+                    "fieldId": "ajuste_pv",
+                    "label": "Quantidade de cura",
+                    "min": 1,
+                    "max": 100000
+                  }
                 },
                 {
                   "id": "pv_dano",
@@ -3915,11 +3941,18 @@
                       "operation": "set",
                       "value": "max(0, field.pv_temporarios - field.ajuste_pv)"
                     }
-                  ]
+                  ],
+                  "prompt": {
+                    "fieldId": "ajuste_pv",
+                    "label": "Quantidade de dano",
+                    "min": 1,
+                    "max": 100000
+                  }
                 }
               ]
             }
-          ]
+          ],
+          "pageId": "main"
         },
         {
           "id": "stats",
@@ -3973,7 +4006,8 @@
               "label": "Nível",
               "fieldId": "nivel"
             }
-          ]
+          ],
+          "pageId": "main"
         },
         {
           "id": "attributes",
@@ -4047,536 +4081,648 @@
               "saveRollId": "save_cha",
               "saveProficiencyFieldId": "save_cha_treinado"
             }
-          ]
+          ],
+          "pageId": "main"
         },
         {
-          "id": "attacks",
-          "title": "Ataques e dano",
+          "id": "game_tools",
+          "title": "Ferramentas de jogo",
+          "type": "container",
           "width": "full",
-          "type": "attacks",
-          "tab": "Ataques",
-          "items": [
+          "layout": "tabs",
+          "columns": 1,
+          "pageId": "main",
+          "children": [
             {
-              "id": "weapon",
-              "name": "Arma principal",
-              "nameFieldId": "arma_nome",
-              "attackRollId": "ataque_arma",
-              "damageRollId": "dano_arma",
-              "criticalRollId": "dano_arma_critico",
-              "hands": 1,
-              "description": "Ataque e dano independentes, com o atributo e os bônus definidos pelas fórmulas do pacote. O resultado de dano não é aplicado automaticamente a alvos."
+              "id": "attacks",
+              "title": "Ataques",
+              "width": "full",
+              "type": "attacks",
+              "items": [
+                {
+                  "id": "weapon",
+                  "name": "Arma principal",
+                  "nameFieldId": "arma_nome",
+                  "attackRollId": "ataque_arma",
+                  "damageRollId": "dano_arma",
+                  "criticalRollId": "dano_arma_critico",
+                  "hands": 1,
+                  "description": "Ataque e dano independentes, com o atributo e os bônus definidos pelas fórmulas do pacote. O resultado de dano não é aplicado automaticamente a alvos."
+                },
+                {
+                  "id": "spell",
+                  "name": "Truque de fogo",
+                  "attackRollId": "ataque_magia",
+                  "damageRollId": "dano_truque_fogo",
+                  "criticalRollId": "dano_truque_fogo_critico",
+                  "description": "Exemplo de ataque mágico com dano em d10 escalonado pelo nível. Efeitos, alcance e alvos continuam sujeitos às regras da magia."
+                }
+              ]
             },
             {
-              "id": "spell",
-              "name": "Truque de fogo",
-              "attackRollId": "ataque_magia",
-              "damageRollId": "dano_truque_fogo",
-              "criticalRollId": "dano_truque_fogo_critico",
-              "description": "Exemplo de ataque mágico com dano em d10 escalonado pelo nível. Efeitos, alcance e alvos continuam sujeitos às regras da magia."
+              "id": "actions_game",
+              "title": "Ações",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "actions_list",
+              "view": "cards",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "actionKey": "action"
+            },
+            {
+              "id": "macros_game",
+              "title": "Macros",
+              "type": "container",
+              "width": "full",
+              "layout": "group",
+              "columns": 2,
+              "children": [
+                {
+                  "id": "initiative_macro",
+                  "title": "Rolar iniciativa",
+                  "type": "button",
+                  "width": "full",
+                  "variant": "secondary",
+                  "effects": [
+                    {
+                      "type": "roll",
+                      "rollId": "iniciativa"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "spells_game",
+              "title": "Magias",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "spells_list",
+              "view": "cards",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "toggleKey": "marked",
+              "toggleLabel": "Preparar",
+              "actionKey": "action",
+              "rowStyle": "divided"
+            },
+            {
+              "id": "skills",
+              "title": "Perícias",
+              "width": "full",
+              "type": "checks",
+              "items": [
+                {
+                  "id": "acrobacia",
+                  "label": "Acrobacia",
+                  "valueFieldId": "acrobacia_bonus",
+                  "rollId": "pericia_acrobacia",
+                  "training": {
+                    "fieldId": "acrobacia_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "arcanismo",
+                  "label": "Arcanismo",
+                  "valueFieldId": "arcanismo_bonus",
+                  "rollId": "pericia_arcanismo",
+                  "training": {
+                    "fieldId": "arcanismo_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "atletismo",
+                  "label": "Atletismo",
+                  "valueFieldId": "atletismo_bonus",
+                  "rollId": "pericia_atletismo",
+                  "training": {
+                    "fieldId": "atletismo_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "atuacao",
+                  "label": "Atuação",
+                  "valueFieldId": "atuacao_bonus",
+                  "rollId": "pericia_atuacao",
+                  "training": {
+                    "fieldId": "atuacao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "enganacao",
+                  "label": "Enganação",
+                  "valueFieldId": "enganacao_bonus",
+                  "rollId": "pericia_enganacao",
+                  "training": {
+                    "fieldId": "enganacao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "furtividade",
+                  "label": "Furtividade",
+                  "valueFieldId": "furtividade_bonus",
+                  "rollId": "pericia_furtividade",
+                  "training": {
+                    "fieldId": "furtividade_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "historia",
+                  "label": "História",
+                  "valueFieldId": "historia_bonus",
+                  "rollId": "pericia_historia",
+                  "training": {
+                    "fieldId": "historia_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "intimidacao",
+                  "label": "Intimidação",
+                  "valueFieldId": "intimidacao_bonus",
+                  "rollId": "pericia_intimidacao",
+                  "training": {
+                    "fieldId": "intimidacao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "intuicao",
+                  "label": "Intuição",
+                  "valueFieldId": "intuicao_bonus",
+                  "rollId": "pericia_intuicao",
+                  "training": {
+                    "fieldId": "intuicao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "investigacao",
+                  "label": "Investigação",
+                  "valueFieldId": "investigacao_bonus",
+                  "rollId": "pericia_investigacao",
+                  "training": {
+                    "fieldId": "investigacao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "lidar_animais",
+                  "label": "Lidar com Animais",
+                  "valueFieldId": "lidar_animais_bonus",
+                  "rollId": "pericia_lidar_animais",
+                  "training": {
+                    "fieldId": "lidar_animais_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "medicina",
+                  "label": "Medicina",
+                  "valueFieldId": "medicina_bonus",
+                  "rollId": "pericia_medicina",
+                  "training": {
+                    "fieldId": "medicina_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "natureza",
+                  "label": "Natureza",
+                  "valueFieldId": "natureza_bonus",
+                  "rollId": "pericia_natureza",
+                  "training": {
+                    "fieldId": "natureza_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "percepcao",
+                  "label": "Percepção",
+                  "valueFieldId": "percepcao_bonus",
+                  "rollId": "pericia_percepcao",
+                  "training": {
+                    "fieldId": "percepcao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "persuasao",
+                  "label": "Persuasão",
+                  "valueFieldId": "persuasao_bonus",
+                  "rollId": "pericia_persuasao",
+                  "training": {
+                    "fieldId": "persuasao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "prestidigitacao",
+                  "label": "Prestidigitação",
+                  "valueFieldId": "prestidigitacao_bonus",
+                  "rollId": "pericia_prestidigitacao",
+                  "training": {
+                    "fieldId": "prestidigitacao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "religiao",
+                  "label": "Religião",
+                  "valueFieldId": "religiao_bonus",
+                  "rollId": "pericia_religiao",
+                  "training": {
+                    "fieldId": "religiao_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "sobrevivencia",
+                  "label": "Sobrevivência",
+                  "valueFieldId": "sobrevivencia_bonus",
+                  "rollId": "pericia_sobrevivencia",
+                  "training": {
+                    "fieldId": "sobrevivencia_grau",
+                    "steps": [
+                      {
+                        "label": "Sem proficiência",
+                        "value": 0
+                      },
+                      {
+                        "label": "Meia proficiência",
+                        "value": 0.5
+                      },
+                      {
+                        "label": "Proficiente",
+                        "value": 1
+                      },
+                      {
+                        "label": "Especialização",
+                        "value": 2
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "resources",
+              "title": "Recursos",
+              "width": "full",
+              "type": "resources",
+              "resourceIds": [
+                "slots_1",
+                "slots_2",
+                "slots_3",
+                "slots_4",
+                "slots_5",
+                "slots_6",
+                "slots_7",
+                "slots_8",
+                "slots_9",
+                "dados_d6",
+                "dados_d8",
+                "dados_d10",
+                "dados_d12",
+                "pacto",
+                "acao",
+                "acao_bonus",
+                "reacao"
+              ]
+            },
+            {
+              "id": "conditions_game",
+              "title": "Condições",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "conditions_list",
+              "view": "cards",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "toggleKey": "marked",
+              "toggleLabel": "Ativar"
             }
           ]
         },
         {
-          "id": "skills",
-          "title": "Perícias",
+          "id": "abilities_page",
+          "title": "Habilidades",
+          "type": "collection",
           "width": "full",
-          "type": "checks",
-          "tab": "Perícias",
-          "items": [
-            {
-              "id": "acrobacia",
-              "label": "Acrobacia",
-              "valueFieldId": "acrobacia_bonus",
-              "rollId": "pericia_acrobacia",
-              "training": {
-                "fieldId": "acrobacia_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "arcanismo",
-              "label": "Arcanismo",
-              "valueFieldId": "arcanismo_bonus",
-              "rollId": "pericia_arcanismo",
-              "training": {
-                "fieldId": "arcanismo_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "atletismo",
-              "label": "Atletismo",
-              "valueFieldId": "atletismo_bonus",
-              "rollId": "pericia_atletismo",
-              "training": {
-                "fieldId": "atletismo_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "atuacao",
-              "label": "Atuação",
-              "valueFieldId": "atuacao_bonus",
-              "rollId": "pericia_atuacao",
-              "training": {
-                "fieldId": "atuacao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "enganacao",
-              "label": "Enganação",
-              "valueFieldId": "enganacao_bonus",
-              "rollId": "pericia_enganacao",
-              "training": {
-                "fieldId": "enganacao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "furtividade",
-              "label": "Furtividade",
-              "valueFieldId": "furtividade_bonus",
-              "rollId": "pericia_furtividade",
-              "training": {
-                "fieldId": "furtividade_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "historia",
-              "label": "História",
-              "valueFieldId": "historia_bonus",
-              "rollId": "pericia_historia",
-              "training": {
-                "fieldId": "historia_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "intimidacao",
-              "label": "Intimidação",
-              "valueFieldId": "intimidacao_bonus",
-              "rollId": "pericia_intimidacao",
-              "training": {
-                "fieldId": "intimidacao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "intuicao",
-              "label": "Intuição",
-              "valueFieldId": "intuicao_bonus",
-              "rollId": "pericia_intuicao",
-              "training": {
-                "fieldId": "intuicao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "investigacao",
-              "label": "Investigação",
-              "valueFieldId": "investigacao_bonus",
-              "rollId": "pericia_investigacao",
-              "training": {
-                "fieldId": "investigacao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "lidar_animais",
-              "label": "Lidar com Animais",
-              "valueFieldId": "lidar_animais_bonus",
-              "rollId": "pericia_lidar_animais",
-              "training": {
-                "fieldId": "lidar_animais_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "medicina",
-              "label": "Medicina",
-              "valueFieldId": "medicina_bonus",
-              "rollId": "pericia_medicina",
-              "training": {
-                "fieldId": "medicina_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "natureza",
-              "label": "Natureza",
-              "valueFieldId": "natureza_bonus",
-              "rollId": "pericia_natureza",
-              "training": {
-                "fieldId": "natureza_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "percepcao",
-              "label": "Percepção",
-              "valueFieldId": "percepcao_bonus",
-              "rollId": "pericia_percepcao",
-              "training": {
-                "fieldId": "percepcao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "persuasao",
-              "label": "Persuasão",
-              "valueFieldId": "persuasao_bonus",
-              "rollId": "pericia_persuasao",
-              "training": {
-                "fieldId": "persuasao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "prestidigitacao",
-              "label": "Prestidigitação",
-              "valueFieldId": "prestidigitacao_bonus",
-              "rollId": "pericia_prestidigitacao",
-              "training": {
-                "fieldId": "prestidigitacao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "religiao",
-              "label": "Religião",
-              "valueFieldId": "religiao_bonus",
-              "rollId": "pericia_religiao",
-              "training": {
-                "fieldId": "religiao_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            },
-            {
-              "id": "sobrevivencia",
-              "label": "Sobrevivência",
-              "valueFieldId": "sobrevivencia_bonus",
-              "rollId": "pericia_sobrevivencia",
-              "training": {
-                "fieldId": "sobrevivencia_grau",
-                "steps": [
-                  {
-                    "label": "Sem proficiência",
-                    "value": 0
-                  },
-                  {
-                    "label": "Meia proficiência",
-                    "value": 0.5
-                  },
-                  {
-                    "label": "Proficiente",
-                    "value": 1
-                  },
-                  {
-                    "label": "Especialização",
-                    "value": 2
-                  }
-                ]
-              }
-            }
-          ]
+          "collectionId": "abilities_list",
+          "view": "cards",
+          "titleKey": "name",
+          "detailKey": "description",
+          "categoryKey": "category",
+          "pageId": "abilities",
+          "toggleKey": "marked",
+          "toggleLabel": "Ativar",
+          "actionKey": "action"
         },
         {
-          "id": "resources",
-          "title": "Recursos e espaços",
-          "width": "full",
+          "id": "spell_resources",
+          "title": "Espaços e recursos",
           "type": "resources",
-          "tab": "Recursos",
+          "width": "full",
           "resourceIds": [
             "slots_1",
             "slots_2",
@@ -4587,17 +4733,866 @@
             "slots_7",
             "slots_8",
             "slots_9",
-            "dados_d6",
-            "dados_d8",
-            "dados_d10",
-            "dados_d12",
-            "pacto",
-            "acao",
-            "acao_bonus",
-            "reacao"
+            "pacto"
+          ],
+          "pageId": "spells",
+          "columns": 3,
+          "hideEmpty": true
+        },
+        {
+          "id": "spells_page",
+          "title": "Magias conhecidas e preparadas",
+          "type": "collection",
+          "width": "full",
+          "collectionId": "spells_list",
+          "view": "cards",
+          "titleKey": "name",
+          "detailKey": "description",
+          "categoryKey": "category",
+          "pageId": "spells",
+          "toggleKey": "marked",
+          "toggleLabel": "Preparar",
+          "actionKey": "action",
+          "rowStyle": "divided"
+        },
+        {
+          "id": "equipment_views",
+          "title": "Equipamento",
+          "type": "container",
+          "width": "full",
+          "layout": "tabs",
+          "columns": 1,
+          "pageId": "equipment",
+          "children": [
+            {
+              "id": "equipped_view",
+              "title": "Equipados",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "items_list",
+              "view": "inventory",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "quantityKey": "quantity",
+              "weightKey": "weight",
+              "toggleKey": "equipped",
+              "toggleLabel": "Equipado",
+              "filter": {
+                "key": "equipped",
+                "value": true
+              }
+            },
+            {
+              "id": "pockets_view",
+              "title": "Bolsos",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "items_list",
+              "view": "inventory",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "quantityKey": "quantity",
+              "weightKey": "weight",
+              "toggleKey": "equipped",
+              "toggleLabel": "Equipado",
+              "filter": {
+                "key": "pocket",
+                "value": true
+              }
+            },
+            {
+              "id": "attuned_view",
+              "title": "Sintonia",
+              "type": "collection",
+              "width": "full",
+              "collectionId": "items_list",
+              "view": "inventory",
+              "titleKey": "name",
+              "detailKey": "description",
+              "categoryKey": "category",
+              "quantityKey": "quantity",
+              "weightKey": "weight",
+              "toggleKey": "equipped",
+              "toggleLabel": "Equipado",
+              "filter": {
+                "key": "attuned",
+                "value": true
+              }
+            }
           ]
+        },
+        {
+          "id": "inventory_page",
+          "title": "Inventário pessoal",
+          "type": "collection",
+          "width": "full",
+          "collectionId": "items_list",
+          "view": "inventory",
+          "titleKey": "name",
+          "detailKey": "description",
+          "categoryKey": "category",
+          "quantityKey": "quantity",
+          "weightKey": "weight",
+          "toggleKey": "equipped",
+          "toggleLabel": "Equipado",
+          "pageId": "inventory"
+        },
+        {
+          "id": "race_page",
+          "title": "Identidade e ancestralidade",
+          "type": "fields",
+          "width": "full",
+          "pageId": "race",
+          "items": [
+            {
+              "id": "ancestralidade",
+              "label": "Ancestralidade",
+              "fieldId": "ancestralidade"
+            },
+            {
+              "id": "antecedente",
+              "label": "Antecedente",
+              "fieldId": "antecedente"
+            },
+            {
+              "id": "idiomas",
+              "label": "Idiomas",
+              "fieldId": "idiomas"
+            }
+          ]
+        },
+        {
+          "id": "profile_page",
+          "title": "História e anotações",
+          "type": "fields",
+          "width": "full",
+          "pageId": "profile",
+          "multiline": true,
+          "items": [
+            {
+              "id": "biografia_ficha",
+              "label": "Biografia",
+              "fieldId": "biografia_ficha"
+            },
+            {
+              "id": "notas_ficha",
+              "label": "Anotações",
+              "fieldId": "notas_ficha"
+            }
+          ]
+        },
+        {
+          "id": "proficiencies_page",
+          "title": "Proficiências e idiomas",
+          "type": "collection",
+          "width": "full",
+          "collectionId": "proficiencies_list",
+          "view": "cards",
+          "titleKey": "name",
+          "detailKey": "description",
+          "categoryKey": "category",
+          "pageId": "proficiencies",
+          "toggleKey": "marked",
+          "toggleLabel": "Treinar"
+        },
+        {
+          "id": "classes_page",
+          "title": "Níveis de classe",
+          "type": "fields",
+          "width": "full",
+          "pageId": "classes",
+          "columns": 3,
+          "items": [
+            {
+              "id": "nv_barbaro",
+              "label": "Nível de Bárbaro",
+              "fieldId": "nv_barbaro"
+            },
+            {
+              "id": "nv_bardo",
+              "label": "Nível de Bardo",
+              "fieldId": "nv_bardo"
+            },
+            {
+              "id": "nv_clerigo",
+              "label": "Nível de Clérigo",
+              "fieldId": "nv_clerigo"
+            },
+            {
+              "id": "nv_druida",
+              "label": "Nível de Druida",
+              "fieldId": "nv_druida"
+            },
+            {
+              "id": "nv_guerreiro",
+              "label": "Nível de Guerreiro",
+              "fieldId": "nv_guerreiro"
+            },
+            {
+              "id": "nv_monge",
+              "label": "Nível de Monge",
+              "fieldId": "nv_monge"
+            },
+            {
+              "id": "nv_paladino",
+              "label": "Nível de Paladino",
+              "fieldId": "nv_paladino"
+            },
+            {
+              "id": "nv_patrulheiro",
+              "label": "Nível de Patrulheiro",
+              "fieldId": "nv_patrulheiro"
+            },
+            {
+              "id": "nv_ladino",
+              "label": "Nível de Ladino",
+              "fieldId": "nv_ladino"
+            },
+            {
+              "id": "nv_feiticeiro",
+              "label": "Nível de Feiticeiro",
+              "fieldId": "nv_feiticeiro"
+            },
+            {
+              "id": "nv_bruxo",
+              "label": "Nível de Bruxo",
+              "fieldId": "nv_bruxo"
+            },
+            {
+              "id": "nv_mago",
+              "label": "Nível de Mago",
+              "fieldId": "nv_mago"
+            }
+          ]
+        },
+        {
+          "id": "class_notes",
+          "title": "Características e progressão",
+          "type": "text",
+          "width": "full",
+          "pageId": "classes",
+          "text": "Os níveis acima alimentam as fórmulas de nível, proficiência, vida e espaços do pacote. Acrescente características e regras próprias com os componentes e ações do editor."
         }
-      ]
-    }
+      ],
+      "pages": [
+        {
+          "id": "main",
+          "label": "Ficha",
+          "icon": "sheet"
+        },
+        {
+          "id": "abilities",
+          "label": "Habilidades",
+          "icon": "abilities"
+        },
+        {
+          "id": "spells",
+          "label": "Magias",
+          "icon": "spells"
+        },
+        {
+          "id": "equipment",
+          "label": "Equipamento",
+          "icon": "equipment"
+        },
+        {
+          "id": "inventory",
+          "label": "Inventário",
+          "icon": "inventory"
+        },
+        {
+          "id": "race",
+          "label": "Raça",
+          "icon": "nature"
+        },
+        {
+          "id": "profile",
+          "label": "Perfil",
+          "icon": "profile"
+        },
+        {
+          "id": "proficiencies",
+          "label": "Proficiências",
+          "icon": "checks"
+        },
+        {
+          "id": "classes",
+          "label": "Classe customizada",
+          "icon": "settings"
+        }
+      ],
+      "summaryFieldId": "resumo_ficha",
+      "portraitFieldId": "retrato_ficha"
+    },
+    "collections": [
+      {
+        "id": "abilities_list",
+        "name": "Habilidades",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "marked",
+            "label": "Ativa",
+            "type": "boolean",
+            "initial": false
+          },
+          {
+            "id": "action",
+            "label": "Ação ao usar",
+            "type": "action",
+            "initial": ""
+          }
+        ],
+        "initial": [
+          {
+            "id": "spellcasting",
+            "values": {
+              "name": "Conjuração",
+              "category": "Classe · Mago",
+              "description": "Exemplo de habilidade ligado à ação de gastar um espaço de primeiro círculo. Edite a ação, os recursos e a descrição para sua mesa.",
+              "marked": false,
+              "action": "conjurar_1"
+            }
+          },
+          {
+            "id": "recovery",
+            "values": {
+              "name": "Recuperação Arcana",
+              "category": "Classe · Mago",
+              "description": "Registre aqui a regra de recuperação adotada pela mesa e configure sua ação no pacote.",
+              "marked": false,
+              "action": ""
+            }
+          }
+        ]
+      },
+      {
+        "id": "spells_list",
+        "name": "Magias",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "marked",
+            "label": "Preparada",
+            "type": "boolean",
+            "initial": false
+          },
+          {
+            "id": "action",
+            "label": "Ação ao usar",
+            "type": "action",
+            "initial": ""
+          }
+        ],
+        "initial": [
+          {
+            "id": "fire",
+            "values": {
+              "name": "Truque de fogo",
+              "category": "Truque",
+              "description": "A rolagem de ataque e dano está na aba Ficha, em Ataques.",
+              "marked": true,
+              "action": ""
+            }
+          },
+          {
+            "id": "arcane",
+            "values": {
+              "name": "Magia de primeiro círculo",
+              "category": "1º círculo",
+              "description": "Magia de demonstração. Usar consome o recurso configurado na ação conjurar_1.",
+              "marked": true,
+              "action": "conjurar_1"
+            }
+          }
+        ]
+      },
+      {
+        "id": "items_list",
+        "name": "Itens do personagem",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "quantity",
+            "label": "Quantidade",
+            "type": "number",
+            "initial": 1,
+            "min": 0
+          },
+          {
+            "id": "weight",
+            "label": "Peso por unidade (kg)",
+            "type": "number",
+            "initial": 0,
+            "min": 0
+          },
+          {
+            "id": "equipped",
+            "label": "Equipado",
+            "type": "boolean",
+            "initial": false
+          },
+          {
+            "id": "pocket",
+            "label": "No bolso",
+            "type": "boolean",
+            "initial": false
+          },
+          {
+            "id": "attuned",
+            "label": "Sintonizado",
+            "type": "boolean",
+            "initial": false
+          }
+        ],
+        "initial": [
+          {
+            "id": "dagger",
+            "values": {
+              "name": "Adaga de demonstração",
+              "category": "Arma",
+              "description": "Item de exemplo; edite os valores e a descrição.",
+              "quantity": 1,
+              "weight": 0.5,
+              "equipped": true,
+              "pocket": false,
+              "attuned": false
+            }
+          },
+          {
+            "id": "backpack",
+            "values": {
+              "name": "Mochila",
+              "category": "Equipamento",
+              "description": "",
+              "quantity": 1,
+              "weight": 2,
+              "equipped": false,
+              "pocket": false,
+              "attuned": false
+            }
+          },
+          {
+            "id": "supplies",
+            "values": {
+              "name": "Suprimentos",
+              "category": "Consumível",
+              "description": "",
+              "quantity": 5,
+              "weight": 0.2,
+              "equipped": false,
+              "pocket": true,
+              "attuned": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "proficiencies_list",
+        "name": "Proficiências",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "marked",
+            "label": "Treinado",
+            "type": "boolean",
+            "initial": true
+          },
+          {
+            "id": "action",
+            "label": "Ação ao usar",
+            "type": "action",
+            "initial": ""
+          }
+        ],
+        "initial": [
+          {
+            "id": "common",
+            "values": {
+              "name": "Comum",
+              "category": "Idioma",
+              "description": "",
+              "marked": true,
+              "action": ""
+            }
+          },
+          {
+            "id": "weapons",
+            "values": {
+              "name": "Armas e ferramentas",
+              "category": "Proficiência",
+              "description": "Personalize conforme as escolhas do personagem.",
+              "marked": true,
+              "action": ""
+            }
+          }
+        ]
+      },
+      {
+        "id": "conditions_list",
+        "name": "Condições",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "marked",
+            "label": "Ativa",
+            "type": "boolean",
+            "initial": true
+          },
+          {
+            "id": "duration",
+            "label": "Rodadas restantes",
+            "type": "number",
+            "initial": 0,
+            "min": 0
+          }
+        ],
+        "initial": []
+      },
+      {
+        "id": "actions_list",
+        "name": "Ações",
+        "fields": [
+          {
+            "id": "name",
+            "label": "Nome",
+            "type": "text",
+            "initial": "Novo registro"
+          },
+          {
+            "id": "category",
+            "label": "Categoria",
+            "type": "text",
+            "initial": ""
+          },
+          {
+            "id": "description",
+            "label": "Descrição",
+            "type": "longtext",
+            "initial": ""
+          },
+          {
+            "id": "action",
+            "label": "Executar ação",
+            "type": "action",
+            "initial": ""
+          }
+        ],
+        "initial": [
+          {
+            "id": "conjurar_1",
+            "values": {
+              "name": "Conjurar usando espaço de 1º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_1"
+            }
+          },
+          {
+            "id": "conjurar_2",
+            "values": {
+              "name": "Conjurar usando espaço de 2º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_2"
+            }
+          },
+          {
+            "id": "conjurar_3",
+            "values": {
+              "name": "Conjurar usando espaço de 3º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_3"
+            }
+          },
+          {
+            "id": "conjurar_4",
+            "values": {
+              "name": "Conjurar usando espaço de 4º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_4"
+            }
+          },
+          {
+            "id": "conjurar_5",
+            "values": {
+              "name": "Conjurar usando espaço de 5º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_5"
+            }
+          },
+          {
+            "id": "conjurar_6",
+            "values": {
+              "name": "Conjurar usando espaço de 6º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_6"
+            }
+          },
+          {
+            "id": "conjurar_7",
+            "values": {
+              "name": "Conjurar usando espaço de 7º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_7"
+            }
+          },
+          {
+            "id": "conjurar_8",
+            "values": {
+              "name": "Conjurar usando espaço de 8º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_8"
+            }
+          },
+          {
+            "id": "conjurar_9",
+            "values": {
+              "name": "Conjurar usando espaço de 9º círculo",
+              "category": "Ação do pacote",
+              "description": "Consome apenas o espaço escolhido. Aplique manualmente efeitos, alvos, concentração e custo de ação/ação bônus conforme a magia. O círculo do espaço não determina quais magias você conhece ou prepara.",
+              "action": "conjurar_9"
+            }
+          },
+          {
+            "id": "gastar_d6",
+            "values": {
+              "name": "Gastar um dado de vida d6",
+              "category": "Ação do pacote",
+              "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto.",
+              "action": "gastar_d6"
+            }
+          },
+          {
+            "id": "gastar_d8",
+            "values": {
+              "name": "Gastar um dado de vida d8",
+              "category": "Ação do pacote",
+              "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto.",
+              "action": "gastar_d8"
+            }
+          },
+          {
+            "id": "gastar_d10",
+            "values": {
+              "name": "Gastar um dado de vida d10",
+              "category": "Ação do pacote",
+              "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto.",
+              "action": "gastar_d10"
+            }
+          },
+          {
+            "id": "gastar_d12",
+            "values": {
+              "name": "Gastar um dado de vida d12",
+              "category": "Ação do pacote",
+              "description": "Consome um dado de vida e rola a cura. Aplique max(0, resultado) aos PV manualmente, sem ultrapassar o máximo. Não use Descansar para um descanso curto.",
+              "action": "gastar_d12"
+            }
+          },
+          {
+            "id": "iniciar_atacar",
+            "values": {
+              "name": "Ação Atacar — iniciar",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Faça as rolagens de ataque separadamente, até o número de ataques por ação indicado na ficha. Dano, alvos e acertos são resolvidos manualmente.",
+              "action": "iniciar_atacar"
+            }
+          },
+          {
+            "id": "correr",
+            "values": {
+              "name": "Ação Disparada",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Acrescente manualmente movimento igual ao seu deslocamento atual neste turno.",
+              "action": "correr"
+            }
+          },
+          {
+            "id": "desengajar",
+            "values": {
+              "name": "Ação Desengajar",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação; registre manualmente a proteção contra ataques de oportunidade gerados pelo seu movimento neste turno.",
+              "action": "desengajar"
+            }
+          },
+          {
+            "id": "esquivar",
+            "values": {
+              "name": "Ação Esquivar",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Aplique as regras de Esquivar manualmente até o início do seu próximo turno, enquanto suas condições permitirem.",
+              "action": "esquivar"
+            }
+          },
+          {
+            "id": "ajudar",
+            "values": {
+              "name": "Ação Ajudar",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Conceda a ajuda aplicável ao teste ou ataque apropriado; o protótipo não altera rolagens de aliados.",
+              "action": "ajudar"
+            }
+          },
+          {
+            "id": "esconder",
+            "values": {
+              "name": "Ação Esconder — teste de Furtividade",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação e testa Furtividade. Ajuste a dificuldade da rolagem à situação. O estado oculto é adjudicado manualmente.",
+              "action": "esconder"
+            }
+          },
+          {
+            "id": "procurar",
+            "values": {
+              "name": "Ação Procurar — exemplo com Percepção",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação e testa Percepção. Use Investigação quando a situação pedir; ajuste a dificuldade antes de executar.",
+              "action": "procurar"
+            }
+          },
+          {
+            "id": "preparar",
+            "values": {
+              "name": "Ação Preparar",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Registre gatilho e resposta; consuma a reação manualmente se o gatilho ocorrer. Magias preparadas exigem tratamento manual de concentração e espaço.",
+              "action": "preparar"
+            }
+          },
+          {
+            "id": "usar_objeto",
+            "values": {
+              "name": "Ação Usar um Objeto",
+              "category": "Ação do pacote",
+              "description": "Consome uma ação. Propriedades de itens e exceções dependem de adjudicação manual.",
+              "action": "usar_objeto"
+            }
+          },
+          {
+            "id": "usar_bonus",
+            "values": {
+              "name": "Usar ação bônus disponível",
+              "category": "Ação do pacote",
+              "description": "Use somente quando uma regra específica conceder uma opção de ação bônus. Não transforma ações comuns em ações bônus.",
+              "action": "usar_bonus"
+            }
+          },
+          {
+            "id": "usar_reacao",
+            "values": {
+              "name": "Usar reação",
+              "category": "Ação do pacote",
+              "description": "Consome a reação quando um gatilho e uma regra a permitirem. Recupere no início do seu próprio turno.",
+              "action": "usar_reacao"
+            }
+          },
+          {
+            "id": "conjurar_pacto",
+            "values": {
+              "name": "Conjurar usando espaço de pacto",
+              "category": "Ação do pacote",
+              "description": "Consome um espaço de pacto. Use o círculo indicado na ficha; resolva manualmente a magia e a economia de ações. Ajuste antes o máximo deste recurso à quantidade calculada.",
+              "action": "conjurar_pacto"
+            }
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,5 +1,6 @@
 import type { PackageDefinition, RuleSheet, SheetBlock } from "./model.ts";
 import { flattenSheetBlocks } from "./sheetTree.ts";
+import { validateCollectionBinding } from "./collections.ts";
 
 /** Structural validation for untrusted JSON. Semantic references are checked separately. */
 export function parseRuleSheet(value: unknown): RuleSheet {
@@ -14,10 +15,40 @@ export function parseRuleSheet(value: unknown): RuleSheet {
     !object(value) ||
     value.version !== 1 ||
     !optionalText(value.nameFieldId) ||
+    !optionalText(value.summaryFieldId) ||
+    !optionalText(value.portraitFieldId) ||
     !Array.isArray(value.blocks) ||
     value.blocks.length > 50
   )
     return fail();
+  if (value.pages !== undefined) {
+    if (!Array.isArray(value.pages) || value.pages.length > 30) fail();
+    const ids = new Set();
+    for (const page of value.pages as unknown[]) {
+      if (
+        !object(page) ||
+        !text(page.id) ||
+        !page.id ||
+        ids.has(page.id) ||
+        !text(page.label) ||
+        !String(page.label).trim() ||
+        (page.icon !== undefined &&
+          ![
+            "sheet",
+            "abilities",
+            "spells",
+            "equipment",
+            "inventory",
+            "profile",
+            "nature",
+            "checks",
+            "settings",
+          ].includes(String(page.icon)))
+      )
+        fail();
+      ids.add((page as Record<string, unknown>).id);
+    }
+  }
   const pending = value.blocks.map((b) => ({ node: b as unknown, depth: 1 }));
   let total = 0;
   while (pending.length) {
@@ -31,6 +62,9 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       !text(b.title) ||
       !["full", "half", "third", "twoThirds"].includes(String(b.width)) ||
       !optionalText(b.tab) ||
+      !optionalText(b.pageId) ||
+      (b.chrome !== undefined &&
+        !["card", "plain"].includes(String(b.chrome))) ||
       (b.span !== undefined &&
         (!Number.isInteger(b.span) ||
           Number(b.span) < 1 ||
@@ -48,7 +82,7 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       fail();
     if (b.type === "container") {
       if (
-        !["group", "section", "carousel"].includes(String(b.layout)) ||
+        !["group", "section", "carousel", "tabs"].includes(String(b.layout)) ||
         !Array.isArray(b.children) ||
         b.children.length > 200
       )
@@ -59,6 +93,34 @@ export function parseRuleSheet(value: unknown): RuleSheet {
           depth: depth + 1,
         })),
       );
+    } else if (b.type === "collection") {
+      if (
+        b.rowStyle !== undefined &&
+        !["compact", "divided"].includes(String(b.rowStyle))
+      )
+        fail();
+      if (
+        !text(b.collectionId) ||
+        !text(b.titleKey) ||
+        !["cards", "inventory", "table"].includes(String(b.view)) ||
+        [
+          "detailKey",
+          "categoryKey",
+          "quantityKey",
+          "weightKey",
+          "toggleKey",
+          "toggleLabel",
+          "actionKey",
+        ].some((key) => !optionalText(b[key]))
+      )
+        fail();
+      if (
+        b.filter !== undefined &&
+        (!object(b.filter) ||
+          !text(b.filter.key) ||
+          !["string", "number", "boolean"].includes(typeof b.filter.value))
+      )
+        fail();
     } else if (b.type === "text") {
       if (
         !text(b.text) ||
@@ -70,10 +132,24 @@ export function parseRuleSheet(value: unknown): RuleSheet {
     } else if (b.type === "resource") {
       if (
         !text(b.resourceId) ||
-        !["number", "bar", "both"].includes(String(b.display))
+        !["number", "bar", "both", "summary"].includes(String(b.display))
       )
         fail();
     } else if (b.type === "button") {
+      if (b.prompt !== undefined) {
+        if (
+          !object(b.prompt) ||
+          !text(b.prompt.fieldId) ||
+          !text(b.prompt.label) ||
+          (b.prompt.min !== undefined &&
+            (typeof b.prompt.min !== "number" ||
+              !Number.isFinite(b.prompt.min))) ||
+          (b.prompt.max !== undefined &&
+            (typeof b.prompt.max !== "number" ||
+              !Number.isFinite(b.prompt.max)))
+        )
+          fail();
+      }
       if (
         !Array.isArray(b.effects) ||
         b.effects.length > 20 ||
@@ -104,6 +180,7 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       )
         fail();
     } else if (b.type === "resources") {
+      if (b.hideEmpty !== undefined && typeof b.hideEmpty !== "boolean") fail();
       if (
         !Array.isArray(b.resourceIds) ||
         b.resourceIds.length > 200 ||
@@ -111,6 +188,12 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       )
         fail();
     } else {
+      if (
+        b.type === "fields" &&
+        b.multiline !== undefined &&
+        typeof b.multiline !== "boolean"
+      )
+        fail();
       if (
         !["fields", "attributes", "checks", "stats", "attacks"].includes(
           String(b.type),
@@ -211,10 +294,21 @@ export function validateSheetBindings(definition: PackageDefinition): string[] {
   };
   const ids = new Set<string>();
   field(definition.sheet.nameFieldId);
+  field(definition.sheet.summaryFieldId);
+  field(definition.sheet.portraitFieldId);
   for (const block of flattenSheetBlocks(definition.sheet.blocks)) {
     if (!block.id || ids.has(block.id))
       issues.push("Ficha: identificador de bloco vazio ou repetido.");
     ids.add(block.id);
+    if (
+      block.pageId &&
+      !definition.sheet.pages?.some((p) => p.id === block.pageId)
+    )
+      issues.push(`${block.title}: aba não encontrada.`);
+    if (block.type === "collection") {
+      issues.push(...validateCollectionBinding(block, definition));
+      continue;
+    }
     if (block.type === "container") continue;
     if (block.type === "text") {
       field(block.fieldId);
@@ -225,6 +319,11 @@ export function validateSheetBindings(definition: PackageDefinition): string[] {
       continue;
     }
     if (block.type === "button") {
+      if (block.prompt) {
+        field(block.prompt.fieldId, true, true);
+        if (!block.prompt.fieldId)
+          issues.push(`${block.title}: configure o campo da quantidade.`);
+      }
       for (const e of block.effects) {
         if (e.type === "roll") roll(e.rollId);
         else if (e.type === "resource") resource(e.resourceId);

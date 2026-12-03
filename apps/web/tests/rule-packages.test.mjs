@@ -27,6 +27,17 @@ import {
   moveSheetBlock,
   dropSheetBlock,
 } from "../src/features/rule-packages/sheetTree.ts";
+import {
+  getCollectionItems,
+  setTestCollectionItems,
+  newCollectionItem,
+} from "../src/features/rule-packages/collections.ts";
+import {
+  sheetPages,
+  addSheetPage,
+  reorderSheetPage,
+  removeSheetPage,
+} from "../src/features/rule-packages/sheetPages.ts";
 
 test("dragging reorders siblings and moves subtrees across containers without changing rules", () => {
   let d = createRulePackage("blank", "Author").draft;
@@ -141,7 +152,7 @@ test("canvas tools create working mechanics and exportable components from an em
   }
   assert.equal(original.fields.length, 0);
   assert.equal(original.sheet, undefined);
-  assert.equal(d.sheet.blocks.length, 10);
+  assert.equal(d.sheet.blocks.length, 12);
   assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
   const state = initialTestState(d);
   for (const roll of d.rolls)
@@ -297,7 +308,8 @@ test("5e example binds shared sheet components to six attributes, eighteen check
     6,
   );
   assert.equal(
-    d.sheet.blocks.find((b) => b.type === "checks").items.length,
+    flattenSheetBlocks(d.sheet.blocks).find((b) => b.type === "checks").items
+      .length,
     18,
   );
   assert.ok(
@@ -306,7 +318,8 @@ test("5e example binds shared sheet components to six attributes, eighteen check
     ),
   );
   assert.equal(
-    d.sheet.blocks.find((b) => b.type === "attacks").items.length,
+    flattenSheetBlocks(d.sheet.blocks).find((b) => b.type === "attacks").items
+      .length,
     2,
   );
   assert.deepEqual(
@@ -582,4 +595,149 @@ test("an invalid draft shape cannot overwrite a readable local collection", () =
   pack.draft.resources[0].maximum = Infinity;
   assert.throws(() => savePackages(storage, "alice", [pack]), /inválida/);
   assert.equal(saved, original);
+});
+
+test("complete 5e template exposes all character tabs and shares item and spell data across views", () => {
+  const d = fiveE();
+  assert.deepEqual(
+    sheetPages(d).map((p) => p.label),
+    [
+      "Ficha",
+      "Habilidades",
+      "Magias",
+      "Equipamento",
+      "Inventário",
+      "Raça",
+      "Perfil",
+      "Proficiências",
+      "Classe customizada",
+    ],
+  );
+  const blocks = flattenSheetBlocks(d.sheet.blocks);
+  const inventory = blocks.find((b) => b.id === "inventory_page");
+  const equipped = blocks.find((b) => b.id === "equipped_view");
+  assert.equal(inventory.collectionId, equipped.collectionId);
+  assert.equal(equipped.filter.key, "equipped");
+  assert.equal(
+    blocks.find((b) => b.id === "spells_page").collectionId,
+    blocks.find((b) => b.id === "spells_game").collectionId,
+  );
+  assert.equal(blocks.find((b) => b.id === "game_tools").layout, "tabs");
+  assert.deepEqual(validatePackage(d), []);
+  assert.deepEqual(importPackageFile(exportPackageFile(d)).draft, d);
+});
+
+test("collection edits are isolated from the template and survive other character operations", () => {
+  const d = fiveE(),
+    original = structuredClone(d);
+  const collection = d.collections.find((c) => c.id === "items_list");
+  const state = initialTestState(d);
+  const rows = structuredClone(getCollectionItems(collection.id, d, state));
+  rows.find((r) => r.id === "backpack").values.equipped = true;
+  rows.find((r) => r.id === "supplies").values.quantity = 3;
+  let next = setTestCollectionItems(collection.id, rows, d, state);
+  rows[0].values.quantity = 999;
+  assert.equal(
+    getCollectionItems(collection.id, d, next).find((r) => r.id === "backpack")
+      .values.equipped,
+    true,
+  );
+  assert.notEqual(
+    getCollectionItems(collection.id, d, next)[0].values.quantity,
+    999,
+  );
+  assert.equal(
+    getCollectionItems(collection.id, d, state).find((r) => r.id === "backpack")
+      .values.equipped,
+    false,
+  );
+  next = setTestField("con", 16, d, next);
+  const used = executeTestAction(
+    d.actions.find((a) => a.id === "conjurar_1"),
+    d,
+    next,
+  );
+  assert.equal(used.state.resources.slots_1, next.resources.slots_1 - 1);
+  assert.equal(
+    getCollectionItems(collection.id, d, used.state).find(
+      (r) => r.id === "supplies",
+    ).values.quantity,
+    3,
+  );
+  assert.deepEqual(d, original);
+});
+
+test("list records enforce column types and limits before changing entity state", () => {
+  const d = fiveE(),
+    state = initialTestState(d),
+    c = d.collections.find((c) => c.id === "items_list");
+  const row = newCollectionItem(c);
+  let next = setTestCollectionItems(
+    c.id,
+    [...getCollectionItems(c.id, d, state), row],
+    d,
+    state,
+  );
+  assert.equal(getCollectionItems(c.id, d, next).length, c.initial.length + 1);
+  const invalid = structuredClone(getCollectionItems(c.id, d, next));
+  invalid.at(-1).values.quantity = -1;
+  assert.throws(
+    () => setTestCollectionItems(c.id, invalid, d, next),
+    /incompatíveis/,
+  );
+  invalid.at(-1).values.quantity = "2";
+  assert.throws(
+    () => setTestCollectionItems(c.id, invalid, d, next),
+    /incompatíveis/,
+  );
+  assert.equal(getCollectionItems(c.id, d, next).at(-1).values.quantity, 1);
+  next = setTestCollectionItems(
+    c.id,
+    getCollectionItems(c.id, d, next).filter((r) => r.id !== row.id),
+    d,
+    next,
+  );
+  assert.equal(getCollectionItems(c.id, d, next).length, c.initial.length);
+});
+
+test("page ordering and removal preserve component ownership and content", () => {
+  let d = addCanvasComponent(
+    createRulePackage("blank", "Author").draft,
+    "text",
+  ).definition;
+  const firstId = d.sheet.blocks[0].id;
+  const added = addSheetPage(d, "Inventário");
+  d = added.definition;
+  const record = addCanvasComponent(d, "collection", undefined, added.pageId);
+  d = record.definition;
+  d = reorderSheetPage(d, added.pageId, -1);
+  assert.equal(sheetPages(d)[0].id, added.pageId);
+  assert.equal(findSheetBlock(d.sheet.blocks, firstId).pageId, "main");
+  d = removeSheetPage(d, added.pageId);
+  assert.equal(sheetPages(d)[0].id, "main");
+  assert.equal(findSheetBlock(d.sheet.blocks, record.blockId).pageId, "main");
+  assert.equal(d.sheet.blocks.length, 2);
+  assert.deepEqual(validatePackage(d), []);
+  assert.throws(() => removeSheetPage(d, "main"), /pelo menos/);
+});
+
+test("malformed collection definitions, missing actions and invalid tab metadata are rejected", () => {
+  const d = fiveE();
+  d.collections[0].initial[0].values.action = "does_not_exist";
+  assert.ok(
+    validatePackage(d).some((issue) => issue.includes("does_not_exist")),
+  );
+  d.collections[0].initial[0].values.marked = "yes";
+  assert.throws(() => importPackageFile(exportPackageFile(d)), /incompatíveis/);
+  const second = fiveE();
+  second.sheet.pages[1].id = second.sheet.pages[0].id;
+  assert.throws(
+    () => importPackageFile(exportPackageFile(second)),
+    /Composição/,
+  );
+  const third = fiveE();
+  findSheetBlock(third.sheet.blocks, "inventory_page").quantityKey = "name";
+  assert.ok(
+    validatePackage(third).some((issue) => issue.includes("incompatível")),
+  );
 });

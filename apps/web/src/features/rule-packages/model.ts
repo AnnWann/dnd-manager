@@ -49,6 +49,24 @@ export type RuleAdvance = {
   name: string;
   description: string;
 };
+export type RuleCollectionField = {
+  id: string;
+  label: string;
+  type: "text" | "longtext" | "number" | "boolean" | "action";
+  initial: string | number | boolean;
+  min?: number;
+  max?: number;
+};
+export type RuleCollectionItem = {
+  id: string;
+  values: Record<string, string | number | boolean>;
+};
+export type RuleCollection = {
+  id: string;
+  name: string;
+  fields: RuleCollectionField[];
+  initial: RuleCollectionItem[];
+};
 export type PackageDefinition = {
   name: string;
   description: string;
@@ -65,6 +83,7 @@ export type PackageDefinition = {
   content: RuleContent[];
   advances: RuleAdvance[];
   sheet?: RuleSheet;
+  collections?: RuleCollection[];
 };
 
 export type SheetBlockBase = {
@@ -73,12 +92,14 @@ export type SheetBlockBase = {
   width: "full" | "half" | "third" | "twoThirds";
   /** Blocks without a tab remain visible above the package-defined game tabs. */
   tab?: string;
+  pageId?: string;
   columns?: 1 | 2 | 3 | 4 | 6;
   tone?: "default" | "accent" | "muted";
   /** Width in twelfths of the containing grid; omitted uses the named width. */
   span?: number;
   /** Minimum height in pixels. Contents may grow beyond it. */
   minHeight?: number;
+  chrome?: "card" | "plain";
 };
 export type SheetAttribute = {
   id: string;
@@ -114,8 +135,23 @@ export type SheetAttack = {
 export type SheetBlock = SheetBlockBase &
   (
     | {
+        type: "collection";
+        collectionId: string;
+        view: "cards" | "inventory" | "table";
+        rowStyle?: "compact" | "divided";
+        titleKey: string;
+        detailKey?: string;
+        categoryKey?: string;
+        quantityKey?: string;
+        weightKey?: string;
+        toggleKey?: string;
+        toggleLabel?: string;
+        actionKey?: string;
+        filter?: { key: string; value: string | number | boolean };
+      }
+    | {
         type: "container";
-        layout: "group" | "section" | "carousel";
+        layout: "group" | "section" | "carousel" | "tabs";
         children: SheetBlock[];
       }
     | {
@@ -127,15 +163,17 @@ export type SheetBlock = SheetBlockBase &
     | {
         type: "resource";
         resourceId: string;
-        display: "number" | "bar" | "both";
+        display: "number" | "bar" | "both" | "summary";
       }
     | {
         type: "button";
         variant?: "primary" | "secondary" | "ghost";
         effects: SheetButtonEffect[];
+        prompt?: { fieldId: string; label: string; min?: number; max?: number };
       }
     | {
         type: "fields";
+        multiline?: boolean;
         items: { id: string; label: string; fieldId: string }[];
       }
     | { type: "attributes"; items: SheetAttribute[] }
@@ -158,7 +196,7 @@ export type SheetBlock = SheetBlockBase &
         absorbTemporary?: boolean;
       }
     | { type: "attacks"; items: SheetAttack[] }
-    | { type: "resources"; resourceIds: string[] }
+    | { type: "resources"; resourceIds: string[]; hideEmpty?: boolean }
   );
 export type SheetButtonEffect =
   | {
@@ -177,6 +215,22 @@ export type SheetButtonEffect =
 export type RuleSheet = {
   version: 1;
   nameFieldId?: string;
+  summaryFieldId?: string;
+  portraitFieldId?: string;
+  pages?: {
+    id: string;
+    label: string;
+    icon?:
+      | "sheet"
+      | "abilities"
+      | "spells"
+      | "equipment"
+      | "inventory"
+      | "profile"
+      | "nature"
+      | "checks"
+      | "settings";
+  }[];
   blocks: SheetBlock[];
 };
 export type PackageRelease = {
