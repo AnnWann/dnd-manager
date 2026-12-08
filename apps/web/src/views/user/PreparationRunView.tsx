@@ -5,7 +5,8 @@ import {Link,useParams,useLocation} from "react-router-dom"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {Select} from "../../components/ui/Select"
-import {PREPARATION_LABELS,preparationTargets,type PreparationEntry} from "../../shared/campaign/preparation"
+import {PREPARATION_LABELS,preparationTargets,tableRanges,type PreparationEntry} from "../../shared/campaign/preparation"
+import type {WorldState} from "../../shared/campaign/preparationWorld"
 import {BLOCK_STATUSES,type PreparationRun,type BlockStatus} from "../../shared/campaign/preparationRuns"
 import {DungeonRead} from "./PreparationDungeon"
 import {CalendarRead} from "./PreparationCalendar"
@@ -36,6 +37,9 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const [query,setQuery]=useState("")
  const [lookup,setLookup]=useState<string>()
  const [mapId,setMapId]=useState<string>()
+ const [tableQuery,setTableQuery]=useState("")
+ const [tableId,setTableId]=useState("")
+ const [worldTableIds,setWorldTableIds]=useState<string[]>([])
  const pinKey = "dnd-manager:prep-pins:" + campaignId
  const [pins,setPins]=useState(() => readPins(pinKey))
  const dialog=useRef<HTMLDialogElement>(null)
@@ -57,6 +61,16 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  async function operate(operation:Record<string,unknown>){if(!run||busy||run.status!=="ACTIVE")return false;setBusy(true);setError("");try{const r=await apiClient.patch<{run:PreparationRun}>(base+"/runs",{id:run.id,revision:run.revision,operation});setRun(r.data.run);return true}catch{setError("Operação não confirmada. Atualize a condução para verificar o estado antes de repetir.");return false}finally{setBusy(false)}}
  useEffect(()=>{
    let active=true
+   async function refreshWorldTables(){
+     if(document.hidden)return
+     try{
+       const {data}=await apiClient.get<{state?:WorldState}>(base+"/world")
+       if(active)setWorldTableIds(data.state?.rules.map(rule=>rule.tableId)??[])
+     }catch{/* Keep the last confirmed world configuration. */}
+   }
+   void refreshWorldTables()
+   const timer=window.setInterval(refreshWorldTables,20000)
+   window.addEventListener("focus",refreshWorldTables)
    function refreshCalendar(event:Event){
      if((event as CustomEvent<string>).detail!==campaignId)return
      void apiClient.get<{entries:PreparationEntry[]}>(base).then(response=>{
@@ -64,19 +78,25 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
      }).catch(()=>{if(active)setError("Atualize a condução para consultar o calendário.")})
    }
    window.addEventListener("preparation-calendar-updated",refreshCalendar)
-   return ()=>{active=false;window.removeEventListener("preparation-calendar-updated",refreshCalendar)}
+   return ()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",refreshWorldTables);window.removeEventListener("preparation-calendar-updated",refreshCalendar)}
  },[base,campaignId])
- const chosen=run?.snapshot.plan.blocks.find(b=>b.id===(run.status==="FINISHED"?localBlock:run.progress.activeBlockId))??run?.snapshot.plan.blocks[0]
+ const liveEntries=entries.filter(entry=>!entry.archived)
+ const tables=liveEntries.filter(entry=>entry.data.table)
+ const tableIds=new Set(tables.map(entry=>entry.id))
+ const blocks=run?.snapshot.plan.blocks??[]
+ const tableBlocks=blocks.filter(block=>block.kind==="table"&&block.referenceId&&tableIds.has(block.referenceId))
+ const shownScenes=blocks.filter(block=>!tableBlocks.includes(block))
+ const activeBlockId=run?.status==="FINISHED"?localBlock:run?.progress.activeBlockId
+ const chosen=shownScenes.find(block=>block.id===activeBlockId)??shownScenes[0]
  const reference=entries.find(e=>e.id===chosen?.referenceId&&!e.archived)
  const preview=entries.find(e=>e.id===lookup&&!e.archived)
- const liveEntries=entries.filter(entry=>!entry.archived)
  const linked=reference
    ? [...new Set([...reference.data.links,...(reference.data.relations??[]).map(relation=>relation.targetId),
        ...liveEntries.filter(entry=>entry.data.links.includes(reference.id)||entry.data.relations?.some(relation=>relation.targetId===reference.id)).map(entry=>entry.id)])]
        .filter(id=>id!==reference.id)
        .flatMap(id=>{const entry=liveEntries.find(candidate=>candidate.id===id);return entry?[entry]:[]})
    : []
- const pinned=pins.flatMap(id=>{const entry=liveEntries.find(candidate=>candidate.id===id);return entry?[entry]:[]})
+ const pinned=pins.flatMap(id=>{const entry=liveEntries.find(candidate=>candidate.id===id);return entry&&!entry.data.table?[entry]:[]})
  const plan=liveEntries.find(entry=>entry.id===run?.planId)
  const planTargets=new Set([
    reference?.id,
@@ -89,15 +109,28 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
    || entry.data.dungeon?.rooms.some(room=>planTargets.has(room.roomId)||room.references.some(id=>planTargets.has(id))))
  const activeMap=dungeons.find(entry=>entry.id===mapId)??relevantMaps[0]
  const contextual=[...(reference?[reference]:[]),...linked].filter(entry=>!pins.includes(entry.id)&&(
-   entry.id!==activeMap?.id&&(entry.data.table || entry.data.calendar || entry.data.plot || entry.data.dungeon || entry.data.encounter)
+   entry.id!==activeMap?.id&&(entry.data.calendar || entry.data.plot || entry.data.dungeon || entry.data.encounter)
  ))
  const matches=query.trim()?liveEntries.filter(entry=>entry.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,30):[]
- const shownScenes=run?.snapshot.plan.blocks??[]
+ const normalizeSearch=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim()
+ const manualTables=tables.filter(entry=>!worldTableIds.includes(entry.id))
+ const tableMatches=manualTables.filter(entry=>normalizeSearch(entry.title).includes(normalizeSearch(tableQuery)))
+ const pinnedTables=tableMatches.filter(entry=>pins.includes(entry.id))
+ const sessionTables=tableMatches.filter(entry=>!pins.includes(entry.id)&&planTargets.has(entry.id))
+ const otherTables=tableMatches.filter(entry=>!pins.includes(entry.id)&&!planTargets.has(entry.id))
+ const selectedTable=tableMatches.find(entry=>entry.id===tableId)
+   ??tableMatches.find(entry=>entry.id===tableBlocks.find(block=>block.id===activeBlockId)?.referenceId)
+   ??pinnedTables[0]??sessionTables[0]??otherTables[0]
+ const tableInstructions=tableBlocks.find(block=>block.referenceId===selectedTable?.id)?.body
+   ??plan?.data.sessionPlan?.blocks.find(block=>block.kind==="table"&&block.referenceId===selectedTable?.id)?.body
  const closed=run?.status==="FINISHED"
  const disabled=busy||closed
- const done=run?.snapshot.plan.blocks.filter(b=>["completed","skipped"].includes(run.progress.statuses[b.id])).length??0
+ const done=shownScenes.filter(block=>["completed","skipped"].includes(run?.progress.statuses[block.id]??"pending")).length
  const events=run?.progress.events??[]
  const recentRoll=[...events].reverse().find(event=>event.kind==="table")
+ function rollTable(id:string){
+   return operate({type:"rollTable",tableId:id,...(chosen?{blockId:chosen.id}:{})})
+ }
  function dungeonView(entry:PreparationEntry){
    return <DungeonRead key={entry.id} entry={entry} entries={entries} campaignId={campaignId} onNavigate={openRecord}
      disabled={disabled}
@@ -108,7 +141,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
          setEntries(response.data.entries)
        }catch{setError("Exploração registrada. Atualize a enciclopédia.")}
      }}
-     onRollTable={closed?undefined:tableId=>void operate({type:"rollTable",tableId,...(chosen?{blockId:chosen.id}:{})})}/>
+     onRollTable={closed?undefined:tableId=>void rollTable(tableId)}/>
  }
  const recordButton=(entry: PreparationEntry)=> <button key={entry.id} type="button" onClick={()=>openRecord(entry.id)}
    className="group flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-border bg-bg-subtle p-2.5 text-left hover:border-accentBorder">
@@ -125,6 +158,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
     <p className="mt-1 text-sm text-textMuted">{closed?"Condução encerrada":"Escudo do Mestre"}</p>
    </div>
    <div className="flex flex-wrap gap-2">
+    {run&&<a href="#preparation-run-tools" className={control}><Wrench size={16}/> Ferramentas</a>}
     <Link to={preparationPath+"?view=library"} className={control}><BookOpen size={16}/> Biblioteca</Link>
     <button type="button" disabled={busy} className={control} onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}><RefreshCw size={16}/> Atualizar</button>
    </div>
@@ -189,15 +223,33 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
      </form>}
     </main>
 
-    <aside className={panel+" order-3 grid content-start gap-4 xl:order-none"} aria-label="Ferramentas da sessão">
+    <aside id="preparation-run-tools" tabIndex={-1} className={panel+" order-3 grid scroll-mt-4 content-start gap-4 xl:order-none"} aria-label="Ferramentas da sessão">
      <h2 className="flex items-center gap-2 font-semibold text-textH"><Wrench size={18} className="text-accent"/> Ferramentas</h2>
      <Link to={sessionBase+"/initiative"} target="_blank" rel="noopener noreferrer" className={control+" justify-start border-accentBorder bg-accentBg text-accent"}><Swords size={16}/> Abrir iniciativa ↗</Link>
+     {manualTables.length>0&&<section aria-labelledby="preparation-run-tables" className="grid min-w-0 gap-2">
+      <h3 id="preparation-run-tables" className="flex items-center gap-2 text-sm font-semibold text-textH"><Dice5 size={16} className="text-accent"/> Tabelas</h3>
+      <label className="grid gap-1 text-xs text-textMuted">Buscar tabela
+       <input type="search" className="input-base w-full min-w-0" value={tableQuery} onChange={event=>setTableQuery(event.target.value)}/>
+      </label>
+      {selectedTable?<div className="grid min-w-0 gap-2">
+       <Select aria-label="Tabela para rolar" value={selectedTable.id} onChange={event=>setTableId(event.target.value)}>
+        {[{label:"Fixadas",entries:pinnedTables},{label:"Da sessão",entries:sessionTables},{label:"Da campanha",entries:otherTables}].filter(group=>group.entries.length>0).map(group=>
+         <optgroup key={group.label} label={group.label}>{group.entries.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}</optgroup>)}
+       </Select>
+       {tableInstructions&&<div className="text-xs text-textMuted"><MarkdownText text={tableInstructions}/></div>}
+       <div className="flex flex-wrap gap-2">
+        {!closed&&<button type="button" className={control+" border-accentBorder bg-accentBg text-accent"} disabled={disabled} onClick={()=>void rollTable(selectedTable.id)}><Dice5 size={15}/> Rolar</button>}
+        <button type="button" className={control} onClick={()=>openRecord(selectedTable.id)}>Consultar</button>
+        <button type="button" className={control} aria-label={pins.includes(selectedTable.id)?"Desafixar tabela":"Fixar tabela"} aria-pressed={pins.includes(selectedTable.id)} onClick={()=>togglePin(selectedTable.id)}><Pin size={15} className={pins.includes(selectedTable.id)?"text-accent":""}/></button>
+       </div>
+      </div>:<p className="text-xs text-textMuted">Nenhuma tabela encontrada.</p>}
+     </section>}
      {pinned.length>0&&<section className="grid gap-2">
       <h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Pin size={15} className="text-accent"/> Fixadas</h3>
       {pinned.map(recordButton)}
      </section>}
      {contextual.length>0&&<section className="grid gap-2"><h3 className="text-sm font-medium text-textH">Nesta cena</h3>{contextual.map(recordButton)}</section>}
-     {recentRoll&&<section className="grid gap-2 rounded-xl border border-border bg-bg-subtle p-3"><h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Dice5 size={16}/> Última rolagem</h3><MarkdownText text={recentRoll.text}/></section>}
+     {recentRoll&&<section aria-live="polite" className="grid gap-2 rounded-xl border border-border bg-bg-subtle p-3"><h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Dice5 size={16}/> Última rolagem</h3><MarkdownText text={recentRoll.text}/></section>}
      <div className="grid gap-1.5 border-t border-border pt-3">{[["Missões","missions"],["Inventário do grupo","party-inventory"],["Recompensas no chão","ground-inventory"]].map(([label,path])=><Link key={path} to={sessionBase+"/"+path} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1.5 text-sm text-textMuted hover:bg-bg-subtle hover:text-textH">{label} ↗</Link>)}</div>
     </aside>
    </div>
@@ -214,7 +266,14 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
        </header><WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&dungeonView(preview)} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}window.dispatchEvent(new CustomEvent("preparation-calendar-updated",{detail:campaignId}))}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
       <EncounterRead campaignId={campaignId} entry={preview} newTab/>
       <p className="text-xs text-textMuted">Para lançar no mapa e na iniciativa juntos, abra Compêndio → Encontros preparados na extensão Owlbear da sala vinculada.</p>
-     </>}{!closed&&preview.data.table&&<button disabled={disabled} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>void operate({type:"rollTable",tableId:preview.id,...(chosen?{blockId:chosen.id}:{})})}>Rolar tabela e registrar resultado</button>}</section>}
+     </>}{preview.data.table&&<section className="grid gap-2" aria-label="Resultados possíveis">
+      {!closed&&!worldTableIds.includes(preview.id)&&<button type="button" disabled={disabled} className={control+" justify-self-start bg-accentBg text-accent"} onClick={()=>void rollTable(preview.id)}>Rolar e registrar no diário</button>}
+      {tableRanges(preview.data.table).map(({row,start,end})=><details key={row.id} className="rounded-lg border border-border p-2">
+       <summary className="cursor-pointer break-words text-sm text-textH">{start===end?start:start+"–"+end} · {row.title}</summary>
+       <MarkdownText text={row.body}/>
+       {row.referenceId&&<button type="button" className="text-sm text-accent" onClick={()=>{if(row.referenceId)openRecord(row.referenceId)}}>Abrir referência</button>}
+      </details>)}
+     </section>}</section>}
 
    </dialog>
    <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Diário de acontecimentos</h3>{events.length===0&&<p className="text-xs text-textMuted">Nenhum acontecimento registrado.</p>}{[...events].reverse().map(event=><article key={event.id} className="rounded border border-border p-2"><p className="text-xs text-textMuted">{new Date(event.at).toLocaleString("pt-BR")} · {run.snapshot.plan.blocks.find(b=>b.id===event.blockId)?.title??"Geral"} · {event.kind==="status"?"Estado":event.kind==="table"?"Tabela":event.kind==="plot"?"Trama":event.kind==="calendar"?"Calendário":event.kind==="dungeon"?"Exploração":"Anotação"}</p><MarkdownText text={event.kind==="status"?labels[event.text as BlockStatus]??event.text:event.text}/></article>)}</section>
