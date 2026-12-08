@@ -1,6 +1,8 @@
+import type {CompendiumCreature} from "../../models/creatures/CompendiumCreature.js"
 import {parsePreparationInput,type PreparationInput} from "./preparation.js"
 export type ProposedChange={id:string;entryId?:string;baseRevision?:number;before?:PreparationInput;input:PreparationInput}
-export type PreparationProposal={id:string;title:string;description:string;agentName:string;status:"PENDING"|"APPROVED"|"PARTIAL"|"REJECTED";changes:ProposedChange[];approvedChangeIds:string[];publishedEntries:{changeId:string;entryId:string;revision:number}[];createdAt:string;reviewedAt?:string|null}
+export type CreatureProposalChange={id:string;creature:CompendiumCreature;beforeCreature?:CompendiumCreature;baseRevision:number}
+export type PreparationProposal={id:string;title:string;description:string;agentName:string;status:"PENDING"|"APPROVED"|"PARTIAL"|"REJECTED";changes:(ProposedChange|CreatureProposalChange)[];approvedChangeIds:string[];publishedEntries:{changeId:string;entryId:string;revision:number}[];createdAt:string;reviewedAt?:string|null}
 export function parseProposalChanges(raw:unknown):ProposedChange[]|null{
  if(!Array.isArray(raw)||raw.length<1||raw.length>30)return null
  const ids=new Set<string>(),targets=new Set<string>(),changes:ProposedChange[]=[]
