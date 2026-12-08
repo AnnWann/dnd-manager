@@ -1,5 +1,5 @@
-import { parseManualDiceExpression } from "../../shared/session-runtime/manualDiceExpression"
-import { evaluateSpellDamageDiceQuantity, evaluateSpellScaledNumber, getEffectiveSpellResolution } from "../magic/spells/spellResolution"
+import { parseManualDiceExpression } from "../../shared/session-runtime/manualDiceExpression.js"
+import { evaluateSpellDamageDiceQuantity, evaluateSpellScaledNumber, getEffectiveSpellResolution } from "../magic/spells/spellResolution.js"
 import type { Spell } from "../magic/spells/Spell"
 import type { CompendiumCreature, CreatureFeature } from "./CompendiumCreature"
 
