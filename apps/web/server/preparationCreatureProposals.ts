@@ -110,15 +110,47 @@ const imageFormats=[
  {extension:"webp",type:"image/webp",matches:(b:Buffer)=>b.toString("ascii",0,4)==="RIFF"&&b.toString("ascii",8,12)==="WEBP"},
 ]
 
-export async function uploadCreatureImage(campaignId:string,userId:string,filename:unknown,base64:unknown){
- await requireCreatureAccess(campaignId,userId)
- if(typeof filename!=="string"||!filename.trim()||filename.length>180||typeof base64!=="string"
-  ||base64.length>Math.ceil(2*1024*1024/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))invalid()
- const bytes=Buffer.from(base64,"base64")
- const format=imageFormats.find(value=>value.matches(bytes))
- if(!format||bytes.length>2*1024*1024||bytes.toString("base64")!==base64){
-  throw new ApiError(400,"INVALID_CREATURE_IMAGE","Envie PNG, JPEG ou WebP em base64, com até 2 MiB.")
+const inlineImageLimit=2*1024*1024
+const remoteImageLimit=10*1024*1024
+
+async function readCreatureImage(source:unknown):Promise<Buffer>{
+ const url=new URL(imageUrl(source))
+ // The Drive connector returns this signed file gateway URL for raw file reads.
+ if(!/^sdmntpr[a-z0-9]+\.oaiusercontent\.com$/.test(url.hostname)||url.port
+  ||!/^\/files\/[a-f0-9-]{36}\/raw$/.test(url.pathname)||!url.searchParams.has("sig"))invalid()
+ const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(15000)})
+ if(!response.ok||!response.body)throw new ApiError(400,"CREATURE_IMAGE_UNAVAILABLE","Não foi possível ler a imagem. Obtenha um novo link de download.")
+ const reader=response.body.getReader()
+ const chunks:Uint8Array[]=[]
+ let size=0
+ try{
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   size+=value.byteLength
+   if(size>remoteImageLimit)throw new ApiError(413,"CREATURE_IMAGE_TOO_LARGE","A imagem excede 10 MiB.")
+   chunks.push(value)
+  }
+ }finally{
+  await reader.cancel().catch(()=>undefined)
  }
+ return Buffer.concat(chunks,size)
+}
+
+export async function uploadCreatureImage(campaignId:string,userId:string,filename:unknown,base64:unknown,sourceUrl:unknown){
+ await requireCreatureAccess(campaignId,userId)
+ if(typeof filename!=="string"||!filename.trim()||filename.length>180
+  ||(base64===undefined)===(sourceUrl===undefined))invalid()
+ let bytes:Buffer
+ if(sourceUrl!==undefined){
+  bytes=await readCreatureImage(sourceUrl)
+ }else{
+  if(typeof base64!=="string"||base64.length>Math.ceil(inlineImageLimit/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))invalid()
+  bytes=Buffer.from(base64,"base64")
+  if(bytes.length>inlineImageLimit||bytes.toString("base64")!==base64)invalid()
+ }
+ const format=imageFormats.find(value=>value.matches(bytes))
+ if(!format)throw new ApiError(400,"INVALID_CREATURE_IMAGE","Envie uma imagem PNG, JPEG ou WebP.")
  const basename=filename.replace(/\.[^.]*$/,"").replace(/[^\w-]/g,"_")||"criatura"
  const blob=await put(`character-images/${crypto.randomUUID()}-${basename}.${format.extension}`,bytes,{
   access:"public",contentType:format.type,
