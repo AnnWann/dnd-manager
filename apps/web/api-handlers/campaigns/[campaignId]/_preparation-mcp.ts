@@ -1,3 +1,4 @@
+import {submitCreatureProposal,uploadCreatureImage} from "../../../server/preparationCreatureProposals.js"
 import {preparationOAuthEndpoints,preparationScopes} from "../../../server/preparationOAuth.js"
 import {searchPreparationCatalogue,getPreparationCatalogueEntry} from "../../../server/preparationCatalogue.js"
 import {listRuns,getRun} from "../../../server/preparationRuns.js"
@@ -21,7 +22,10 @@ const readTools=[
 {name:"search_preparation",description:"Search private campaign preparation records by title, body, tags or category. Returns up to 50 summaries.",inputSchema:schema({query:string,kind:{type:"string",enum:PREPARATION_KINDS}})},
 {name:"get_preparation",description:"Read one record including Markdown and references.",inputSchema:schema({id:string},["id"])},
 {name:"preparation_history",description:"Read version history for one preparation record.",inputSchema:schema({id:string},["id"])}]
+const uploadTool="upload_campaign_creature_image"
 const writeTools=[
+{name:"submit_creature_proposal",description:"Propose new or updated creatures for master approval. Get baseRevision from the published catalogue. Omit creatureId to create. Fields is a creature sheet or a patch; use an empty object and imageUrl to update only the portrait. Existing IDs and character control are preserved.",inputSchema:schema({title:string,description:string,baseRevision:{type:"integer",minimum:0},changes:{type:"array",minItems:1,maxItems:30,items:schema({id:string,creatureId:string,fields:{type:"object",additionalProperties:true},imageUrl:{type:"string",format:"uri"}},["id","fields"])}},["title","description","baseRevision","changes"])},
+{name:uploadTool,description:"Upload a PNG, JPEG or WebP image (up to 2 MiB) from base64 bytes to the public campaign media store. Returns the permanent imageUrl for a creature proposal. The returned URL is public; use only images meant for the compendium.",inputSchema:schema({filename:string,base64:string},["filename","base64"])},
 {name:"submit_preparation_proposal",description:"Submit up to 30 proposed creates or updates for master approval. No records are published. Updates require the current entryId and baseRevision; references must already exist in the campaign.",inputSchema:schema({title:string,description:string,changes:{type:"array",minItems:1,maxItems:30,items:schema({id:string,entryId:string,baseRevision:{type:"integer",minimum:1},input:inputSchema},["id","input"])}},["title","description","changes"])}]
 function rpc(id:unknown,result:unknown){return jsonResponse({jsonrpc:"2.0",id,result})}
 function fail(id:unknown,code:number,message:string){return jsonResponse({jsonrpc:"2.0",id,error:{code,message}})}
@@ -41,7 +45,7 @@ export async function POST(request:Request,context?:Context){
    }
    throw error
   })
-  const raw=await request.text();if(raw.length>150000)throw new ApiError(413,"REQUEST_TOO_LARGE","Requisição muito grande.")
+  const raw=await request.text();if(raw.length>2_800_000)throw new ApiError(413,"REQUEST_TOO_LARGE","Requisição muito grande.")
   let msg;try{msg=JSON.parse(raw)}catch{return fail(null,-32700,"Parse error")}
   if(!msg||Array.isArray(msg)||msg.jsonrpc!=="2.0"||typeof msg.method!=="string")return fail(null,-32600,"Invalid request")
   const id=msg.id??null
@@ -51,6 +55,7 @@ export async function POST(request:Request,context?:Context){
   if(msg.method==="tools/list")return rpc(id,{tools:[...readTools.map(tool=>({...tool,annotations:{readOnlyHint:true}})),...(agent.writeEnabled?writeTools.map(tool=>({...tool,annotations:{readOnlyHint:false,destructiveHint:false}})):[])]})
   if(msg.method!=="tools/call")return fail(id,-32601,"Method not found")
   const name=msg.params?.name;const args=msg.params?.arguments??{}
+  if(raw.length>150000&&name!==uploadTool)throw new ApiError(413,"REQUEST_TOO_LARGE","Requisição muito grande.")
   if(![...readTools,...(agent.writeEnabled?writeTools:[])].some(tool=>tool.name===name))return fail(id,-32602,"Tool unavailable")
   try{
    const userId=agent.createdById
@@ -64,6 +69,11 @@ export async function POST(request:Request,context?:Context){
    if(name==="get_preparation"){const entries=await listPreparation(campaignId,userId);const entry=entries.find(e=>e.id===args.id);return rpc(id,content(entry??{error:"Registro não encontrado."},!entry))}
    if(name==="preparation_history"){if(typeof args.id!=="string")return rpc(id,content({error:"ID inválido."},true));return rpc(id,content(await preparationHistory(campaignId,userId,args.id)))}
    if(name==="list_my_proposals"){const proposals=await listPreparationProposals(campaignId,userId,agent.id);return rpc(id,content(proposals.map(({id,title,status,createdAt,approvedChangeIds,publishedEntries})=>({id,title,status,createdAt,approvedChangeIds,publishedEntries}))))}
+   if(name===uploadTool)return rpc(id,content(await uploadCreatureImage(campaignId,userId,args.filename,args.base64)))
+   if(name==="submit_creature_proposal"){
+    const proposal=await submitCreatureProposal(campaignId,userId,agent,args.title,args.description,args.baseRevision,args.changes)
+    return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status}))
+   }
    if(name==="submit_preparation_proposal"){const proposal=await submitPreparationProposal(campaignId,userId,agent,args.title,args.description,args.changes);return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status}))}
    return fail(id,-32602,"Tool unavailable")
   }catch(error){return rpc(id,content({error:error instanceof ApiError?error.message:"Falha na operação."},true))}
