@@ -1,3 +1,5 @@
+import { useInitiativeSession } from "../../hooks/useInitiativeSession"
+import { advanceInitiativeTurn, initiativeEntryDisplayName, startInitiativeCombat } from "../../models/initiative/Initiative"
 import { CampaignClock } from "../../features/session/CampaignClock"
 import { ArrowLeft, BookOpen, ChevronRight, Compass, Dice5, FileText, MapPin, Pin, RefreshCw, ScrollText, Swords, Wrench, X } from "lucide-react"
 import {useEffect,useRef,useState} from "react"
@@ -32,11 +34,16 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const base="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
  const [run,setRun]=useState<PreparationRun>()
  const [entries,setEntries]=useState<PreparationEntry[]>([])
- const [note,setNote]=useState("")
+ const [notes,setNotes]=useState<Record<string,string>>({})
  const [summary,setSummary]=useState("")
  const [query,setQuery]=useState("")
  const [lookup,setLookup]=useState<string>()
  const [mapId,setMapId]=useState<string>()
+ const [tool,setTool]=useState<"map"|"notes"|"references"|"initiative">("map")
+ const [exploring,setExploring]=useState(false)
+ const [roomTarget,setRoomTarget]=useState<HTMLDivElement|null>(null)
+ const [roomNavigation,setRoomNavigation]=useState<HTMLDivElement|null>(null)
+ const inSession=location.pathname.startsWith("/session/")
  const [tableQuery,setTableQuery]=useState("")
  const [tableId,setTableId]=useState("")
  const [worldTableIds,setWorldTableIds]=useState<string[]>([])
@@ -88,6 +95,9 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const shownScenes=blocks.filter(block=>!tableBlocks.includes(block))
  const activeBlockId=run?.status==="FINISHED"?localBlock:run?.progress.activeBlockId
  const chosen=shownScenes.find(block=>block.id===activeBlockId)??shownScenes[0]
+ const noteKey=chosen?.id??""
+ const note=notes[noteKey]??""
+ const setNote=(text:string)=>setNotes(current=>({...current,[noteKey]:text}))
  const reference=entries.find(e=>e.id===chosen?.referenceId&&!e.archived)
  const preview=entries.find(e=>e.id===lookup&&!e.archived)
  const linked=reference
@@ -131,9 +141,10 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  function rollTable(id:string){
    return operate({type:"rollTable",tableId:id,...(chosen?{blockId:chosen.id}:{})})
  }
- function dungeonView(entry:PreparationEntry){
+ function dungeonView(entry:PreparationEntry,shield=false){
    return <DungeonRead key={entry.id} entry={entry} entries={entries} campaignId={campaignId} onNavigate={openRecord}
      disabled={disabled}
+     roomPanel={shield?{target:roomTarget,navigation:roomNavigation,onOpen:()=>setExploring(true)}:undefined}
      onProgress={closed?undefined:async change=>{
        if(!await operate({type:"dungeonProgress",entryId:entry.id,entryRevision:entry.revision,...change,...(chosen?{blockId:chosen.id}:{})}))return
        try{
@@ -150,7 +161,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
    <ChevronRight size={15} className="shrink-0 text-textMuted" aria-hidden="true"/>
  </button>
 
- return <div className="mx-auto grid w-full min-w-0 max-w-[1600px] gap-5 pb-6">
+ return <div className="mx-auto grid w-full min-w-0 max-w-[1800px] gap-5 pb-6" data-preparation-shield>
   <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
    <div className="min-w-0">
     <Link to={preparationPath} className="inline-flex items-center gap-1.5 text-sm text-accent"><ArrowLeft size={15}/> Central do Mestre</Link>
@@ -158,7 +169,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
     <p className="mt-1 text-sm text-textMuted">{closed?"Condução encerrada":"Escudo do Mestre"}</p>
    </div>
    <div className="flex flex-wrap gap-2">
-    {run&&<a href="#preparation-run-tools" className={control}><Wrench size={16}/> Ferramentas</a>}
+    {run&&<a href="#preparation-run-tools" className={control+" border-accentBorder bg-accentBg text-accent"} onClick={()=>setTool("initiative")}><Swords size={16}/> Abrir iniciativa</a>}
     <Link to={preparationPath+"?view=library"} className={control}><BookOpen size={16}/> Biblioteca</Link>
     <button type="button" disabled={busy} className={control} onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}><RefreshCw size={16}/> Atualizar</button>
    </div>
@@ -167,9 +178,72 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
   {error&&<p role="alert" className="rounded-xl border border-border bg-bg-subtle p-3 text-sm text-danger">{error}</p>}
   {!run&&busy&&<p role="status" className="text-sm text-textMuted">Carregando condução…</p>}
   {run&&<>
-   <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(220px,250px)] xl:grid-cols-[minmax(200px,245px)_minmax(0,1fr)_minmax(210px,255px)]">
-    <aside className={panel+" order-2 grid gap-4 xl:order-none"} aria-label="Mapa da cena">
-     <h2 className="flex items-center gap-2 font-semibold text-textH"><Compass size={18} className="text-accent"/> Mapa da cena</h2>
+   <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(155px,210px)_minmax(0,1fr)] lg:grid-cols-[minmax(155px,1fr)_minmax(0,3fr)_minmax(225px,1.45fr)]">
+    <aside className={panel+" grid gap-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"} aria-label="Navegação da sessão">
+     {shownScenes.length>0&&<nav className="grid gap-3" aria-label="Cenas do roteiro">
+      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold text-textH"><ScrollText size={17} className="text-accent"/> Roteiro</h2><span className="text-xs text-textMuted">{done}/{shownScenes.length} tratados</span></div>
+      <div className="grid gap-2">
+       {shownScenes.map(block=><button type="button" key={block.id} disabled={busy} aria-pressed={chosen?.id===block.id}
+        className={`min-w-0 rounded-xl border p-3 text-left ${chosen?.id===block.id?"border-accentBorder bg-accentBg":"border-border bg-bg-subtle hover:border-accentBorder"}`}
+        onClick={()=>{setExploring(false);if(closed)setLocalBlock(block.id);else if(chosen?.id!==block.id)void operate({type:"select",blockId:block.id})}}>
+        <strong className="block max-w-52 break-words text-sm text-textH">{block.title}</strong>
+        <span className="text-xs text-textMuted">{labels[run.progress.statuses[block.id]??"pending"]}{block.optional?" · Opcional":""}</span>
+       </button>)}
+      </div>
+     </nav>}
+     <div ref={setRoomNavigation} hidden={!activeMap}/>
+    </aside>
+
+    <section className={panel+" order-first grid content-start gap-4 md:order-none"} aria-label="Cena em jogo">
+     {chosen&&(!exploring||!activeMap)&&<section aria-labelledby="current-scene" className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+       <p className="flex items-center gap-2 text-sm font-medium text-accent"><MapPin size={15}/> {closed?"Cena consultada":"Cena em foco"}</p>
+       <Select aria-label="Estado do bloco" disabled={disabled} value={run.progress.statuses[chosen.id]??"pending"} onChange={e=>void operate({type:"status",blockId:chosen.id,status:e.target.value})}>{BLOCK_STATUSES.map(status=><option key={status} value={status}>{labels[status]}</option>)}</Select>
+      </div>
+      <h2 id="current-scene" className="break-words text-2xl font-semibold tracking-tight text-textH sm:text-3xl">{chosen.title}</h2>
+      <MarkdownText text={chosen.body}/>
+      {reference&&<button type="button" className={control+" justify-self-start"} onClick={()=>openRecord(reference.id)}><FileText size={16}/> Abrir referência</button>}
+     </section>}
+     {exploring&&activeMap&&<div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="flex items-center gap-2 text-sm font-medium text-accent"><Compass size={16}/> {activeMap.title}</p>
+      {chosen&&<button type="button" className={control} onClick={()=>setExploring(false)}>Voltar ao roteiro</button>}
+     </div>}
+     <div ref={setRoomTarget} hidden={!exploring||!activeMap}/>
+    </section>
+
+    <aside id="preparation-run-tools" tabIndex={-1} className={panel+" grid scroll-mt-4 content-start gap-4 md:col-span-2 lg:sticky lg:top-4 lg:col-span-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"} aria-label="Ferramentas da sessão">
+     <h2 className="flex items-center gap-2 font-semibold text-textH"><Wrench size={18} className="text-accent"/> Ferramentas</h2>
+     <div className="grid grid-cols-2 gap-2">
+      {([["map","Mapa"],["notes","Notas"],["references","Referências"],["initiative","Iniciativa"]] as const).map(([id,label])=>
+       <button key={id} type="button" aria-pressed={tool===id} className={control+(tool===id?" border-accentBorder bg-accentBg text-accent":"")} onClick={()=>setTool(id)}>{label}</button>)}
+     </div>
+     <div hidden={tool!=="map"}>
+     {dungeons.length>0?<section aria-labelledby="session-dungeon-map" className="grid min-w-0 gap-2">
+      <h2 id="session-dungeon-map" className="flex items-center gap-2 font-semibold text-textH"><Compass size={17} className="text-accent" aria-hidden="true"/> Mapa da dungeon</h2>
+      {(dungeons.length>1||!activeMap)&&<Select aria-label="Dungeon" value={activeMap?.id??""} onChange={event=>setMapId(event.target.value)}>
+       {!activeMap&&<option value="">Selecionar dungeon</option>}
+       {dungeons.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
+      </Select>}
+      {activeMap&&dungeonView(activeMap,true)}
+     </section>:<p className="text-sm text-textMuted">Nenhuma dungeon disponível nesta campanha.</p>}
+     </div>
+     {tool==="notes"&&<section className="grid gap-3" aria-label="Notas da sessão">
+      <p className="text-sm text-textMuted">{chosen?.title??"Notas gerais"}</p>
+     {!closed&&<form className="grid gap-2 border-t border-border pt-4" onSubmit={async event=>{event.preventDefault();if(note.trim()&&await operate({type:"note",text:note,...(chosen?{blockId:chosen.id}:{})}))setNote("")}}>
+      <label htmlFor="preparation-quick-note" className="text-sm font-medium text-textH">Nota rápida</label>
+      <div className="flex flex-wrap items-end gap-2">
+       <textarea id="preparation-quick-note" className="input-base w-full min-w-0 resize-y" rows={2} maxLength={10000} disabled={busy} value={note} onChange={event=>setNote(event.target.value)}/>
+       <button type="submit" disabled={disabled||!note.trim()} className={control+" border-accentBorder bg-accentBg text-accent"}>Registrar no diário</button>
+      </div>
+     </form>}
+      {[...events].reverse().filter(event=>event.kind==="note"&&event.blockId===chosen?.id).map(event=>
+       <article key={event.id} className="rounded-lg border border-border p-2"><MarkdownText text={event.text}/></article>)}
+     </section>}
+     {tool==="initiative"&&<section className="grid gap-3" aria-label="Iniciativa da sessão">
+      {inSession&&<ShieldInitiative/>}
+      <Link to={sessionBase+"/initiative"} target="_blank" rel="noopener noreferrer" className={control}>Iniciativa completa ↗</Link>
+     </section>}
+     {tool==="references"&&<section className="grid gap-3" aria-label="Referências e tabelas">
      <div className="grid gap-0 rounded-xl border border-border bg-bg-subtle p-3" style={{backgroundImage:"radial-gradient(circle, currentColor 0.6px, transparent 0.7px)",backgroundSize:"18px 18px",color:"var(--color-border)"}}>
       {reference ? <button type="button" className="flex items-center gap-2 rounded-xl border border-accentBorder bg-bg px-3 py-2 text-left text-sm font-semibold text-accent" onClick={()=>openRecord(reference.id)}><MapPin size={17} className="shrink-0"/><span className="break-words">{reference.title}</span></button>
        : <p className="rounded-xl border border-border bg-bg p-2.5 text-sm text-textH">{chosen?.title??"Cena sem referência"}</p>}
@@ -183,49 +257,6 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
       {matches.map(recordButton)}
       {query.trim()&&!matches.length&&<p className="text-xs text-textMuted">Nenhum registro encontrado.</p>}
      </div>
-    </aside>
-
-    <main className={panel+" order-1 grid content-start gap-5 lg:row-span-2 xl:order-none xl:row-span-1"}>
-     {chosen&&<section aria-labelledby="current-scene" className="grid gap-3 rounded-xl border border-accentBorder bg-accentBg p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-       <p className="flex items-center gap-2 text-sm font-medium text-accent"><MapPin size={15}/> {closed?"Cena consultada":"Cena em foco"}</p>
-       <Select aria-label="Estado do bloco" disabled={disabled} value={run.progress.statuses[chosen.id]??"pending"} onChange={e=>void operate({type:"status",blockId:chosen.id,status:e.target.value})}>{BLOCK_STATUSES.map(status=><option key={status} value={status}>{labels[status]}</option>)}</Select>
-      </div>
-      <h2 id="current-scene" className="break-words text-2xl font-semibold tracking-tight text-textH sm:text-3xl">{chosen.title}</h2>
-      <MarkdownText text={chosen.body}/>
-      {reference&&<button type="button" className={control+" justify-self-start"} onClick={()=>openRecord(reference.id)}><FileText size={16}/> Abrir referência</button>}
-     </section>}
-     {shownScenes.length>0&&<nav className="grid gap-3" aria-label="Cenas do roteiro">
-      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold text-textH"><ScrollText size={17} className="text-accent"/> Roteiro</h2><span className="text-xs text-textMuted">{done}/{shownScenes.length} tratados</span></div>
-      <div className="flex snap-x gap-2 overflow-x-auto pb-2">
-       {shownScenes.map(block=><button type="button" key={block.id} disabled={busy} aria-pressed={chosen?.id===block.id}
-        className={`min-w-36 shrink-0 snap-start rounded-xl border p-3 text-left ${chosen?.id===block.id?"border-accentBorder bg-accentBg":"border-border bg-bg-subtle hover:border-accentBorder"}`}
-        onClick={()=>{if(closed)setLocalBlock(block.id);else if(chosen?.id!==block.id)void operate({type:"select",blockId:block.id})}}>
-        <strong className="block max-w-52 break-words text-sm text-textH">{block.title}</strong>
-        <span className="text-xs text-textMuted">{labels[run.progress.statuses[block.id]??"pending"]}{block.optional?" · Opcional":""}</span>
-       </button>)}
-      </div>
-     </nav>}
-     {dungeons.length>0&&<section aria-labelledby="session-dungeon-map" className="grid min-w-0 gap-2">
-      <h2 id="session-dungeon-map" className="flex items-center gap-2 font-semibold text-textH"><Compass size={17} className="text-accent" aria-hidden="true"/> Mapa da dungeon</h2>
-      {(dungeons.length>1||!activeMap)&&<Select aria-label="Dungeon" value={activeMap?.id??""} onChange={event=>setMapId(event.target.value)}>
-       {!activeMap&&<option value="">Selecionar dungeon</option>}
-       {dungeons.map(entry=><option key={entry.id} value={entry.id}>{entry.title}</option>)}
-      </Select>}
-      {activeMap&&dungeonView(activeMap)}
-     </section>}
-     {!closed&&<form className="grid gap-2 border-t border-border pt-4" onSubmit={async event=>{event.preventDefault();if(note.trim()&&await operate({type:"note",text:note,...(chosen?{blockId:chosen.id}:{})}))setNote("")}}>
-      <label htmlFor="preparation-quick-note" className="text-sm font-medium text-textH">Nota rápida</label>
-      <div className="flex flex-wrap items-end gap-2">
-       <textarea id="preparation-quick-note" className="input-base min-w-40 flex-1 resize-y" rows={2} maxLength={10000} disabled={busy} value={note} onChange={event=>setNote(event.target.value)}/>
-       <button type="submit" disabled={disabled||!note.trim()} className={control+" border-accentBorder bg-accentBg text-accent"}>Registrar no diário</button>
-      </div>
-     </form>}
-    </main>
-
-    <aside id="preparation-run-tools" tabIndex={-1} className={panel+" order-3 grid scroll-mt-4 content-start gap-4 xl:order-none"} aria-label="Ferramentas da sessão">
-     <h2 className="flex items-center gap-2 font-semibold text-textH"><Wrench size={18} className="text-accent"/> Ferramentas</h2>
-     <Link to={sessionBase+"/initiative"} target="_blank" rel="noopener noreferrer" className={control+" justify-start border-accentBorder bg-accentBg text-accent"}><Swords size={16}/> Abrir iniciativa ↗</Link>
      {manualTables.length>0&&<section aria-labelledby="preparation-run-tables" className="grid min-w-0 gap-2">
       <h3 id="preparation-run-tables" className="flex items-center gap-2 text-sm font-semibold text-textH"><Dice5 size={16} className="text-accent"/> Tabelas</h3>
       <label className="grid gap-1 text-xs text-textMuted">Buscar tabela
@@ -251,6 +282,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
      {contextual.length>0&&<section className="grid gap-2"><h3 className="text-sm font-medium text-textH">Nesta cena</h3>{contextual.map(recordButton)}</section>}
      {recentRoll&&<section aria-live="polite" className="grid gap-2 rounded-xl border border-border bg-bg-subtle p-3"><h3 className="flex items-center gap-2 text-sm font-medium text-textH"><Dice5 size={16}/> Última rolagem</h3><MarkdownText text={recentRoll.text}/></section>}
      <div className="grid gap-1.5 border-t border-border pt-3">{[["Missões","missions"],["Inventário do grupo","party-inventory"],["Recompensas no chão","ground-inventory"]].map(([label,path])=><Link key={path} to={sessionBase+"/"+path} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1.5 text-sm text-textMuted hover:bg-bg-subtle hover:text-textH">{label} ↗</Link>)}</div>
+     </section>}
     </aside>
    </div>
    <dialog ref={dialog} onClose={()=>setLookup(undefined)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close()}}
@@ -277,7 +309,27 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
 
    </dialog>
    <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Diário de acontecimentos</h3>{events.length===0&&<p className="text-xs text-textMuted">Nenhum acontecimento registrado.</p>}{[...events].reverse().map(event=><article key={event.id} className="rounded border border-border p-2"><p className="text-xs text-textMuted">{new Date(event.at).toLocaleString("pt-BR")} · {run.snapshot.plan.blocks.find(b=>b.id===event.blockId)?.title??"Geral"} · {event.kind==="status"?"Estado":event.kind==="table"?"Tabela":event.kind==="plot"?"Trama":event.kind==="calendar"?"Calendário":event.kind==="dungeon"?"Exploração":"Anotação"}</p><MarkdownText text={event.kind==="status"?labels[event.text as BlockStatus]??event.text:event.text}/></article>)}</section>
-   <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Resumo do que aconteceu</h3>{closed?<MarkdownText text={run.progress.summary}/>:<><textarea className="input-base" rows={5} maxLength={30000} value={summary} onChange={e=>setSummary(e.target.value)}/><div className="flex flex-wrap justify-end gap-2"><button disabled={disabled||summary===run.progress.summary} className="rounded border border-border p-2 text-xs" onClick={()=>void operate({type:"summary",text:summary})}>Salvar resumo</button><button disabled={disabled||summary!==run.progress.summary||!!note.trim()} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>{if(window.confirm("Encerrar este registro de condução? O combate e a sessão mecânica não serão alterados."))void operate({type:"finish"})}}>Encerrar condução</button></div></>}</section>
+   <section className="grid gap-2 rounded-lg border border-border p-3"><h3 className="font-semibold">Resumo do que aconteceu</h3>{closed?<MarkdownText text={run.progress.summary}/>:<><textarea className="input-base" rows={5} maxLength={30000} value={summary} onChange={e=>setSummary(e.target.value)}/><div className="flex flex-wrap justify-end gap-2"><button disabled={disabled||summary===run.progress.summary} className="rounded border border-border p-2 text-xs" onClick={()=>void operate({type:"summary",text:summary})}>Salvar resumo</button><button disabled={disabled||summary!==run.progress.summary||Object.values(notes).some(draft=>draft.trim())} className="rounded bg-accentBg p-2 text-xs text-accent" onClick={()=>{if(window.confirm("Encerrar este registro de condução? O combate e a sessão mecânica não serão alterados."))void operate({type:"finish"})}}>Encerrar condução</button></div></>}</section>
   </>}
  </div>
+}
+
+
+function ShieldInitiative(){
+ const {session,updateSession,hydrated,readOnly}=useInitiativeSession()
+ if(!hydrated)return <p role="status" className="text-sm text-textMuted">Carregando iniciativa…</p>
+ if(!session.entries.length)return <p className="text-sm text-textMuted">Adicione combatentes na iniciativa completa.</p>
+ return <>
+  <ol className="grid gap-1">
+   {session.entries.map(entry=><li key={entry.id} aria-current={entry.id===session.activeEntryId?"step":undefined}
+    className={"flex justify-between gap-2 rounded-lg px-2 py-1 text-sm "+(entry.id===session.activeEntryId?"bg-accentBg text-accent":"text-text")}>
+    <span className="min-w-0 break-words">{initiativeEntryDisplayName(entry,"master")}</span>
+    <strong>{entry.initiative}</strong>
+   </li>)}
+  </ol>
+  {!readOnly&&<button type="button" className={control+" border-accentBorder bg-accentBg text-accent"}
+   onClick={()=>updateSession(session.started?advanceInitiativeTurn:startInitiativeCombat)}>
+   {session.started?"Próximo turno":"Iniciar combate"}
+  </button>}
+ </>
 }
