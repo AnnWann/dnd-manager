@@ -1,4 +1,4 @@
-import { parseManualDiceExpression } from "../../shared/session-runtime/manualDiceExpression"
+import { parseManualDiceExpression } from "../../shared/session-runtime/manualDiceExpression.js"
 import type { Itemmable } from "../items/item"
 
 export type CreatureDropGroup = {
