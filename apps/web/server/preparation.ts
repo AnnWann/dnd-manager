@@ -2,6 +2,7 @@ import {worldNeighbors} from "../src/shared/campaign/preparationWorld.js"
 import type { Prisma } from "../generated/prisma/client.js"
 import { prisma } from "./prisma.js"
 import { ApiError } from "./api.js"
+import { readPublishedCreation } from "../api-handlers/campaigns/[campaignId]/_creation.js"
 import { randomInt } from "node:crypto"
 import { parsePreparationInput, preparationTargets, selectTableRow, type TableRollResult } from "../src/shared/campaign/preparation.js"
 export async function requirePreparationAccess(campaignId:string,userId:string){
@@ -16,6 +17,12 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
  await requirePreparationAccess(campaignId,userId)
  const input=parsePreparationInput(raw)
  if(!input)throw new ApiError(400,"INVALID_PREPARATION","Conteúdo inválido.")
+ if(input.data.creatureId){
+  const previous=id?await prisma.campaignPreparationEntry.findFirst({where:{id,campaignId,revision}}):null
+  if(parsePreparationInput(previous)?.data.creatureId!==input.data.creatureId){
+   await validatePreparationCreatureLinks(campaignId,userId,[input.data.creatureId])
+  }
+ }
  return prisma.$transaction(tx=>savePreparationInTransaction(tx,campaignId,userId,input,id,revision))
 }
 function locationParent(data:Prisma.JsonValue):string|undefined{
@@ -135,4 +142,11 @@ export async function rollPreparationTableInTransaction(tx:Prisma.TransactionCli
   return result
  }
  return roll(id,new Set())
+}
+
+export async function validatePreparationCreatureLinks(campaignId:string,userId:string,ids:string[]){
+ if(!ids.length)return
+ const {data}=await readPublishedCreation(campaignId,userId)
+ const publishedIds=new Set(data.creatureCompendium.map(creature=>creature.id))
+ if(ids.some(id=>!publishedIds.has(id)))throw new ApiError(400,"INVALID_NPC_CREATURE","Selecione uma ficha do compêndio publicado desta campanha.")
 }
