@@ -7,6 +7,9 @@ import { PreparationRunLauncher } from "./PreparationRunLauncher"
 import { PreparationTableEditor, PreparationTableRead } from "./PreparationTable"
 import { SessionPlanEditor, SessionPlanRead } from "./PreparationSessionPlan"
 import { EncounterEditor, EncounterRead } from "./PreparationEncounter"
+import { usePreparationCreatureCatalogue } from "./usePreparationCreatureCatalogue"
+import { CreatureQuickSheet, quickSheetFromCompendiumCreature } from "../../features/creatures/CreatureQuickSheet"
+import { Modal } from "../../components/ui/Modal"
 import { Select } from "../../components/ui/Select"
 import { WorldFieldsEditor, WorldFieldsRead } from "./PreparationWorldFields"
 import { PreparationProposals } from "./PreparationProposals"
@@ -145,11 +148,12 @@ function Workspace({campaignId}:{campaignId:string}){
    return <div key={entry.id} className="grid min-w-0 gap-1">
      <div className="flex min-w-0 items-center gap-1">
        {sublocations.length > 0 && <button type="button" aria-expanded={expanded}
-         aria-label={(expanded ? "Recolher " : "Expandir ") + entry.title}
-         className="grid h-9 w-8 shrink-0 place-items-center rounded-lg text-textMuted hover:bg-bg-subtle"
+         aria-label={(expanded ? "Recolher sublocais de " : "Expandir sublocais de ") + entry.title}
+         title={expanded ? "Recolher sublocais" : "Expandir sublocais"}
+         className="grid h-9 w-8 shrink-0 place-items-center rounded-lg border border-border text-textH hover:bg-bg-subtle"
          onClick={() => setCollapsed(old => {
            const next = new Set(old)
-           if (expanded) next.delete(entry.id)
+           if (next.has(entry.id)) next.delete(entry.id)
            else next.add(entry.id)
            return next
          })}><ChevronRight size={16} className={expanded ? "rotate-90" : ""} /></button>}
@@ -315,7 +319,9 @@ function Workspace({campaignId}:{campaignId:string}){
            <h2 className="text-xl font-semibold tracking-tight text-textH">{selected ? "Editar registro" : "Novo registro"}</h2>
            <button type="button" className={secondary} disabled={saving} aria-label="Cancelar edição" onClick={() => { setDraft(undefined); if (!selected) setMobileDetail(false) }}><X size={17} /></button>
          </div>
-         <label className="grid gap-1 text-sm">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},parentLocationId:undefined,encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base min-h-12 text-lg font-medium" aria-label="Título" placeholder="Título do registro" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
+         <label className="grid gap-1 text-sm">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},creatureId:undefined,parentLocationId:undefined,encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base min-h-12 text-lg font-medium" aria-label="Título" placeholder="Título do registro" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
+         {draft.kind==="npc"&&<NpcCreaturePicker campaignId={campaignId} title={draft.title}
+           value={draft.data.creatureId} onChange={creatureId=>setDraft({...draft,data:{...draft.data,creatureId}})}/>}
          {draft.kind==="location"&&<label className="grid gap-1 text-sm">Dentro de
            <Select value={draft.data.parentLocationId??""} onChange={event=>setDraft({...draft,data:{...draft.data,parentLocationId:event.target.value||undefined}})}>
              <option value="">Nenhum local superior</option>
@@ -338,6 +344,7 @@ function Workspace({campaignId}:{campaignId:string}){
            <button type="button" className={secondary} disabled={saving||loading} onClick={()=>void changeArchive(current)}><Archive size={15} /> {current.archived?"Restaurar":"Arquivar"}</button>
          </div>
        </div>
+       {current.kind==="npc"&&current.data.creatureId&&<NpcCreatureRead key={current.id} campaignId={campaignId} creatureId={current.data.creatureId}/>}
        {currentPath.length>0&&<nav aria-label="Locais superiores" className="flex flex-wrap items-center gap-2 text-sm">
          {currentPath.map(location=><span key={location.id} className="inline-flex items-center gap-2">
            <button type="button" className="text-accent hover:underline" onClick={()=>navigate(location.id)}>{location.title}</button>
@@ -368,4 +375,45 @@ function Workspace({campaignId}:{campaignId:string}){
      <PreparationProposals campaignId={campaignId} onPublished={() => void reload()} />
    </section>
  </div>
+}
+
+
+function NpcCreaturePicker({campaignId,title,value,onChange}:{
+ campaignId:string;title:string;value?:string;onChange:(id?:string)=>void
+}){
+ const {creatures,error}=usePreparationCreatureCatalogue(campaignId)
+ const [query,setQuery]=useState("")
+ const current=creatures.find(creature=>creature.id===value)
+ const exact=creatures.filter(creature=>creature.name.trim().toLowerCase()===title.trim().toLowerCase())
+ const suggestion=exact.length===1&&exact[0].id!==value?exact[0]:undefined
+ const options=creatures.filter(creature=>creature.id===value||creature.name.toLowerCase().includes(query.trim().toLowerCase()))
+ return <section className="grid gap-2 rounded-lg border border-border p-3">
+   {error&&<p role="status" className="text-sm text-danger">{error}</p>}
+   <input className="input-base" aria-label="Pesquisar fichas do compêndio" placeholder="Pesquisar fichas do compêndio"
+     value={query} onChange={event=>setQuery(event.target.value)}/>
+   <label className="grid gap-1 text-sm">Ficha do compêndio
+     <Select value={value??""} onChange={event=>onChange(event.target.value||undefined)}>
+       <option value="">Sem ficha vinculada</option>
+       {value&&!current&&<option value={value}>Ficha vinculada indisponível</option>}
+       {options.map(creature=><option key={creature.id} value={creature.id}>{creature.name} · ND {creature.challengeRating}</option>)}
+     </Select>
+   </label>
+   {suggestion&&<button type="button" className="justify-self-start text-sm text-accent hover:underline"
+     onClick={()=>onChange(suggestion.id)}>Usar ficha de {suggestion.name}</button>}
+ </section>
+}
+
+function NpcCreatureRead({campaignId,creatureId}:{campaignId:string;creatureId:string}){
+ const {creatures,error,loading}=usePreparationCreatureCatalogue(campaignId)
+ const [open,setOpen]=useState(false)
+ const creature=creatures.find(item=>item.id===creatureId)
+ return <section className="grid gap-1">
+   <h3 className="text-sm font-semibold text-textH">Ficha do compêndio</h3>
+   {creature?<button type="button" className="justify-self-start text-sm text-accent hover:underline"
+     onClick={()=>setOpen(true)}>Abrir ficha de {creature.name}</button>
+     : <p role="status" className="text-sm text-textMuted">{error||(loading?"Carregando ficha…":"Ficha vinculada indisponível.")}</p>}
+   {open&&creature&&<Modal title={`Ficha rápida — ${creature.name}`} onClose={()=>setOpen(false)} className="max-w-5xl">
+     <CreatureQuickSheet data={quickSheetFromCompendiumCreature(creature)} preferImage={Boolean(creature.sheetImageUrl)}/>
+   </Modal>}
+ </section>
 }
