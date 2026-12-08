@@ -1,9 +1,9 @@
-import { estimateCreatureChallenge, type CreatureChallengeEstimate } from "./CreatureChallenge"
-import { inferCreatureHitDice, normalizeCreatureHitDice } from "./CreatureHitDice"
+import { estimateCreatureChallenge, type CreatureChallengeEstimate } from "./CreatureChallenge.js"
+import { inferCreatureHitDice, normalizeCreatureHitDice } from "./CreatureHitDice.js"
 import type { Attribute } from "../sheet/Attribute"
 import type { Skill } from "../sheet/Skills"
-import { inferDamageAffinitiesFromLegacy, normalizeDamageAffinities, type DamageAffinity, type DamageType } from "../combat/Damage"
-import { normalizeCreatureDrops, type CreatureDrops } from "./CreatureDrops"
+import { inferDamageAffinitiesFromLegacy, normalizeDamageAffinities, type DamageAffinity, type DamageType } from "../combat/Damage.js"
+import { normalizeCreatureDrops, type CreatureDrops } from "./CreatureDrops.js"
 
 export type CreatureSide = "ally" | "enemy" | "neutral"
 
