@@ -2,7 +2,8 @@ import {prisma} from "./prisma.js"
 import {ApiError} from "./api.js"
 import {requirePreparationAccess,savePreparationInTransaction,validatePreparationCreatureLinks} from "./preparation.js"
 import {parsePreparationInput,preparationTargets} from "../src/shared/campaign/preparation.js"
-import {parseProposalChanges,type ProposedChange} from "../src/shared/campaign/preparationProposals.js"
+import {publishCreatureChanges} from "./preparationCreatureProposals.js"
+import {parseProposalChanges,type CreatureProposalChange,type ProposedChange} from "../src/shared/campaign/preparationProposals.js"
 export async function listPreparationProposals(campaignId:string,userId:string,agentId?:string){
  await requirePreparationAccess(campaignId,userId)
  return prisma.campaignPreparationProposal.findMany({where:{campaignId,...(agentId?{agentId}:{})},orderBy:{createdAt:"desc"},take:100})
@@ -34,8 +35,12 @@ export async function reviewPreparationProposal(campaignId:string,userId:string,
  return prisma.$transaction(async tx=>{
   const proposal=await tx.campaignPreparationProposal.findFirst({where:{id,campaignId,status:"PENDING"}})
   if(!proposal)throw new ApiError(409,"PROPOSAL_CLOSED","Proposta inexistente ou já revisada.")
-  const changes=parseProposalChanges(proposal.changes)
-  if(!changes||approved.some(x=>!changes.some(c=>c.id===x)))throw new ApiError(400,"INVALID_REVIEW","Alterações inválidas.")
+  const creatureChanges=Array.isArray(proposal.changes)&&proposal.changes.length>0
+    &&proposal.changes.every(change=>change&&typeof change==="object"&&"creature" in change)
+    ?proposal.changes as unknown as CreatureProposalChange[]:undefined
+  const changes=creatureChanges?[]:parseProposalChanges(proposal.changes)
+  const total=creatureChanges??changes
+  if(!changes||!total||approved.some(x=>!total.some(c=>c.id===x)))throw new ApiError(400,"INVALID_REVIEW","Alterações inválidas.")
   const accepted=changes.filter(c=>approved.includes(c.id))
   const linked=accepted.filter(change=>change.input.data.creatureId)
   if(linked.length){
@@ -48,9 +53,14 @@ export async function reviewPreparationProposal(campaignId:string,userId:string,
     ...change,before:change.entryId?byId.get(change.entryId)??undefined:undefined,
    }))))
   }
-  const status=approved.length===0?"REJECTED":approved.length===changes.length?"APPROVED":"PARTIAL"
+  const status=approved.length===0?"REJECTED":approved.length===total.length?"APPROVED":"PARTIAL"
   const claimed=await tx.campaignPreparationProposal.updateMany({where:{id,campaignId,status:"PENDING"},data:{status,reviewedAt:new Date(),reviewedById:userId,approvedChangeIds:approved}})
   if(!claimed.count)throw new ApiError(409,"PROPOSAL_CLOSED","Proposta já revisada.")
+  const selectedCreatures=creatureChanges?.filter(change=>approved.includes(change.id))
+  if(selectedCreatures?.length){
+   const publishedEntries=await publishCreatureChanges(tx,campaignId,userId,selectedCreatures)
+   return tx.campaignPreparationProposal.update({where:{id},data:{publishedEntries}})
+  }
   const publishedEntries=[]
   for(const change of accepted){
    const saved=await savePreparationInTransaction(tx,campaignId,userId,change.input,change.entryId,change.baseRevision)
