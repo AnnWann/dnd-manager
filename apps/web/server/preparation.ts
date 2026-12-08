@@ -18,8 +18,29 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
  if(!input)throw new ApiError(400,"INVALID_PREPARATION","Conteúdo inválido.")
  return prisma.$transaction(tx=>savePreparationInTransaction(tx,campaignId,userId,input,id,revision))
 }
+function locationParent(data:Prisma.JsonValue):string|undefined{
+ return data&&typeof data==="object"&&!Array.isArray(data)&&typeof data.parentLocationId==="string"?data.parentLocationId:undefined
+}
 /** Caller must authorize the campaign before opening the transaction. */
 export async function savePreparationInTransaction(tx:Prisma.TransactionClient,campaignId:string,userId:string,input:NonNullable<ReturnType<typeof parsePreparationInput>>,id?:string,revision?:number){
+  // Serialize hierarchy edits so concurrent reparenting cannot create a cycle.
+  if(id||input.data.parentLocationId){
+   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"preparation-locations:"+campaignId}))`
+  }
+  const parentId=input.data.parentLocationId
+  if(parentId){
+   const locations=await tx.campaignPreparationEntry.findMany({where:{campaignId,kind:"location"},select:{id:true,data:true}})
+   const byId=new Map(locations.map(location=>[location.id,location]))
+   const seen=new Set(id?[id]:[])
+   let ancestor:string|undefined=parentId
+   while(ancestor){
+    if(seen.has(ancestor))throw new ApiError(400,"LOCATION_CYCLE","Um local não pode ficar dentro de si mesmo ou de um sublocal.")
+    const location=byId.get(ancestor)
+    if(!location)throw new ApiError(400,"INVALID_LOCATION_PARENT","Selecione um local da mesma campanha.")
+    seen.add(ancestor)
+    ancestor=locationParent(location.data)
+   }
+  }
   const targets=preparationTargets(input.data)
   if(id&&targets.includes(id))throw new ApiError(400,"SELF_LINK","Um registro não pode referenciar a si mesmo.")
   if(targets.length){
@@ -41,6 +62,10 @@ export async function savePreparationInTransaction(tx:Prisma.TransactionClient,c
    if(!Number.isSafeInteger(revision)||!revision)throw new ApiError(400,"REVISION_REQUIRED","Informe a revisão.")
    const previous=await tx.campaignPreparationEntry.findFirst({where:{id,campaignId}})
    if(!previous)throw new ApiError(404,"NOT_FOUND","Registro não encontrado.")
+   if(previous.kind==="location"&&input.kind!=="location"){
+    const child=await tx.campaignPreparationEntry.findFirst({where:{campaignId,kind:"location",data:{path:["parentLocationId"],equals:id}},select:{id:true}})
+    if(child)throw new ApiError(400,"LOCATION_HAS_CHILDREN","Mova os sublocais antes de alterar o tipo deste registro.")
+   }
    const result=await tx.campaignPreparationEntry.updateMany({where:{id,campaignId,revision},data:{...input,updatedById:userId,revision:{increment:1}}})
    if(!result.count)throw new ApiError(409,"REVISION_CONFLICT","O registro mudou. Recarregue antes de salvar.")
    const saved=await tx.campaignPreparationEntry.findUniqueOrThrow({where:{id}})

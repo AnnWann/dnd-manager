@@ -26,8 +26,8 @@ export type TableRollResult={tableId:string;tableTitle:string;rowId:string;roll:
 export type PlotObjective={id:string;title:string;actorId?:string;status:"pending"|"achieved"|"failed";consequence:string}
 export type NarrativeClock={id:string;title:string;segments:number;filled:number;trigger:string;consequence:string}
 export type PreparedPlot={objectives:PlotObjective[];clocks:NarrativeClock[]}
-export type PreparationData={dungeon?:PreparedDungeon;calendar?:CampaignCalendar;plot?:PreparedPlot;table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
-export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.dungeon?.rooms??[]).flatMap(r=>[r.roomId,...r.references]),...(data.calendar?.events??[]).flatMap(e=>e.referenceId?[e.referenceId]:[]),...(data.plot?.objectives??[]).flatMap(o=>o.actorId?[o.actorId]:[]),...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
+export type PreparationData={parentLocationId?:string;dungeon?:PreparedDungeon;calendar?:CampaignCalendar;plot?:PreparedPlot;table?:PreparationTable;sessionPlan?:PreparedSession;encounter?:PreparedEncounter;tags:string[];links:string[];fields?:Record<string,string>;relations?:PreparationRelation[]}
+export function preparationTargets(data:PreparationData):string[]{return [...new Set([...data.links,...(data.parentLocationId?[data.parentLocationId]:[]),...(data.dungeon?.rooms??[]).flatMap(r=>[r.roomId,...r.references]),...(data.calendar?.events??[]).flatMap(e=>e.referenceId?[e.referenceId]:[]),...(data.plot?.objectives??[]).flatMap(o=>o.actorId?[o.actorId]:[]),...(data.relations??[]).map(r=>r.targetId),...(data.sessionPlan?.blocks??[]).flatMap(b=>b.referenceId?[b.referenceId]:[]),...(data.table?.rows??[]).flatMap(r=>r.referenceId?[r.referenceId]:[])])]}
 
 export type PreparationInput={kind:PreparationKind;title:string;body:string;data:PreparationData;archived:boolean}
 export type PreparationEntry=PreparationInput&{id:string;revision:number;updatedAt:string}
@@ -37,6 +37,8 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
  if(!PREPARATION_KINDS.includes(v.kind as PreparationKind)||typeof v.title!=="string"||!v.title.trim()||v.title.length>200||typeof v.body!=="string"||v.body.length>100000||typeof v.archived!=="boolean")return null
  const d=v.data as Record<string,unknown>|undefined
  if(!d||!Array.isArray(d.tags)||!Array.isArray(d.links)||d.tags.length>50||d.links.length>100||!d.tags.every(t=>typeof t==="string"&&t.length<=80)||!d.links.every(t=>typeof t==="string"&&t.length<=100))return null
+ const parentLocationId=d.parentLocationId
+ if(parentLocationId!==undefined&&(v.kind!=="location"||typeof parentLocationId!=="string"||!parentLocationId.trim()||parentLocationId.length>100))return null
  const fields:Record<string,string>={}
  if(d.fields!==undefined){
   if(!d.fields||typeof d.fields!=="object"||Array.isArray(d.fields))return null
@@ -121,7 +123,7 @@ export function parsePreparationInput(value:unknown):PreparationInput|null{
  if(d.calendar!==undefined&&(v.kind!=="calendar"||!calendar))return null
  const dungeon=d.dungeon===undefined?undefined:parseDungeon(d.dungeon)
  if(d.dungeon!==undefined&&(v.kind!=="dungeon"||!dungeon))return null
- return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{}),...(plot?{plot}:{}),...(calendar?{calendar}:{}),...(dungeon?{dungeon}:{})}}
+ return {kind:v.kind as PreparationKind,title:v.title.trim(),body:v.body,archived:v.archived,data:{tags:[...new Set(d.tags as string[])],links:[...new Set(d.links as string[])],fields,relations,...(typeof parentLocationId==="string"?{parentLocationId}:{}),...(encounter?{encounter}:{}),...(sessionPlan?{sessionPlan}:{}),...(table?{table}:{}),...(plot?{plot}:{}),...(calendar?{calendar}:{}),...(dungeon?{dungeon}:{})}}
 }
 
 /** A weight represents this many equally likely outcomes in the table. */

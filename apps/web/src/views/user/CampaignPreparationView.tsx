@@ -11,8 +11,9 @@ import { Select } from "../../components/ui/Select"
 import { WorldFieldsEditor, WorldFieldsRead } from "./PreparationWorldFields"
 import { PreparationProposals } from "./PreparationProposals"
 import { PreparationAgents } from "./PreparationAgents"
-import {useEffect,useState} from "react"
+import {useEffect,useState,type ReactNode} from "react"
 import {Link,useParams,useSearchParams} from "react-router-dom"
+import {isAxiosError} from "axios"
 import {apiClient} from "../../api/api-client"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {PREPARATION_KINDS,PREPARATION_LABELS,type PreparationEntry,type PreparationInput,type PreparationKind} from "../../shared/campaign/preparation"
@@ -38,9 +39,23 @@ export function CampaignPreparationView(){
    ? <Workspace key={campaignId} campaignId={campaignId}/>
    : <PreparationShieldHome key={campaignId} campaignId={campaignId}/>
 }
+function locationPath(id: string | undefined, locations: Map<string, PreparationEntry>) {
+ const path: PreparationEntry[] = []
+ const visited = new Set<string>()
+ while (id && !visited.has(id)) {
+   const entry = locations.get(id)
+   if (!entry) break
+   path.unshift(entry)
+   visited.add(id)
+   id = entry.data.parentLocationId
+ }
+ return path
+}
+
 function Workspace({campaignId}:{campaignId:string}){
  const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
  const [entries,setEntries]=useState<PreparationEntry[]>([])
+ const [collapsed,setCollapsed]=useState<Set<string>>(()=>new Set())
  const [selected,setSelected]=useState<string>()
  const [kind,setKind]=useState<PreparationKind|"all">("all")
  const [query,setQuery]=useState("")
@@ -56,7 +71,27 @@ function Workspace({campaignId}:{campaignId:string}){
  async function reload(){setLoading(true);try{const r=await apiClient.get<{entries:PreparationEntry[]}>(url);setEntries(r.data.entries);setError("")}catch{setError("Não foi possível acessar a preparação. Verifique suas permissões.")}finally{setLoading(false)}}
  useEffect(()=>{void reload()},[url])
  const results=entries.filter(e=>e.archived===archived&&(kind==="all"||e.kind===kind)&&[e.title,e.body,...e.data.tags,...Object.values(e.data.fields??{}),...(e.data.table?.rows??[]).map(r=>r.title+" "+r.body),e.data.sessionPlan?.summary??"",...(e.data.sessionPlan?.blocks??[]).map(b=>b.title+" "+b.body),...(e.data.relations??[]).map(r=>r.label+" "+r.notes)].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+ const locations = new Map(entries.filter(entry => entry.kind === "location").map(entry => [entry.id, entry]))
+ const parents = [...locations.values()].filter(entry =>
+   (!entry.archived || entry.id === draft?.data.parentLocationId) &&
+   !locationPath(entry.id, locations).some(ancestor => ancestor.id === selected))
+ const children = new Map<string, PreparationEntry[]>()
+ const locationResultIds = new Set(results.filter(entry => entry.kind === "location").map(entry => entry.id))
+ const nested = new Set<string>()
+ if (!query.trim()) {
+   for (const entry of results) {
+     const parentId = entry.data.parentLocationId
+     if (entry.kind === "location" && parentId && locationResultIds.has(parentId)) {
+       children.set(parentId, [...(children.get(parentId) ?? []), entry])
+       nested.add(entry.id)
+     }
+   }
+ }
  const current=draft?selectedEntry:results.find(entry=>entry.id===selected)
+ const currentPath = locationPath(current?.data.parentLocationId, locations)
+ const currentChildren = current?.kind === "location"
+   ? [...locations.values()].filter(entry => entry.data.parentLocationId === current.id && entry.archived === current.archived)
+   : []
  useEffect(()=>{
    if(selected&&!current&&!loading&&!draft){
      setSelected(undefined)
@@ -73,6 +108,9 @@ function Workspace({campaignId}:{campaignId:string}){
      setQuery("")
    }
    setDraft(undefined)
+   if (target?.kind === "location") {
+     expandLocationPath(target.data.parentLocationId)
+   }
    setSelected(target?.id)
    setMobileDetail(Boolean(target))
    setError("")
@@ -86,16 +124,82 @@ function Workspace({campaignId}:{campaignId:string}){
    }
  }
 
- function create(){
+ function renderRow(entry: PreparationEntry) {
+  const Icon = icons[entry.kind]
+  const active = selected === entry.id
+  return <button type="button" aria-current={active ? "true" : undefined} disabled={saving}
+    onClick={() => navigate(entry.id)}
+    className={`group flex min-w-0 flex-1 items-center gap-3 rounded-xl border p-2.5 text-left transition-colors ${active ? "border-accentBorder bg-accentBg" : "border-transparent hover:bg-bg-subtle"}`}>
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg-subtle text-accent"><Icon size={16} /></span>
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-medium text-textH" title={entry.title}>{entry.title}</span>
+      <span className="block text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</span>
+    </span>
+    <ChevronRight size={15} className={active ? "shrink-0 text-accent" : "shrink-0 text-textMuted opacity-0 group-hover:opacity-100"} />
+  </button>
+ }
+
+ function renderEntry(entry: PreparationEntry): ReactNode {
+   const sublocations = children.get(entry.id) ?? []
+   const expanded = !collapsed.has(entry.id)
+   return <div key={entry.id} className="grid min-w-0 gap-1">
+     <div className="flex min-w-0 items-center gap-1">
+       {sublocations.length > 0 && <button type="button" aria-expanded={expanded}
+         aria-label={(expanded ? "Recolher " : "Expandir ") + entry.title}
+         className="grid h-9 w-8 shrink-0 place-items-center rounded-lg text-textMuted hover:bg-bg-subtle"
+         onClick={() => setCollapsed(old => {
+           const next = new Set(old)
+           if (expanded) next.delete(entry.id)
+           else next.add(entry.id)
+           return next
+         })}><ChevronRight size={16} className={expanded ? "rotate-90" : ""} /></button>}
+       {renderRow(entry)}
+     </div>
+     {expanded && sublocations.length > 0 && <div className="grid min-w-0 gap-1 border-l border-border pl-2">
+       {sublocations.map(renderEntry)}
+     </div>}
+   </div>
+ }
+
+ function create(parentLocationId?: string){
    if(saving || (draft&&!window.confirm("Descartar edição local?")))return
    setSelected(undefined)
    setRevision(undefined)
    setMobileDetail(true)
    setNotice(undefined)
-   setDraft(blank(kind==="all"?"document":kind))
+   setDraft(parentLocationId
+     ? {...blank("location"), data:{tags:[], links:[], parentLocationId}}
+     : blank(kind==="all"?"document":kind))
  }
 
- async function save(){if(!draft||saving)return;setSaving(true);try{const r=selected?await apiClient.patch<{entry:PreparationEntry}>(url,{id:selected,revision,input:draft}):await apiClient.post<{entry:PreparationEntry}>(url,draft);const entry=r.data.entry;setEntries(old=>[entry,...old.filter(e=>e.id!==entry.id)]);setSelected(entry.id);setKind(old=>old==="all"?old:entry.kind);setArchived(entry.archived);setQuery("");setDraft(undefined);setError("")}catch{setError("Não foi possível salvar. Se houve alteração concorrente, copie seu texto antes de recarregar.")}finally{setSaving(false)}}
+ function expandLocationPath(parentId: string | undefined) {
+   const ancestors = new Set(locationPath(parentId, locations).map(entry => entry.id))
+   setCollapsed(old => new Set([...old].filter(id => !ancestors.has(id))))
+ }
+
+ async function save() {
+   if (!draft || saving) return
+   setSaving(true)
+   try {
+     const result = selected
+       ? await apiClient.patch<{entry: PreparationEntry}>(url, {id:selected, revision, input:draft})
+       : await apiClient.post<{entry: PreparationEntry}>(url, draft)
+     const {entry} = result.data
+     setEntries(old => [entry, ...old.filter(item => item.id !== entry.id)])
+     expandLocationPath(entry.data.parentLocationId)
+     setSelected(entry.id)
+     setKind(old => old === "all" ? old : entry.kind)
+     setArchived(entry.archived)
+     setQuery("")
+     setDraft(undefined)
+     setError("")
+   } catch (error) {
+     const message = isAxiosError<{error?: {message?: string}}>(error) ? error.response?.data.error?.message : undefined
+     setError(message ?? "Não foi possível salvar o registro.")
+   } finally {
+     setSaving(false)
+   }
+ }
 
  async function changeArchive(entry:PreparationEntry){
    if(saving||loading)return
@@ -146,7 +250,7 @@ function Workspace({campaignId}:{campaignId:string}){
        <h1 className="text-3xl font-semibold tracking-tight text-textH sm:text-4xl">Biblioteca</h1>
        <p className="mt-1.5 text-sm text-textMuted">Preparação privada da campanha</p>
      </div>
-     <div className="flex flex-wrap gap-2"><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={create} disabled={saving}><Plus size={17} /> Novo registro</button></div>
+     <div className="flex flex-wrap gap-2"><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={()=>create()} disabled={saving}><Plus size={17} /> Novo registro</button></div>
    </header>
 
    {notice && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accentBorder bg-accentBg px-4 py-3 text-sm text-textH">
@@ -189,20 +293,7 @@ function Workspace({campaignId}:{campaignId:string}){
          </div>
          <div aria-busy={loading} className="grid max-h-[55vh] content-start gap-1 overflow-y-auto p-2">
            {loading ? <p role="status" className="p-3 text-sm text-textMuted">Carregando registros…</p>
-             : results.length ? results.map(entry => {
-               const Icon = icons[entry.kind]
-               const active = selected === entry.id
-               return <button key={entry.id} type="button" aria-current={active ? "true" : undefined} disabled={saving}
-                 onClick={() => navigate(entry.id)}
-                 className={`group flex min-w-0 items-center gap-3 rounded-xl border p-2.5 text-left transition-colors ${active ? "border-accentBorder bg-accentBg" : "border-transparent hover:bg-bg-subtle"}`}>
-                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-bg-subtle text-accent"><Icon size={16} /></span>
-                 <span className="min-w-0 flex-1">
-                   <span className="block truncate text-sm font-medium text-textH" title={entry.title}>{entry.title}</span>
-                   <span className="block text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</span>
-                 </span>
-                 <ChevronRight size={15} className={active ? "shrink-0 text-accent" : "shrink-0 text-textMuted opacity-0 group-hover:opacity-100"} />
-               </button>
-             }) : <div className="grid gap-2 p-3 text-sm text-textMuted">
+             : results.length ? results.filter(entry => !nested.has(entry.id)).map(renderEntry) : <div className="grid gap-2 p-3 text-sm text-textMuted">
                <p>{error ? "Os registros estão indisponíveis." : query.trim() ? "Nenhum resultado para esta busca." : archived ? "Nenhum registro arquivado nesta categoria." : "Nenhum registro nesta categoria."}</p>
                {query.trim() && <button type="button" className="justify-self-start text-accent" onClick={() => setQuery("")}>Limpar busca</button>}
              </div>}
@@ -224,7 +315,16 @@ function Workspace({campaignId}:{campaignId:string}){
            <h2 className="text-xl font-semibold tracking-tight text-textH">{selected ? "Editar registro" : "Novo registro"}</h2>
            <button type="button" className={secondary} disabled={saving} aria-label="Cancelar edição" onClick={() => { setDraft(undefined); if (!selected) setMobileDetail(false) }}><X size={17} /></button>
          </div>
-         <label className="grid gap-1 text-sm">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base min-h-12 text-lg font-medium" aria-label="Título" placeholder="Título do registro" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>{draft.kind==="dungeon"&&<DungeonEditor value={draft.data.dungeon} entries={related} onChange={dungeon=>setDraft({...draft,data:{...draft.data,dungeon}})}/>} {draft.kind==="calendar"&&<CalendarEditor value={draft.data.calendar} entries={related} onChange={calendar=>setDraft({...draft,data:{...draft.data,calendar}})}/>} {draft.kind==="plot"&&<PlotEditor value={draft.data.plot} entries={related} onChange={plot=>setDraft({...draft,data:{...draft.data,plot}})}/>} {draft.kind==="table"&&<PreparationTableEditor value={draft.data.table} entries={related} onChange={table=>setDraft({...draft,data:{...draft.data,table}})}/>} {draft.kind==="session"&&<SessionPlanEditor value={draft.data.sessionPlan} entries={related} onChange={sessionPlan=>setDraft({...draft,data:{...draft.data,sessionPlan}})}/>} {draft.kind==="encounter"&&<EncounterEditor campaignId={campaignId} value={draft.data.encounter} onChange={encounter=>setDraft({...draft,data:{...draft.data,encounter}})}/>}<WorldFieldsEditor draft={draft} entries={related} onChange={setDraft}/><label className="grid gap-1 text-xs">Conteúdo Markdown<textarea className="input-base min-h-64 resize-y rounded-xl p-3 font-mono text-sm leading-relaxed" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label><label className="grid gap-1 text-xs">Tags (separadas por vírgula)<input className="input-base" defaultValue={draft.data.tags.join(", ")} onChange={e=>setDraft({...draft,data:{...draft.data,tags:e.target.value.split(",").map(s=>s.trim()).filter(Boolean)}})}/></label><details><summary className="cursor-pointer text-sm">Referências relacionadas</summary>{related.map(e=><label key={e.id} className="flex gap-2 p-1 text-xs"><input type="checkbox" checked={draft.data.links.includes(e.id)} onChange={event=>setDraft({...draft,data:{...draft.data,links:event.target.checked?[...draft.data.links,e.id]:draft.data.links.filter(id=>id!==e.id)}})}/>{e.title}</label>)}</details><div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" disabled={saving} onClick={()=>{setDraft(undefined);if(!selected)setMobileDetail(false)}} className={secondary}>Cancelar</button><button type="button" disabled={saving||!draft.title.trim()} onClick={()=>void save()} className={primary}>{saving?"Salvando…":"Salvar registro"}</button></div></>:current?<><div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
+         <label className="grid gap-1 text-sm">Tipo<Select className="input-base" value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value as PreparationKind,data:{...draft.data,fields:{},parentLocationId:undefined,encounter:undefined,sessionPlan:undefined,table:undefined,plot:undefined,calendar:undefined,dungeon:undefined}})}>{PREPARATION_KINDS.map(k=><option key={k} value={k}>{PREPARATION_LABELS[k]}</option>)}</Select></label><input className="input-base min-h-12 text-lg font-medium" aria-label="Título" placeholder="Título do registro" maxLength={200} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/>
+         {draft.kind==="location"&&<label className="grid gap-1 text-sm">Dentro de
+           <Select value={draft.data.parentLocationId??""} onChange={event=>setDraft({...draft,data:{...draft.data,parentLocationId:event.target.value||undefined}})}>
+             <option value="">Nenhum local superior</option>
+             {parents.map(entry=><option key={entry.id} value={entry.id}>
+               {locationPath(entry.id,locations).map(location=>location.title).join(" › ")}{entry.archived?" (arquivado)":""}
+             </option>)}
+           </Select>
+         </label>}
+         {draft.kind==="dungeon"&&<DungeonEditor value={draft.data.dungeon} entries={related} onChange={dungeon=>setDraft({...draft,data:{...draft.data,dungeon}})}/>} {draft.kind==="calendar"&&<CalendarEditor value={draft.data.calendar} entries={related} onChange={calendar=>setDraft({...draft,data:{...draft.data,calendar}})}/>} {draft.kind==="plot"&&<PlotEditor value={draft.data.plot} entries={related} onChange={plot=>setDraft({...draft,data:{...draft.data,plot}})}/>} {draft.kind==="table"&&<PreparationTableEditor value={draft.data.table} entries={related} onChange={table=>setDraft({...draft,data:{...draft.data,table}})}/>} {draft.kind==="session"&&<SessionPlanEditor value={draft.data.sessionPlan} entries={related} onChange={sessionPlan=>setDraft({...draft,data:{...draft.data,sessionPlan}})}/>} {draft.kind==="encounter"&&<EncounterEditor campaignId={campaignId} value={draft.data.encounter} onChange={encounter=>setDraft({...draft,data:{...draft.data,encounter}})}/>}<WorldFieldsEditor draft={draft} entries={related} onChange={setDraft}/><label className="grid gap-1 text-xs">Conteúdo Markdown<textarea className="input-base min-h-64 resize-y rounded-xl p-3 font-mono text-sm leading-relaxed" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label><label className="grid gap-1 text-xs">Tags (separadas por vírgula)<input className="input-base" defaultValue={draft.data.tags.join(", ")} onChange={e=>setDraft({...draft,data:{...draft.data,tags:e.target.value.split(",").map(s=>s.trim()).filter(Boolean)}})}/></label><details><summary className="cursor-pointer text-sm">Referências relacionadas</summary>{related.map(e=><label key={e.id} className="flex gap-2 p-1 text-xs"><input type="checkbox" checked={draft.data.links.includes(e.id)} onChange={event=>setDraft({...draft,data:{...draft.data,links:event.target.checked?[...draft.data.links,e.id]:draft.data.links.filter(id=>id!==e.id)}})}/>{e.title}</label>)}</details><div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" disabled={saving} onClick={()=>{setDraft(undefined);if(!selected)setMobileDetail(false)}} className={secondary}>Cancelar</button><button type="button" disabled={saving||!draft.title.trim()} onClick={()=>void save()} className={primary}>{saving?"Salvando…":"Salvar registro"}</button></div></>:current?<><div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
          <div className="min-w-0">
            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
              <span className="rounded-full bg-accentBg px-2.5 py-1 font-medium text-accent">{PREPARATION_LABELS[current.kind]}</span>
@@ -233,14 +333,31 @@ function Workspace({campaignId}:{campaignId:string}){
            <h2 className="break-words text-2xl font-semibold tracking-tight text-textH sm:text-3xl">{current.title}</h2>
          </div>
          <div className="flex flex-wrap gap-2">
+           {current.kind==="location"&&!current.archived&&<button type="button" className={secondary} disabled={saving} onClick={()=>create(current.id)}><Plus size={15} /> Novo sublocal</button>}
            <button type="button" className={secondary} disabled={saving} onClick={edit}><Pencil size={15} /> Editar</button>
            <button type="button" className={secondary} disabled={saving||loading} onClick={()=>void changeArchive(current)}><Archive size={15} /> {current.archived?"Restaurar":"Arquivar"}</button>
          </div>
-       </div>{current.kind==="dungeon"&&current.data.dungeon&&<DungeonRead key={current.id} entry={current} entries={entries} onNavigate={navigate} campaignId={campaignId}/>} {current.kind==="calendar"&&current.data.calendar&&<CalendarRead entry={current} entries={entries} onNavigate={navigate}/>} {current.kind==="plot"&&current.data.plot&&<PlotRead entry={current} entries={entries}/>} {current.kind==="table"&&current.data.table&&<PreparationTableRead key={current.id+":"+current.revision} campaignId={campaignId} entry={current} onNavigate={navigate}/>} {current.kind==="session"&&current.data.sessionPlan&&<><PreparationRunLauncher key={current.id} campaignId={campaignId} entry={current}/><SessionPlanRead key={current.id} entry={current} entries={entries} campaignId={campaignId} onNavigate={navigate}/></>} {current.kind==="encounter"&&current.data.encounter&&<EncounterRead campaignId={campaignId} entry={current}/>}<WorldFieldsRead entry={current} entries={entries} onNavigate={navigate}/><MarkdownText text={current.body} emptyFallback="Sem conteúdo."/><div className="flex flex-wrap gap-1">{current.data.tags.map(t=><span key={t} className="rounded border border-border px-2 py-1 text-xs">{t}</span>)}</div>{current.data.links.length>0&&<h3 className="text-sm font-semibold text-textH">Referências</h3>}{current.data.links.map(id=><button key={id} className="text-left text-sm text-accent" onClick={()=>navigate(id)}>{entries.find(e=>e.id===id)?.title??"Registro não disponível"}</button>)}</>: <div className="grid min-h-[320px] place-content-center justify-items-center gap-3 px-4 text-center">
+       </div>
+       {currentPath.length>0&&<nav aria-label="Locais superiores" className="flex flex-wrap items-center gap-2 text-sm">
+         {currentPath.map(location=><span key={location.id} className="inline-flex items-center gap-2">
+           <button type="button" className="text-accent hover:underline" onClick={()=>navigate(location.id)}>{location.title}</button>
+           <ChevronRight size={14} aria-hidden="true"/>
+         </span>)}
+         <span aria-current="page">{current.title}</span>
+       </nav>}
+       {currentChildren.length>0&&<section className="grid gap-2">
+         <h3 className="text-sm font-semibold text-textH">Sublocais</h3>
+         <ul className="grid gap-1">
+           {currentChildren.map(location=><li key={location.id}>
+             <button type="button" className="text-left text-sm text-accent hover:underline" onClick={()=>navigate(location.id)}>{location.title}</button>
+           </li>)}
+         </ul>
+       </section>}
+       {current.kind==="dungeon"&&current.data.dungeon&&<DungeonRead key={current.id} entry={current} entries={entries} onNavigate={navigate} campaignId={campaignId}/>} {current.kind==="calendar"&&current.data.calendar&&<CalendarRead entry={current} entries={entries} onNavigate={navigate}/>} {current.kind==="plot"&&current.data.plot&&<PlotRead entry={current} entries={entries}/>} {current.kind==="table"&&current.data.table&&<PreparationTableRead key={current.id+":"+current.revision} campaignId={campaignId} entry={current} onNavigate={navigate}/>} {current.kind==="session"&&current.data.sessionPlan&&<><PreparationRunLauncher key={current.id} campaignId={campaignId} entry={current}/><SessionPlanRead key={current.id} entry={current} entries={entries} campaignId={campaignId} onNavigate={navigate}/></>} {current.kind==="encounter"&&current.data.encounter&&<EncounterRead campaignId={campaignId} entry={current}/>}<WorldFieldsRead entry={current} entries={entries} onNavigate={navigate}/><MarkdownText text={current.body} emptyFallback="Sem conteúdo."/><div className="flex flex-wrap gap-1">{current.data.tags.map(t=><span key={t} className="rounded border border-border px-2 py-1 text-xs">{t}</span>)}</div>{current.data.links.length>0&&<h3 className="text-sm font-semibold text-textH">Referências</h3>}{current.data.links.map(id=><button key={id} className="text-left text-sm text-accent" onClick={()=>navigate(id)}>{entries.find(e=>e.id===id)?.title??"Registro não disponível"}</button>)}</>: <div className="grid min-h-[320px] place-content-center justify-items-center gap-3 px-4 text-center">
          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accentBg text-accent"><BookOpen size={25} /></span>
          <h2 className="text-xl font-semibold text-textH">{visible.length ? "Abra um registro" : "Prepare sua campanha"}</h2>
          <p className="max-w-xs text-sm text-textMuted">{visible.length ? "Escolha um registro na lista para consultar ou editar." : "Crie um registro para começar."}</p>
-         <button type="button" className={secondary} onClick={create}><Plus size={16} /> Novo registro</button>
+         <button type="button" className={secondary} onClick={()=>create()}><Plus size={16} /> Novo registro</button>
        </div>}
        </main>
      </div>
