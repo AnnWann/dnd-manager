@@ -233,6 +233,7 @@ html:has(.owlbear-initiative-overlay) #root {
   background: rgba(0,0,0,.25);
 }
 .owlbear-initiative-error { margin-top: 5px; color: #ffc3c3; font-size: 10px; }
+.owlbear-initiative-notice { margin-top: 5px; color: #c9e9d4; font-size: 10px; }
 
 /* Portrait-first initiative: badge overlaps the bottom edge of the portrait. */
 .owlbear-initiative-cards {

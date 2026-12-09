@@ -8,6 +8,7 @@ import { NativeSessionToolsHost, type SessionToolsArea } from "./NativeSessionTo
 import type { SessionRuntimeContextValue } from "../../web/src/features/session-runtime/SessionRuntimeProvider"
 import { CreatureSpawner } from "./CreatureSpawner"
 import { spawnCompendiumTokens } from "./spawnCreatureTokens"
+import { importInitiativeTokens, type InitiativeTokenImportState } from "./importInitiativeTokens"
 import { ROOM_SESSION_METADATA, readRoomBinding, accountStorageKey, characterStorageKey, readRememberedAccount, shouldOpenDicePopover, type RoomSessionBinding } from "./connectionPreferences"
 import type { Spell } from "../../web/src/models/magic/spells/Spell"
 import { MagicProvider } from "../../web/src/contexts/magicContext"
@@ -130,10 +131,12 @@ function App() {
  const [sharedDice, setSharedDice] = useState<{connected:boolean; selectedCharacterId?:string; history:DiceHistoryEntry[]; characterNames?:Record<string,string>;canAdjust?:boolean}>({connected:false,history:[]})
  const diceChannel = useRef<BroadcastChannel | null>(null)
  const currentDiceState = useRef({connected:false,selectedCharacterId:undefined as string|undefined,history:[] as DiceHistoryEntry[],characterNames:{} as Record<string,string>,canAdjust:false})
- const [sharedInitiative, setSharedInitiative] = useState<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean}>({session:null,role:"",connected:false,rollingEnabled:true})
+ const [tokenImportState, setTokenImportState] = useState<InitiativeTokenImportState>({busy:false,message:"",error:""})
+ const tokenImportBusy = useRef(false)
+ const [sharedInitiative, setSharedInitiative] = useState<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;tokenImport?:InitiativeTokenImportState}>({session:null,role:"",connected:false,rollingEnabled:true})
  const initiativeChannel = useRef<BroadcastChannel|null>(null)
- const initiativeBridge = useRef<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;resolveBonus:(entry:InitiativeEntry)=>number}>({
-   session:null,role:"",connected:false,rollingEnabled:true,resolveBonus:entry=>entry.initiativeBonus,
+ const initiativeBridge = useRef<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;tokenImport:InitiativeTokenImportState;bringTokens:(hidden:boolean,entryId?:string)=>void;resolveBonus:(entry:InitiativeEntry)=>number}>({
+   session:null,role:"",connected:false,rollingEnabled:true,tokenImport:tokenImportState,bringTokens:()=>{},resolveBonus:entry=>entry.initiativeBonus,
  })
  const initiativePopoverOpening = useRef(false)
  const openInitiativePopover = useCallback(async () => {
@@ -166,12 +169,14 @@ function App() {
      const current=initiativeBridge.current
      if(message.type==="request-state"){
        channel.postMessage({type:"state",value:{
-         session:current.session,role:current.role,connected:current.connected,rollingEnabled:current.rollingEnabled,
+         session:current.session,role:current.role,connected:current.connected,rollingEnabled:current.rollingEnabled,tokenImport:current.tokenImport,
        }})
        return
      }
      if(current.role!=="MASTER"||!current.connected||!socket.current)return
-     if(message.type==="initialize"){
+     if(message.type==="bring-tokens"){
+       current.bringTokens(message.hidden===true,typeof message.entryId==="string"?message.entryId:undefined)
+     }else if(message.type==="initialize"){
        if(!current.session)socket.current.sendRaw(JSON.stringify({type:"session.initiative.initialize",session:createInitiativeSession("Combate da sessão")}))
      }else if(message.type==="operation" && current.session){
        const operation=asRecord(message.operation)
@@ -700,12 +705,14 @@ function App() {
    session:initiativeSession,role,connected:status==="Conectado à sessão",
    rollingEnabled:asRecord(runtimeConfig?.config).diceRollingEnabled!==false,
    resolveBonus:resolveEntryInitiativeBonus,
+   tokenImport:tokenImportState,
+   bringTokens:(hidden,entryId)=>{void bringInitiativeTokens(hidden,entryId)},
  }
  useEffect(()=>{
    if(isInitiativePopover||isDicePopover||isAssociatePopover)return
-   const {session,role,connected,rollingEnabled}=initiativeBridge.current
-   initiativeChannel.current?.postMessage({type:"state",value:{session,role,connected,rollingEnabled}})
- },[initiativeState,role,status,runtimeConfig,abilities,hp,conditions])
+   const {session,role,connected,rollingEnabled,tokenImport}=initiativeBridge.current
+   initiativeChannel.current?.postMessage({type:"state",value:{session,role,connected,rollingEnabled,tokenImport}})
+ },[initiativeState,role,status,runtimeConfig,abilities,hp,conditions,tokenImportState])
  const catalogCreature=role==="MASTER"&&selectedToken?.catalogSessionId===sessionId&&selectedToken?.catalogId
   ? availableCreatures.find(c=>c.id===selectedToken.catalogId):undefined
  const linkedCreature=role==="MASTER"&&selectedToken?.creatureLink?.sessionId===sessionId
@@ -775,6 +782,32 @@ function App() {
    })
  }
 
+ async function bringInitiativeTokens(hidden:boolean,entryId?:string) {
+   if(tokenImportBusy.current)return
+   tokenImportBusy.current=true
+   setTokenImportState({busy:true,message:"",error:""})
+   const generation=connectionGeneration.current
+   const scene=sceneGeneration.current
+   const transport=socket.current
+   const isCurrent=()=>generation===connectionGeneration.current&&scene===sceneGeneration.current&&transport===socket.current
+   try {
+     const result=await importInitiativeTokens({hidden,entryId},{
+       obr:OBR,buildImage,sessionId,
+       isMaster:role==="MASTER"&&status==="Conectado à sessão"&&roomBinding?.sessionId===sessionId,
+       isCurrent,
+       getSession:()=>initiativeSnapshotRef.current?.initialized===true
+         ? normalizeInitiativeSession(asRecord(initiativeSnapshotRef.current.session) as Partial<InitiativeSession>):null,
+       creatures:availableCreatures,
+       placeholderUrl:new URL("/icon.png",window.location.origin).href,
+     })
+     setTokenImportState({busy:false,error:"",message:
+       (result.created ? `${result.created} token(s) criado(s). Arraste para posicionar.` : "Todos os participantes já têm tokens nesta cena.")
+       +(result.placeholders ? ` ${result.placeholders} com imagem padrão.` : ""),
+     })
+   }catch(error){setTokenImportState({busy:false,message:"",error:String(error instanceof Error?error.message:error)})}
+   finally{tokenImportBusy.current=false}
+ }
+
  const spawnCreatureTokens = async (creature:CompendiumCreature, quantity:number, addInitiative:boolean, hidden:boolean) => {
    const generation=connectionGeneration.current
    await spawnCompendiumTokens(creature,quantity,addInitiative,hidden,{
@@ -837,8 +870,10 @@ function App() {
      onInitialize={()=>{initiativeChannel.current?.postMessage({type:"initialize"});return initiativeChannel.current!==null}}
      onOperation={operation=>{initiativeChannel.current?.postMessage({type:"operation",operation});return initiativeChannel.current!==null}}
      onRoll={entry=>{initiativeChannel.current?.postMessage({type:"roll",entryId:entry.id});return initiativeChannel.current!==null}}
+     tokenImportState={sharedInitiative.tokenImport}
+     onBringTokens={(hidden,entryId)=>{initiativeChannel.current?.postMessage({type:"bring-tokens",hidden,entryId})}}
      onClose={()=>void OBR.popover.close(INITIATIVE_POPOVER_ID)}
-     onExpand={expanded=>{void OBR.popover.setHeight(INITIATIVE_POPOVER_ID,expanded?212:158).catch(()=>{})}}
+     onExpand={expanded=>{void OBR.popover.setHeight(INITIATIVE_POPOVER_ID,expanded?260:158).catch(()=>{})}}
    />
  </main>
  if(isAssociatePopover)return <main className="owlbear-shell">
