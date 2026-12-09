@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import type { InitiativeTokenImportState } from "./importInitiativeTokens"
 import {
   initiativeEntryDisplayName,
   type InitiativeEntry,
@@ -16,23 +17,34 @@ type Props = {
   rollingEnabled: boolean
   onClose?: () => void
   onExpand?: (expanded: boolean) => void
+  onBringTokens?: (hidden: boolean, entryId?: string) => void
+  tokenImportState?: InitiativeTokenImportState
 }
 
 export function OwlbearInitiativeStrip({
-  session, isMaster, connected, onInitialize, onOperation, resolveBonus, onRoll, rollingEnabled, onClose, onExpand,
+  session, isMaster, connected, onInitialize, onOperation, resolveBonus, onRoll, rollingEnabled, onClose, onExpand, onBringTokens, tokenImportState,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [initiativeDraft, setInitiativeDraft] = useState("")
   const [error, setError] = useState("")
+  const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDetailsElement>(null)
   const entries = [...(session?.entries ?? [])]
     .filter(entry => isMaster || !entry.hidden)
     .sort((a, b) => a.order - b.order)
   const selected = isMaster ? entries.find(entry => entry.id === selectedId) : undefined
 
+  const expanded = Boolean(menuOpen || selected || error || tokenImportState?.message || tokenImportState?.error)
   useEffect(() => {
-    onExpand?.(Boolean(selected))
-  }, [Boolean(selected), onExpand])
+    onExpand?.(expanded)
+  }, [expanded, onExpand])
+
+  function bringTokens(hidden: boolean, entryId?: string) {
+    if (!connected || tokenImportState?.busy) return
+    setError("")
+    menuRef.current?.removeAttribute("open")
+    onBringTokens?.(hidden, entryId)
+  }
 
   useEffect(() => {
     setInitiativeDraft(selected === undefined ? "" : String(selected.initiative))
@@ -81,6 +93,9 @@ export function OwlbearInitiativeStrip({
       <span className="owlbear-initiative-round">{session?.started ? `Rodada ${session.round}` : "Preparação"}</span>
       <div className="owlbear-initiative-actions">
         {isMaster && <>
+          {onBringTokens && <button type="button" title="Trazer tokens da iniciativa para esta cena, sem duplicar os vinculados"
+            aria-label="Trazer tokens da iniciativa" disabled={!connected || !entries.length || tokenImportState?.busy}
+            onClick={() => bringTokens(false)}>{tokenImportState?.busy ? "Trazendo…" : "Trazer tokens"}</button>}
           {!session ? <button type="button" className="owlbear-initiative-primary" disabled={!connected} onClick={() => {
             if (!onInitialize()) setError("Não foi possível criar a iniciativa.")
             else setError("")
@@ -91,9 +106,11 @@ export function OwlbearInitiativeStrip({
                 <button type="button" className="owlbear-initiative-primary" title="Próximo turno" aria-label="Próximo turno" disabled={!connected} onClick={() => send("initiative.turn.next")}>›</button>
               </>
           }
-          {session && <details className="owlbear-initiative-menu" ref={menuRef}>
+          {session && <details className="owlbear-initiative-menu" ref={menuRef} onToggle={event => setMenuOpen(event.currentTarget.open)}>
             <summary title="Mais controles" aria-label="Mais controles">⋯</summary>
             <div className="owlbear-initiative-menu-content">
+              {onBringTokens && <button type="button" disabled={!connected || !entries.length || tokenImportState?.busy}
+                onClick={() => bringTokens(true)}>Trazer tokens ocultos</button>}
               <button type="button" disabled={!connected} aria-pressed={session.rollCreatureHp === true} onClick={() => send("initiative.settings.update", { patch: { rollCreatureHp: !session.rollCreatureHp } })}>Rolar PV de criaturas: {session.rollCreatureHp ? "Sim" : "Não"}</button>
               <button type="button" disabled={!connected || session.started || !entries.length} onClick={() => send("initiative.sort")}>Ordenar por iniciativa</button>
               <button type="button" disabled={!connected || !session.started} onClick={() => {
@@ -135,6 +152,8 @@ export function OwlbearInitiativeStrip({
 
     {selected && isMaster && <section className="owlbear-initiative-editor">
       <span className="owlbear-initiative-editor-name">{initiativeEntryDisplayName(selected, "master")}</span>
+      {onBringTokens && <button type="button" disabled={!connected || tokenImportState?.busy}
+        onClick={() => bringTokens(false, selected.id)}>Trazer token</button>}
       <label>Iniciativa <input type="number" value={initiativeDraft} onChange={event => setInitiativeDraft(event.target.value)} /></label>
       <button type="button" disabled={!connected || !initiativeDraft.trim() || !Number.isFinite(Number(initiativeDraft))} onClick={() => updateEntry({ initiative: Number(initiativeDraft) })}>Salvar</button>
       <button type="button" disabled={!connected || !rollingEnabled} onClick={reroll}>Rolar</button>
@@ -144,5 +163,7 @@ export function OwlbearInitiativeStrip({
       <button type="button" title="Fechar edição" aria-label="Fechar edição" onClick={() => setSelectedId(null)}>×</button>
     </section>}
     {error && <p role="alert" className="owlbear-initiative-error">{error}</p>}
+    {isMaster && tokenImportState?.error && <p role="alert" className="owlbear-initiative-error">{tokenImportState.error}</p>}
+    {isMaster && tokenImportState?.message && <p role="status" className="owlbear-initiative-notice">{tokenImportState.message}</p>}
   </aside>
 }

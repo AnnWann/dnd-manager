@@ -1,5 +1,18 @@
 # Lançar encontros preparados no Owlbear
 
+## Trazer participantes que já estão na iniciativa
+
+1. Adicione o encontro à iniciativa no D&D Manager.
+2. No Owlbear, abra uma cena e conecte a extensão à campanha vinculada à sala. É necessário ser mestre na campanha e GM na sala.
+3. Na barra de iniciativa sobre o mapa, clique em **Trazer tokens**. A extensão cria os tokens que ainda não têm vínculo nesta cena, agrupados no centro da sua visão. Arraste-os para posicionar.
+4. Para trazer somente um participante, clique no retrato dele na iniciativa e em **Trazer token**. Para preparar uma entrada sem mostrar os tokens, use **⋯ → Trazer tokens ocultos**.
+
+Os tokens ficam vinculados às instâncias que já existem na iniciativa, sem criar entradas, rolar novamente ou alterar PV, condições e recursos. Vários turnos do mesmo combatente usam um token. Tokens vinculados que já estão no mapa mantêm sua posição e visibilidade. Participantes ocultos geram tokens ocultos; imagens ausentes usam o token padrão.
+
+Para aproveitar um token colocado manualmente, selecione-o e use o menu de associação da extensão para vinculá-lo à entrada da criatura na iniciativa ou à ficha do personagem antes de trazer os demais.
+
+## Lançar a partir do roteiro
+
 1. No D&D Manager, inicie a condução de um roteiro com um bloco que referencia o encontro.
 2. No Owlbear, abra uma cena, conecte a extensão à sua conta e vincule a sala à campanha da condução.
 3. Como mestre da campanha e GM da sala, abra **Compêndio → Encontros preparados**. Selecione a condução e o encontro. O encontro do bloco atual aparece primeiro quando o bloco referencia um encontro.
