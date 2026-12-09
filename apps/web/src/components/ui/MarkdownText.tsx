@@ -12,7 +12,10 @@ type MarkdownBlock =
   | { type: "blockquote"; lines: string[] }
   | { type: "unordered-list"; items: string[] }
   | { type: "ordered-list"; items: string[] }
+  | { type: "table"; headers: string[]; alignments: TableAlignment[]; rows: string[][] }
   | { type: "rule" }
+
+type TableAlignment = "left" | "center" | "right"
 
 const BLOCK_START = /^(?:#{1,6}\s+|>\s?|[-+*]\s+|\d+\.\s+|(?:---+|___+|\*\*\*+)\s*$)/
 const INLINE_MARKDOWN = /(`[^`\n]+`|\*\*\*[^*\n]+?\*\*\*|___[^_\n]+?___|\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*[^*\n]+?\*|_[^_\n]+?_)/g
@@ -30,7 +33,7 @@ export function MarkdownText({
   const blocks = parseMarkdownBlocks(content)
 
   return (
-    <div className={`min-w-0 break-words ${className}`}>
+    <div className={`min-w-0 max-w-full break-words ${className}`}>
       {blocks.map((block, index) => renderBlock(block, index))}
     </div>
   )
@@ -96,13 +99,29 @@ function parseMarkdownBlocks(text: string): MarkdownBlock[] {
       continue
     }
 
+    const table = readTableHeader(lines, index)
+    if (table) {
+      index += 2
+      const rows: string[][] = []
+      while (index < lines.length && lines[index].trim() && !BLOCK_START.test(lines[index])) {
+        const row = splitTableRow(lines[index])
+        if (!row.hasPipe) break
+        // Markdown pads missing cells and ignores cells beyond the header width.
+        rows.push(table.headers.map((_, column) => row.cells[column] ?? ""))
+        index += 1
+      }
+      blocks.push({ type: "table", ...table, rows })
+      continue
+    }
+
     const paragraphLines = [line]
     index += 1
 
     while (
       index < lines.length &&
       lines[index].trim() &&
-      !BLOCK_START.test(lines[index])
+      !BLOCK_START.test(lines[index]) &&
+      !readTableHeader(lines, index)
     ) {
       paragraphLines.push(lines[index])
       index += 1
@@ -117,7 +136,66 @@ function parseMarkdownBlocks(text: string): MarkdownBlock[] {
   return blocks
 }
 
+/** Split only unescaped pipes, preserving literal pipes (including in code cells). */
+function splitTableRow(line: string): { cells: string[]; hasPipe: boolean } {
+  const source = line.trim()
+  const cells = [""]
+  let hasPipe = false
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index]
+    if (character === "\\" && index + 1 < source.length) {
+      const next = source[++index]
+      cells[cells.length - 1] += next === "|" ? "|" : character + next
+    } else if (character === "|") {
+      hasPipe = true
+      cells.push("")
+    } else {
+      cells[cells.length - 1] += character
+    }
+  }
+  if (source.startsWith("|")) cells.shift()
+  if (hasPipe && cells[cells.length - 1] === "") cells.pop()
+  return { cells: cells.map(cell => cell.trim()), hasPipe }
+}
+
+function readTableHeader(lines: string[], index: number): { headers: string[]; alignments: TableAlignment[] } | null {
+  if (!lines[index + 1]) return null
+  const header = splitTableRow(lines[index])
+  const delimiter = splitTableRow(lines[index + 1])
+  if ((!header.hasPipe && !delimiter.hasPipe) || !header.cells.length || header.cells.length !== delimiter.cells.length) return null
+  if (!delimiter.cells.every(cell => /^:?-+:?$/.test(cell))) return null
+  return {
+    headers: header.cells,
+    alignments: delimiter.cells.map(cell => cell.endsWith(":") ? cell.startsWith(":") ? "center" : "right" : "left"),
+  }
+}
+
 function renderBlock(block: MarkdownBlock, index: number): ReactNode {
+  if (block.type === "table") {
+    const cellClass = "min-w-[8rem] max-w-[24rem] whitespace-normal break-words border border-border px-3 py-2 align-top"
+    return (
+      <div key={index} role="region" aria-label="Tabela" tabIndex={0}
+        className={`${index > 0 ? "mt-3" : ""} min-w-0 max-w-full overflow-x-auto rounded-lg border border-border`}>
+        <table className="min-w-full border-collapse text-sm">
+          <thead className="bg-bg-subtle text-textH">
+            <tr>{block.headers.map((header, column) => (
+              <th key={column} scope="col" className={`${cellClass} font-semibold`} style={{ textAlign: block.alignments[column] }}>
+                {renderInlineMarkdown(header, `table-${index}-header-${column}`)}
+              </th>
+            ))}</tr>
+          </thead>
+          <tbody>{block.rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>{row.map((cell, column) => (
+              <td key={column} className={cellClass} style={{ textAlign: block.alignments[column] }}>
+                {renderInlineMarkdown(cell, `table-${index}-${rowIndex}-${column}`)}
+              </td>
+            ))}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+    )
+  }
+
   if (block.type === "heading") {
     const sizeClass =
       block.level <= 2
