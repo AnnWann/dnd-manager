@@ -1,3 +1,4 @@
+import { canFitPocketItems, getPocketUnitCapacity } from "../items/itemPocketability"
 import type { CharacterTemplate } from "./CharacterTemplate"
 import { getFreeHands, getUsedHands } from "./characterHands"
 import type { Equipment } from "../items/equipment/EquipmentSlot"
@@ -145,11 +146,9 @@ export function pocketInventoryItemWithRules(
   if (!item || !canItemGoInPocket(item)) return character
 
   const equipment = character.get("equipment")
-  const freePocketCount = Math.max(0, 8 - equipment.pockets.length)
-  if (freePocketCount <= 0) return character
-
   const availableQuantity = Math.max(1, Math.trunc(item.quantity ?? 1))
-  const movedQuantity = Math.min(availableQuantity, freePocketCount)
+  const movedQuantity = getPocketUnitCapacity(equipment.pockets, item, availableQuantity)
+  if (movedQuantity <= 0) return character
   const pocketUnits = Array.from({ length: movedQuantity }, () => ({
     ...item,
     id: crypto.randomUUID(),
@@ -236,7 +235,7 @@ export function swapPocketWeaponWithRules(
       insideBagOfHolding: false,
       pocketable: true,
     }
-    if (pockets.length < 8) {
+    if (canFitPocketItems(pockets, [stowed])) {
       pockets = [...pockets, stowed]
     } else {
       inventory = [...inventory, stowed]
@@ -311,8 +310,7 @@ function equipItemInHand(
       wieldedTwoHanded: hands === 2,
     }
     const remainingQuantity = availableQuantity - 1
-    const freePocketCount = Math.max(0, 8 - equipment.pockets.length)
-    const pocketedQuantity = Math.min(remainingQuantity, freePocketCount)
+    const pocketedQuantity = getPocketUnitCapacity(equipment.pockets, item, remainingQuantity)
     const pocketUnits = Array.from({ length: pocketedQuantity }, () => ({
       ...item,
       id: crypto.randomUUID(),

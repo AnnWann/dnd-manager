@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import { useState } from "react"
 import { Card, CardContent, CardHeader } from "../../../components/ui/Card"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -33,7 +34,7 @@ export function CharacterEquipmentTab({ character, updateCharacter }: Props) {
         <EquipmentSummary character={character} />
 
         <nav aria-label="Áreas de equipamento" className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-bg-subtle p-1">
-          {([{id:"equipped",label:"Equipados"},{id:"pockets",label:`Bolsos (${equipment.pockets.length}/8)`},{id:"attunement",label:"Sintonia"}] as const).map(entry => <button key={entry.id} type="button" aria-pressed={tab === entry.id} onClick={() => setTab(entry.id)} className={`rounded-md px-1 py-2 text-xs font-semibold ${tab === entry.id ? "bg-accentBg text-textH" : "text-textMuted hover:bg-bg"}`}>{entry.label}</button>)}
+          {([{id:"equipped",label:"Equipados"},{id:"pockets",label:`Bolsos (${getUsedPocketSlots(equipment.pockets).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/8)`},{id:"attunement",label:"Sintonia"}] as const).map(entry => <button key={entry.id} type="button" aria-pressed={tab === entry.id} onClick={() => setTab(entry.id)} className={`rounded-md px-1 py-2 text-xs font-semibold ${tab === entry.id ? "bg-accentBg text-textH" : "text-textMuted hover:bg-bg"}`}>{entry.label}</button>)}
         </nav>
         {tab === "equipped" && <div className="grid gap-2">
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">

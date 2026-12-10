@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Gem, Scale } from "lucide-react"
 
@@ -45,7 +46,7 @@ export function EquipmentNecklacesSection({
               key={`${necklace.id}-${index}`}
               characterId={character.get("id")}
               reference={{ type: "necklace", itemId: necklace.id }}
-              pocketCount={character.get("equipment").pockets.length}
+              pocketCount={getUsedPocketSlots(character.get("equipment").pockets)}
               item={necklace}
               fallbackName="Colar sem nome"
               badges={["Colar"]}

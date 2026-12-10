@@ -6,7 +6,7 @@ import type { CharacterTemplate } from "../../../models/characters/CharacterTemp
 import type { EquipSlot } from "../../../models/items/item"
 import { equipInventoryItemWithRules } from "../../../models/characters/characterEquipmentInteractions"
 import { equipInventoryStackWithRules } from "../../../models/characters/characterInventoryStacks"
-import { canItemGoInPocket } from "../../../models/items/itemPocketability"
+import { canItemGoInPocket, canFitPocketItems } from "../../../models/items/itemPocketability"
 import { useCharacterWorkspace } from "../workspace/CharacterWorkspaceContext"
 import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRuntime"
 
@@ -16,7 +16,7 @@ export function EmptyEquipmentSlot({ character, slot, label, updateCharacter }: 
   const [open, setOpen] = useState(false)
   const canEdit = mode !== "user" || Boolean(isEditing)
   const destination = slot === "pocket" ? {type:"pocket" as const} : {type:"natural" as const}
-  const items = (character.get("inventory") ?? []).filter(item => (item.quantity ?? 1) > 0 && (slot === "pocket" ? canItemGoInPocket(item) : item.equippable && item.equipSlot === slot))
+  const items = (character.get("inventory") ?? []).filter(item => (item.quantity ?? 1) > 0 && (slot === "pocket" ? canItemGoInPocket(item) && canFitPocketItems(character.get("equipment").pockets, [item]) : item.equippable && item.equipSlot === slot))
   return <>
     <button type="button" disabled={!canEdit} onClick={() => setOpen(true)} className="flex min-h-12 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-bg-subtle px-2 py-2 text-xs text-textMuted hover:border-accentBorder hover:bg-accentBg disabled:cursor-default disabled:opacity-60"><Plus className="h-3.5 w-3.5" />{label}</button>
     {open && <Modal title={label} onClose={() => setOpen(false)} className="max-w-md">

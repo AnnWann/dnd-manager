@@ -11,6 +11,7 @@ import { removeEquippedItem, type EquippedItemReference } from "../../../../../w
 import { getCharacterConditions, withCharacterConditions } from "../../../../../web/src/models/characters/characterConditionStorage";
 import { getCurrentMaxHp } from "../../../../../web/src/models/characters/characterHp";
 import { getItemContainerId, isCompartment, isInsideCompartment, releaseCompartmentContents, validateInventoryCompartments } from "../../../../../web/src/models/items/itemCompartments";
+import { getUsedPocketSlots, MAX_POCKET_SLOTS } from "../../../../../web/src/models/items/itemPocketability";
 import { areAllCurrenciesInBagOfHolding, setCurrenciesInsideBagOfHolding } from "../../../../../web/src/models/items/Currency";
 import type { Itemmable } from "../../../../../web/src/models/items/item";
 import { normalizeItemText } from "../../../../../web/src/lib/textNormalization";
@@ -661,6 +662,10 @@ function findCompartmentViolation(
     return error
   }
   for (const characterId of characterIds) {
+    const priorPockets = (before[characterId]?.character as unknown as CharacterTemplateProps | undefined)?.equipment?.pockets ?? []
+    const nextPockets = (after[characterId]?.character as unknown as CharacterTemplateProps | undefined)?.equipment?.pockets ?? []
+    const priorSlots = getUsedPocketSlots(priorPockets), nextSlots = getUsedPocketSlots(nextPockets)
+    if (!Number.isFinite(nextSlots) || (nextSlots > MAX_POCKET_SLOTS + 0.000001 && nextSlots > priorSlots + 0.000001)) return "Os bolsos excedem a capacidade de 8 slots."
     const beforeInventory = (before[characterId]?.character as unknown as CharacterTemplateProps | undefined)?.inventory ?? []
     const afterInventory = (after[characterId]?.character as unknown as CharacterTemplateProps | undefined)?.inventory ?? []
     const error = changed(beforeInventory, afterInventory)

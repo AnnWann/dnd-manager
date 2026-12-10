@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../../../models/items/itemPocketability"
 import { useEffect, useMemo, useState } from "react"
 
 import { Button } from "../../../components/ui/Button"
@@ -174,12 +175,12 @@ function getEquipmentOptions(
   }
 
   if (canItemGoInPocket(item)) {
-    const pocketFull = character.get("equipment").pockets.length >= 8
+    const pocketFull = !canFitPocketItems(character.get("equipment").pockets, [item])
     options.push({
       key: "pocket",
       label: pocketFull ? "Bolso cheio" : "Bolso",
       description: pocketFull
-        ? "Os oito espaços de bolso já estão ocupados."
+        ? "Não há slots de bolso suficientes para este item."
         : "Armazena o item diretamente em um espaço de bolso.",
       available: !pocketFull,
       destination: { type: "pocket" },

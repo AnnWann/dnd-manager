@@ -1,3 +1,4 @@
+import { getItemOccupiedSlots } from "../../../models/items/itemPocketability"
 import { Button } from "../../../components/ui/Button"
 import { Modal } from "../../../components/ui/Modal"
 import type { EquippedItemDestination } from "../../../models/characters/characterEquippedItemMovement"
@@ -20,7 +21,7 @@ export function EquippedItemDestinationDialog({
   if (!open) return null
 
   const canUsePocket = canItemGoInPocket(item)
-  const pocketFull = pocketCount >= 8
+  const pocketFull = pocketCount + getItemOccupiedSlots(item) > 8 + 0.000001
 
   function move(destination: EquippedItemDestination) {
     onMove(destination)
@@ -50,7 +51,7 @@ export function EquippedItemDestinationDialog({
               title={pocketFull ? "Bolso cheio" : "Bolso"}
               description={
                 pocketFull
-                  ? "Os oito espaços de bolso já estão ocupados."
+                  ? "Não há slots de bolso suficientes para este item."
                   : "Move o item diretamente para um dos espaços de bolso."
               }
               disabled={pocketFull}

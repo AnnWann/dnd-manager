@@ -2,6 +2,7 @@ import type { Itemmable } from "./item"
 import { isBagOfHoldingItem } from "./item"
 import { getItemStackWeightKg } from "./itemWeight"
 import { getStandardItemVolumeLiters, STANDARD_CONTAINER_SIZES } from "./standardItemVolumes"
+import { getItemOccupiedSlots } from "./itemPocketability"
 
 export type CompartmentSizeUnit = "slots" | "liters"
 export type ItemCompartment = {
@@ -11,6 +12,8 @@ export type ItemCompartment = {
   maxWeightKg: number | null
   /** Extradimensional storage doesn't add contents to carried weight. */
   extradimensional?: boolean
+  /** Contents do not add carried weight; space and internal limits still apply. */
+  ignoreContentsWeight?: boolean
 }
 
 export const BAG_OF_HOLDING_COMPARTMENT: ItemCompartment = {
@@ -63,13 +66,13 @@ export function getCompartmentContents(items: Itemmable[], containerId: string):
   return items.filter(item => getItemContainerId(item, items) === containerId && item.id !== containerId)
 }
 
-/** A stack takes one slot by default; liters are per item, not per stack. */
+/** Slot mode is configurable; liters are always per item. */
 export function getItemOccupiedSize(
   item: Itemmable,
   unit: CompartmentSizeUnit,
   inventory?: Itemmable[],
 ): number {
-  if (unit === "slots") return Math.max(0, item.slotsUsed ?? 1)
+  if (unit === "slots") return getItemOccupiedSlots(item)
   return getPackedVolumeLiters(item, inventory, new Set())
 }
 
@@ -120,7 +123,8 @@ function getPhysicalItemWeight(item: Itemmable, items: Itemmable[], visited: Set
   if (visited.has(item.id)) return 0
   const updatedVisited = new Set(visited)
   updatedVisited.add(item.id)
-  const contents = getItemCompartment(item)?.extradimensional
+  const compartment = getItemCompartment(item)
+  const contents = compartment?.extradimensional || compartment?.ignoreContentsWeight
     ? 0
     : getCompartmentContents(items, item.id)
       .reduce((sum, child) => sum + getPhysicalItemWeight(child, items, updatedVisited), 0)
@@ -161,8 +165,10 @@ export function validateInventoryCompartments(items: Itemmable[]): string | unde
     const slots = item.slotsUsed
     if (unitSize !== undefined && (!Number.isFinite(unitSize) || unitSize < 0)) return "Volume inválido."
     if (slots !== undefined && (!Number.isFinite(slots) || slots < 0)) return "Número de slots inválido."
+    if (item.slotUsageMode !== undefined && !["stack", "unit"].includes(item.slotUsageMode)) return "Contagem de slots inválida."
     if (item.compartment) {
       const config = item.compartment
+      if (config.ignoreContentsWeight !== undefined && typeof config.ignoreContentsWeight !== "boolean") return "Propriedade de peso dos conteúdos inválida."
       if (!["slots", "liters"].includes(config.unit) || !Number.isFinite(config.capacity) || config.capacity < 0 ||
         (config.maxWeightKg !== null && (!Number.isFinite(config.maxWeightKg) || config.maxWeightKg < 0))) {
         return `Capacidade inválida em ${item.name || "compartimento"}.`

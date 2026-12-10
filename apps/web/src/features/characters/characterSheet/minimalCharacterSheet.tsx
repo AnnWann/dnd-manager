@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../../../models/items/itemPocketability"
 import { CharacterMacrosPanel } from "./CharacterMacrosPanel"
 import { getCharacterConditions } from "../../../models/characters/characterConditionStorage"
 import { UnarmedAttackTile } from "../../../../../../packages/game-ui/src/UnarmedAttackTile"
@@ -461,7 +462,7 @@ export function MinimalCharacterSheet({
         equippedWeapons={equippedWeapons}
         selectedPocketWeaponId={selectedPocketWeapon?.item.id ?? ""}
         selectedEquippedWeaponId={selectedEquippedWeapon?.id ?? ""}
-        pocketsFull={character.get("equipment").pockets.length >= 8}
+        pocketsFull={!canFitPocketItems(character.get("equipment").pockets, selectedEquippedWeapon ? [selectedEquippedWeapon] : [{ slotsUsed: 1 }])}
         onSelectedPocketWeaponChange={setSelectedPocketWeaponId}
         onSelectedEquippedWeaponChange={setSelectedEquippedWeaponId}
         onWield={wieldSelectedPocketWeapon}

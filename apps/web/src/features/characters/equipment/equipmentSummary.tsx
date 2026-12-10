@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import { getCarriedWeightKg } from "../../../models/characters/characterEncumbrance"
 import { getUsedArmsIncludingShield } from "../../../models/characters/characterEquipmentInteractions"
@@ -16,7 +17,7 @@ export function EquipmentSummary({ character }: Props) {
   const usedFingers = character.getUsedFingers()
   const totalFingers = character.getTotalFingers()
 
-  const usedPockets = equipment.pockets.length
+  const usedPockets = getUsedPocketSlots(equipment.pockets)
   const totalPockets = 8
 
   const totalWeight = getCarriedWeightKg(character)
@@ -40,7 +41,7 @@ export function EquipmentSummary({ character }: Props) {
       <div className="rounded-md border border-border bg-bg px-2 py-1.5">
         <div className="text-xs text-text">Bolsos</div>
         <div className="mt-1 text-sm font-semibold text-textH">
-          {usedPockets}/{totalPockets}
+          {usedPockets.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/{totalPockets}
         </div>
       </div>
 

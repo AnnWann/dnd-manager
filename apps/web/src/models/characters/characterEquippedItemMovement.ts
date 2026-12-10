@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../items/itemPocketability"
 import type { CharacterTemplate } from "./CharacterTemplate"
 import type { Itemmable } from "../items/item"
 import { canItemGoInPocket } from "../items/itemPocketability"
@@ -150,7 +151,7 @@ export function moveEquippedItemToCharacterStorage(
 
   if (destination === "pocket") {
     if (!canItemGoInPocket(item)) return character
-    if (character.get("equipment").pockets.length >= 8) return character
+    if (!canFitPocketItems(character.get("equipment").pockets, [item])) return character
   }
 
   const removed = removeEquippedItem(character, reference)

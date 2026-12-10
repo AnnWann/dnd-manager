@@ -186,6 +186,7 @@ export function instantiateMatchingStandardItem(
     volumeLiters: item.volumeLiters ?? instantiated.volumeLiters,
     compartment: item.compartment ?? instantiated.compartment,
     slotsUsed: item.slotsUsed ?? instantiated.slotsUsed,
+    slotUsageMode: item.slotUsageMode ?? instantiated.slotUsageMode,
     attuned: item.attuned === true,
   })
 }
@@ -225,6 +226,7 @@ export function normalizeStandardItem(item: Itemmable): Itemmable {
       containerId: item.containerId,
       volumeLiters: canonical.volumeLiters,
       slotsUsed: item.slotsUsed,
+      slotUsageMode: item.slotUsageMode,
       compendiumItemId: sourceId,
       itemOrigin: "standard",
     }
@@ -240,6 +242,7 @@ export function normalizeStandardItem(item: Itemmable): Itemmable {
       containerId: item.containerId,
       volumeLiters: item.volumeLiters ?? definition.item.volumeLiters,
       slotsUsed: item.slotsUsed,
+      slotUsageMode: item.slotUsageMode,
       compendiumItemId: sourceId,
       itemOrigin: "standard",
     }
@@ -249,6 +252,8 @@ export function normalizeStandardItem(item: Itemmable): Itemmable {
     ...structuredClone(definition.item),
     id: item.id,
     quantity: Math.max(1, Math.trunc(Number(item.quantity) || 1)),
+    slotsUsed: item.slotsUsed ?? definition.item.slotsUsed,
+    slotUsageMode: item.slotUsageMode ?? definition.item.slotUsageMode,
     notes: typeof item.notes === "string" ? item.notes : "",
     insideBagOfHolding: item.insideBagOfHolding === true,
     attuned:

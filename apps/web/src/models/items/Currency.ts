@@ -136,6 +136,7 @@ export function normalizeCurrencyItem(item: Itemmable): CurrencyItem {
     containerId: item.containerId,
     volumeLiters: item.volumeLiters ?? 0.002,
     slotsUsed: item.slotsUsed,
+    slotUsageMode: item.slotUsageMode,
     heldHands: undefined,
     ...(metadata.version === undefined ? {} : { version: metadata.version }),
     ...(metadata.updatedAt === undefined
