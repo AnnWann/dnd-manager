@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { Scale, Shield } from "lucide-react"
 
@@ -52,7 +53,7 @@ export function EquipmentSingleSlotSection({
         <EquipmentItemCard
           characterId={character.get("id")}
           reference={reference}
-          pocketCount={character.get("equipment").pockets.length}
+          pocketCount={getUsedPocketSlots(character.get("equipment").pockets)}
           item={item}
           fallbackName="Item sem nome"
           badges={[title]}

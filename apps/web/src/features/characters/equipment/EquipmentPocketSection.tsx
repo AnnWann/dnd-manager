@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import { EmptyEquipmentSlot } from "./EmptyEquipmentSlot"
 import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { Button } from "../../../components/ui/Button"
@@ -131,7 +132,7 @@ export function EquipmentPocketsSection({
     <div className="rounded-md border border-border p-3">
       <div className="mb-3">
         <div className="text-sm font-medium text-textH">Bolsos</div>
-        <div className="text-xs text-text">{pockets.length}/8 bolsos usados</div>
+        <div className="text-xs text-text">{getUsedPocketSlots(pockets).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}/8 slots de bolso usados</div>
       </div>
 
       {(
@@ -228,7 +229,7 @@ export function EquipmentPocketsSection({
             </div>
             </EquipmentDetailsTile>
           ))}
-          {Array.from({length: Math.max(0,8-pockets.length)}, (_,index) => <EmptyEquipmentSlot key={`empty-${index}`} character={character} updateCharacter={updateCharacter} slot="pocket" label="Bolso livre" />)}
+          {Array.from({length: Math.max(0,Math.ceil(8-getUsedPocketSlots(pockets)))}, (_,index) => <EmptyEquipmentSlot key={`empty-${index}`} character={character} updateCharacter={updateCharacter} slot="pocket" label="Bolso livre" />)}
         </div>
       )}
     </div>

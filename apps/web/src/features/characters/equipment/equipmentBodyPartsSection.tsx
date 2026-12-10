@@ -1,3 +1,4 @@
+import { getUsedPocketSlots } from "../../../models/items/itemPocketability"
 import { Blocks, Scale } from "lucide-react"
 
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
@@ -39,7 +40,7 @@ export function EquipmentBodyPartsSection({ character, updateCharacter }: Props)
               key={item.id}
               characterId={character.get("id")}
               reference={{ type: "body-part", itemId: item.id }}
-              pocketCount={character.get("equipment").pockets.length}
+              pocketCount={getUsedPocketSlots(character.get("equipment").pockets)}
               item={item}
               fallbackName="Parte corporal sem nome"
               badges={["Parte corporal"]}

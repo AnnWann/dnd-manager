@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../../../models/items/itemPocketability"
 import { HandGripPanel } from "../../../../../../packages/game-ui/src/HandGripPanel"
 import { useEffect, useState } from "react"
 import { PackageOpen, Send } from "lucide-react"
@@ -67,7 +68,7 @@ export function HandItemActionsDialog({
     itemIsWeapon && isWeaponImprovisedGrip(occupant.item)
   const canPocketSelected =
     !userMode && canItemGoInPocket(occupant.item)
-  const pocketFull = character.get("equipment").pockets.length >= 8
+  const pocketFull = !canFitPocketItems(character.get("equipment").pockets, [occupant.item])
   const canMoveToGround =
     !userMode && canUseGroundInventory && Boolean(moveEquippedItemToGround)
   const canDropToGround =

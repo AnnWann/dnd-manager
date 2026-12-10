@@ -1,4 +1,5 @@
 import type { CharacterTemplateProps } from "../../../../../web/src/models/characters/CharacterTemplate";
+import { getUsedPocketSlots, MAX_POCKET_SLOTS } from "../../../../../web/src/models/items/itemPocketability";
 import { CharacterTemplate } from "../../../../../web/src/models/characters/CharacterTemplate";
 import {
   updateEquippedItem,
@@ -88,6 +89,13 @@ export class SessionActor extends MagicSessionActor {
     }
     if (!next || JSON.stringify(current.toJSON()) === JSON.stringify(next.toJSON())) {
       sendError(webSocket, "EQUIPMENT_OPERATION_REJECTED", "The requested equipment operation is invalid for the current character state.");
+      return;
+    }
+
+    const priorSlots = getUsedPocketSlots(current.get("equipment").pockets);
+    const nextSlots = getUsedPocketSlots(next.get("equipment").pockets);
+    if (!Number.isFinite(nextSlots) || (nextSlots > MAX_POCKET_SLOTS + 0.000001 && nextSlots > priorSlots + 0.000001)) {
+      sendError(webSocket, "POCKET_CAPACITY_EXCEEDED", "Os bolsos excedem a capacidade de 8 slots.");
       return;
     }
 

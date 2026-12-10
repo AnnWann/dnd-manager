@@ -185,7 +185,7 @@ export function WeaponSwapDialog({
                 type="button"
                 className="h-10 rounded-md border border-border bg-bg-subtle px-3 text-xs font-semibold text-textH transition-colors hover:border-accentBorder hover:bg-accentBg disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={equippedWeapons.length === 0 || pocketsFull}
-                title={pocketsFull ? "Os oito espaços de bolso estão ocupados" : undefined}
+                title={pocketsFull ? "Não há slots de bolso suficientes para guardar esta arma" : undefined}
                 onClick={onStow}
               >
                 Guardar no bolso
@@ -202,7 +202,7 @@ export function WeaponSwapDialog({
             </div>
             {pocketsFull ? (
               <div className="text-[11px] text-danger">
-                Os oito espaços de bolso estão ocupados.
+                Não há slots de bolso suficientes para guardar esta arma.
               </div>
             ) : null}
           </section>

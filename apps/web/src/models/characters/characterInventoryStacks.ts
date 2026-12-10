@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../items/itemPocketability"
 import { mergeItemIntoInventory } from "../../../../../packages/game-core/src/inventoryStacks"
 export { mergeItemIntoInventory } from "../../../../../packages/game-core/src/inventoryStacks"
 import type { CharacterTemplate } from "./CharacterTemplate"
@@ -23,7 +24,7 @@ export function equipInventoryStackWithRules(
   ]
 
   if (destination.type === "pocket") {
-    if (!canItemGoInPocket(item) || equipment.pockets.length >= 8) return character
+    if (!canItemGoInPocket(item) || !canFitPocketItems(equipment.pockets, [item])) return character
 
     return character
       .with("inventory", inventoryWithoutItem)

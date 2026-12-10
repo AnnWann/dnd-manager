@@ -1,3 +1,4 @@
+import { getUsedPocketSlots, canFitPocketItems } from "../../../models/items/itemPocketability"
 import { InventoryTileGrid } from "../../../../../../packages/game-ui/src/InventoryTileGrid"
 import { useState, type DragEvent, type ReactNode } from "react"
 import { ArrowLeft, Check, Folder, FolderOpen, GripVertical, MoveRight, Package, X } from "lucide-react"
@@ -60,6 +61,7 @@ export function InventoryGridBoard({
   const active = compartments.find(item => item.id === activeId)
   const showingPockets = pocketItems !== undefined && Boolean(renderPocketItem)
   const pockets = pocketItems ?? []
+  const usedPocketSlots = getUsedPocketSlots(pockets)
   const pocketActive = showingPockets && activeId === POCKETS
   const currentContainerId = active?.id
   const canMove = !mutationsDisabled && Boolean(onMoveItem || onMoveToPocket) && (compartments.length > 0 || showingPockets)
@@ -84,10 +86,10 @@ export function InventoryGridBoard({
     { ok: true } | { ok: false; reason: string } {
     if (destinationId === POCKETS) {
       if (!showingPockets || !onMoveToPocket) return { ok: false, reason: "Bolsos indisponíveis." }
-      if (pockets.length + ids.length > MAX_POCKETS) return { ok: false, reason: "Não há espaço nos bolsos (limite de 8)." }
       if (ids.some(id => !items.some(item => item.id === id && canItemGoInPocket(item) && !isCompartment(item)))) {
         return { ok: false, reason: "Um dos itens não pode ser guardado nos bolsos." }
       }
+      if (!canFitPocketItems(pockets, ids.map(id => items.find(item => item.id === id)!))) return { ok: false, reason: "Não há slots suficientes nos bolsos (limite de 8)." }
       return { ok: true }
     }
     if (!onMoveItem) return { ok: false, reason: "Movimentação indisponível." }
@@ -285,9 +287,9 @@ export function InventoryGridBoard({
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-textH">Bolsos</span>
                 {pocketActive ? <Check className="h-4 w-4 shrink-0 text-accent" /> : null}
               </div>
-              <div className="text-xs text-textMuted">{pockets.length}/{MAX_POCKETS} espaços ocupados</div>
+              <div className="text-xs text-textMuted">{format(usedPocketSlots)}/{MAX_POCKETS} espaços ocupados</div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg" aria-hidden="true">
-                <div className="h-full bg-accent" style={{ width: `${pockets.length / MAX_POCKETS * 100}%` }} />
+                <div className="h-full bg-accent" style={{ width: `${Math.min(100, usedPocketSlots / MAX_POCKETS * 100)}%` }} />
               </div>
               {draggedId ? <span className="text-[11px] text-textMuted">
                 {validateMove([draggedId], POCKETS).ok ? "Solte para guardar no bolso" : "Item incompatível ou sem espaço"}
@@ -314,7 +316,7 @@ export function InventoryGridBoard({
             </div>
             <p className="mt-1 text-xs text-textMuted">
               {filtered ? `${visible.length} item(ns) encontrados em todos os compartimentos` :
-                pocketActive ? `${pockets.length}/${MAX_POCKETS} espaços ocupados · Retire itens pelo menu de ações`
+                pocketActive ? `${format(usedPocketSlots)}/${MAX_POCKETS} espaços ocupados · Retire itens pelo menu de ações`
                 : active ? `${folderPath(active)} · ${activeContents.length} item(ns) dentro`
                 : "Itens não guardados em nenhum compartimento"}
             </p>
@@ -391,7 +393,7 @@ export function InventoryGridBoard({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-textH">{pocketDestination ? "Bolsos" : folderItem?.name || "Fora de compartimentos"}</span>
                 <span className="mt-1 block truncate text-xs text-textMuted">
-                  {pocketDestination ? `${pockets.length}/${MAX_POCKETS} espaços ocupados` : folderItem ? `${format(usage!.size)}/${format(getItemCompartment(folderItem)!.capacity)} ${getItemCompartment(folderItem)!.unit === "slots" ? "slots" : "L"}` : "Sem limite de recipiente"}
+                  {pocketDestination ? `${format(usedPocketSlots)}/${MAX_POCKETS} espaços ocupados` : folderItem ? `${format(usage!.size)}/${format(getItemCompartment(folderItem)!.capacity)} ${getItemCompartment(folderItem)!.unit === "slots" ? "slots" : "L"}` : "Sem limite de recipiente"}
                 </span>
                 {!validation.ok ? <span className="mt-1 block text-[11px] text-danger" title={validation.reason}>{validation.reason}</span> : null}
               </span>

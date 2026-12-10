@@ -1,3 +1,4 @@
+import { canFitPocketItems } from "../items/itemPocketability"
 // models/characters/characterEquipment.ts
 
 import type { CharacterTemplate } from "./CharacterTemplate"
@@ -298,7 +299,7 @@ export function addToPocketItem(
     throw new Error("Item is not pocketable")
   }
 
-  if (character.get("equipment").pockets.length >= 8) {
+  if (!canFitPocketItems(character.get("equipment").pockets, [item])) {
     throw new Error("All pockets are occupied")
   }
 
@@ -319,7 +320,7 @@ export function pocketInventoryItem(
     .get("inventory")
     .find((entry) => entry.id === itemId)
 
-  if (!item || !item.pocketable) return character
+  if (!item || !item.pocketable || !canFitPocketItems(character.get("equipment").pockets, [item])) return character
 
   const itemToPocket = {
     ...item,
@@ -342,12 +343,10 @@ export function updatePocketItem(
   index: number,
   item: Itemmable,
 ): CharacterTemplate {
-  return character.with("equipment", {
-    ...character.get("equipment"),
-    pockets: character.get("equipment").pockets.map((current, i) =>
-      i === index ? item : current,
-    ),
-  })
+  const equipment = character.get("equipment")
+  const pockets = equipment.pockets.map((current, i) => i === index ? item : current)
+  if (!canFitPocketItems(pockets)) return character
+  return character.with("equipment", { ...equipment, pockets })
 }
 
 export function removePocketItem(

@@ -83,8 +83,10 @@ export type Item = {
   compartment?: ItemCompartment
   /** Liters per item (defaults to 1). */
   volumeLiters?: number
-  /** Slots occupied by this stack (defaults to 1). */
+  /** Slots occupied per stack or per unit, according to slotUsageMode (defaults to 1). */
   slotsUsed?: number
+  /** Omitted values preserve the original per-stack behavior. */
+  slotUsageMode?: "stack" | "unit"
 
   /** Quantidade de mãos usadas enquanto o item está sendo segurado. */
   heldHands?: 1 | 2

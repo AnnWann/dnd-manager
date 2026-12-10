@@ -25,6 +25,7 @@ import {
 import { withShieldDefaults } from "../../models/items/equipment/Shield"
 import type { ItemKind, Itemmable } from "../../models/items/item"
 import { getItemCompartment } from "../../models/items/itemCompartments"
+import { getItemOccupiedSlots } from "../../models/items/itemPocketability"
 import { isBagOfHoldingItem } from "../../models/items/item"
 import {
   canItemGoInPocket,
@@ -382,13 +383,21 @@ export function ItemCreationDialog({
                     <Input type="number" min={0} step="any" value={draft.volumeLiters ?? 1}
                       onChange={event => patch(current => ({ ...current, volumeLiters: Math.max(0, Number(event.target.value) || 0) }))} />
                   </label>
-                  <label className="grid gap-1 text-xs text-text">
-                    Slots ocupados pela pilha
-                    <Input type="number" min={0} step="any" value={draft.slotsUsed ?? 1}
-                      onChange={event => patch(current => ({ ...current, slotsUsed: Math.max(0, Number(event.target.value) || 0) }))} />
-                  </label>
+                  <div className="grid gap-2">
+                    <label className="grid gap-1 text-xs text-text">
+                      {draft.slotUsageMode === "unit" ? "Slots ocupados por unidade" : "Slots ocupados pela pilha"}
+                      <Input type="number" min={0} step="any" value={draft.slotsUsed ?? 1}
+                        onChange={event => patch(current => ({ ...current, slotsUsed: Math.max(0, Number(event.target.value) || 0) }))} />
+                    </label>
+                    <label className="flex items-center gap-2 text-xs text-text">
+                      <input type="checkbox" checked={draft.slotUsageMode === "unit"}
+                        onChange={event => patch(current => ({ ...current, slotUsageMode: event.target.checked ? "unit" : "stack" }))}/>
+                      Contar slots por unidade
+                    </label>
+                    <p className="text-[11px] text-textMuted">Total desta pilha: {getItemOccupiedSlots(draft).toLocaleString("pt-BR")} slots. Vale também para os bolsos.</p>
+                  </div>
                 </div>
-                <p className="text-[11px] leading-5 text-textMuted">Se não definidos, cada unidade ocupa 1 L e cada pilha ocupa 1 slot. O peso continua em kg por unidade.</p>
+                <p className="text-[11px] leading-5 text-textMuted">Sem configuração, cada unidade ocupa 1 L e cada pilha ocupa 1 slot. Ao contar por unidade, os slots são multiplicados pela quantidade. O peso continua em kg por unidade.</p>
                 <label className="flex items-center gap-2 text-xs text-textH">
                   <input type="checkbox" checked={Boolean(getItemCompartment(draft))}
                     disabled={isBagOfHoldingItem(draft)}
@@ -440,6 +449,15 @@ export function ItemCreationDialog({
                           }))} />
                       </label>
                     ) : null}
+                    <label className="flex items-center gap-2 text-xs text-textH sm:col-span-2">
+                      <input type="checkbox" checked={Boolean(getItemCompartment(draft)!.ignoreContentsWeight || getItemCompartment(draft)!.extradimensional)}
+                        disabled={isBagOfHoldingItem(draft)}
+                        onChange={event => patch(current => ({ ...current, compartment: {
+                          ...getItemCompartment(current)!, ignoreContentsWeight: event.target.checked,
+                        } }))}/>
+                      Ignorar o peso dos conteúdos
+                    </label>
+                    <p className="text-[11px] text-textMuted sm:col-span-2">O peso do recipiente continua contando. Os limites de espaço e de peso interno continuam valendo.</p>
                     {isBagOfHoldingItem(draft) ? <p className="text-xs text-textMuted sm:col-span-2">A Bolsa Mágica possui capacidade canônica protegida.</p> : null}
                   </div>
                 ) : null}
