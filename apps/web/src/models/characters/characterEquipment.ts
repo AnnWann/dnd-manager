@@ -325,6 +325,8 @@ export function pocketInventoryItem(
   const itemToPocket = {
     ...item,
     insideBagOfHolding: false,
+    containerId: undefined,
+    containerSectionId: undefined,
   }
 
   return character
@@ -476,6 +478,8 @@ export function equipInventoryItem(
   const itemToEquip = {
     ...item,
     insideBagOfHolding: false,
+    containerId: undefined,
+    containerSectionId: undefined,
   }
 
   if (itemToEquip.equipSlot === "weapon") {

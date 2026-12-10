@@ -24,7 +24,7 @@ export function mergeItemIntoInventory<TItem extends StackableItem>(
   item: TItem,
 ): TItem[] {
   const quantity = Math.max(1, Math.trunc(item.quantity ?? 1))
-  const unpacked = { ...item, containerId: undefined, insideBagOfHolding: false }
+  const unpacked = { ...item, containerId: undefined, containerSectionId: undefined, insideBagOfHolding: false }
   const index = inventory.findIndex((entry) => itemsShareStack(entry, unpacked))
 
   if (index < 0) {

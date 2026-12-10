@@ -80,6 +80,8 @@ export type Item = {
   insideBagOfHolding?: boolean
   /** Parent compartment ID; inventories remain flat for interoperability. */
   containerId?: string
+  /** Stable division within the parent container; omitted for its main space. */
+  containerSectionId?: string
   compartment?: ItemCompartment
   /** Liters per item (defaults to 1). */
   volumeLiters?: number

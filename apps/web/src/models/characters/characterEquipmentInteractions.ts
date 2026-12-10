@@ -61,6 +61,8 @@ export function equipInventoryItemWithRules(
   const itemToEquip = {
     ...item,
     insideBagOfHolding: false,
+    containerId: undefined,
+    containerSectionId: undefined,
   }
 
   if (item.equipSlot === "shield" || item.kind === "shield") {
@@ -156,6 +158,7 @@ export function pocketInventoryItemWithRules(
     pocketable: true,
     insideBagOfHolding: false,
     containerId: undefined,
+    containerSectionId: undefined,
   }))
   const remainingQuantity = availableQuantity - movedQuantity
   const nextInventory = [
@@ -233,6 +236,8 @@ export function swapPocketWeaponWithRules(
       quantity: 1,
       heldHands: undefined,
       insideBagOfHolding: false,
+      containerId: undefined,
+      containerSectionId: undefined,
       pocketable: true,
     }
     if (canFitPocketItems(pockets, [stowed])) {
@@ -306,6 +311,9 @@ function equipItemInHand(
     const nextWeapon: Weapon = {
       ...weapon,
       quantity: 1,
+      containerId: undefined,
+      containerSectionId: undefined,
+      insideBagOfHolding: false,
       heldHands: undefined,
       wieldedTwoHanded: hands === 2,
     }
@@ -318,6 +326,7 @@ function equipItemInHand(
       pocketable: true,
       insideBagOfHolding: false,
       containerId: undefined,
+      containerSectionId: undefined,
     }))
     const leftoverQuantity = remainingQuantity - pocketedQuantity
     const nextInventory = [
@@ -358,6 +367,8 @@ function equipItemInHand(
           quantity: 1,
           heldHands: hands,
           insideBagOfHolding: false,
+          containerId: undefined,
+          containerSectionId: undefined,
         },
       ],
     })

@@ -12,7 +12,7 @@ import { ItemDropdownDetails } from "./itemDropdownDetails"
 import { InventoryGridBoard } from "./InventoryGridBoard"
 import { InventoryItemTile } from "./InventoryItemTile"
 import { InventoryFloatingMenu } from "./InventoryFloatingMenu"
-import { canStoreItem, getItemContainerId, isCompartment } from "../../../models/items/itemCompartments"
+import { canStoreItem, getItemContainerId, isCompartment, getCompartmentDestinations, getItemStorageDestinationId } from "../../../models/items/itemCompartments"
 import { Select } from "../../../components/ui/Select"
 import type { EquippedInventoryEntry } from "../../../models/characters/characterEquippedInventory"
 import type { ReactNode } from "react"
@@ -537,7 +537,7 @@ function CurrencyWallet({
               <div className="mt-3 flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-[11px] text-textMuted">
                   {getItemContainerId(item, allItems)
-                    ? `Em: ${allItems.find(entry => entry.id === getItemContainerId(item, allItems))?.name ?? "Compartimento"}`
+                    ? `Em: ${getCompartmentDestinations(allItems).find(entry => entry.id === getItemStorageDestinationId(item, allItems))?.name ?? "Compartimento"}`
                     : "Fora de compartimentos"}
                 </span>
                 <InventoryFloatingMenu label={`Ações de ${item.name || "moedas"}`} placement="above">
@@ -546,15 +546,15 @@ function CurrencyWallet({
                   <div className="grid gap-1">
                     {onMoveItem ? <label className="mb-2 grid gap-1 text-[11px] text-textMuted">
                       Mover para
-                      <Select value={getItemContainerId(item, allItems) ?? ""}
+                      <Select value={getItemStorageDestinationId(item, allItems) ?? ""}
                         disabled={mutationsDisabled}
                         onChange={event => {
                           onMoveItem(item.id, event.target.value || undefined)
                           close()
                         }}>
                         <option value="">Fora de compartimentos</option>
-                        {allItems.filter(isCompartment).map(container =>
-                          <option key={container.id} value={container.id}>{container.name}</option>)}
+                        {getCompartmentDestinations(allItems).map(destination =>
+                          <option key={destination.id} value={destination.id} disabled={!canStoreItem(allItems, item.id, destination.id).ok}>{destination.name}</option>)}
                       </Select>
                     </label> : null}
                     <button type="button" onClick={() => {
