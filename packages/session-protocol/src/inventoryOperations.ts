@@ -10,7 +10,7 @@ export type SessionInventoryOperation<TItem, TDestination, TTransfer, TEquipped>
   | { type: "character.inventory.bag.toggle"; characterId: string; itemId: string }
   | { type: "character.inventory.currenciesBag.set"; characterId: string; insideBagOfHolding: boolean }
   | { type: "character.inventory.attunement.toggle"; characterId: string; itemId: string }
-  | { type: "character.ammunition.spend"; characterId: string; weaponId: string; ammunitionKey: string; ammunitionName: string; quantity: number }
+  | { type: "character.ammunition.spend"; characterId: string; weaponId: string; ammunitionKeys?: string[]; ammunitionKey?: string; ammunitionName?: string; quantity: number }
   | { type: "inventory.item.transfer"; characterId: string; request: TTransfer }
   | { type: "party.item.add"; characterId: string; depotId?: string; item: TItem }
   | { type: "party.item.update"; characterId: string; depotId?: string; itemId: string; item: TItem }

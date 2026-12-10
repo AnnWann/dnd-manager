@@ -1,5 +1,6 @@
 import { getPartyDepots, getDailyDepotSupplies, applyDailyDepotSupplies, type PartyDepot } from "../../../../web/src/models/items/PartyDepot";
 import { handleRollAdjustment, broadcastRollResult } from "./rollAdjustment";
+import { spendWeaponAmmunition } from "./weaponAmmunition";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import type { HiddenSpellCommitment } from "../../../../../packages/session-protocol/src/hiddenSpellcasting";
 import { applyCriticalDamageRule } from "../../../../web/src/shared/session-runtime/criticalDamage";
@@ -838,6 +839,15 @@ export class SessionActor extends DurableObject<Env> {
       return;
     }
 
+    if (request.source.type === "weapon" && resolved.result.attack) {
+      const ammunition = await spendWeaponAmmunition(this.ctx.storage, this.activeSockets(), connection, {
+        characterId, weaponId: request.source.weaponId, quantity: 1,
+        roll: { type: "session.action.result", result: resolved.result },
+      });
+      if (!ammunition.ok) { this.sendError(webSocket, ammunition.code, ammunition.message); return; }
+      if (ammunition.roll?.type === "session.action.result") resolved.result = ammunition.roll.result;
+    }
+
     if (request.source.type === "ability" && isDigitalDiceRollingEnabled(runtimeConfig)) {
       const abilityId = request.source.abilityId;
       const rolledAbility = [
@@ -1045,6 +1055,15 @@ export class SessionActor extends DurableObject<Env> {
     if (!resolved.ok) {
       this.sendError(webSocket, resolved.code, resolved.message);
       return;
+    }
+
+    if (request.source.type === "weapon-attack") {
+      const ammunition = await spendWeaponAmmunition(this.ctx.storage, this.activeSockets(), connection, {
+        characterId, weaponId: request.source.weaponId, quantity: 1,
+        roll: { type: "session.dice.result", result: resolved.result },
+      });
+      if (!ammunition.ok) { this.sendError(webSocket, ammunition.code, ammunition.message); return; }
+      if (ammunition.roll?.type === "session.dice.result") resolved.result = ammunition.roll.result;
     }
 
     // A successful character-sheet initiative roll is also its combat roster

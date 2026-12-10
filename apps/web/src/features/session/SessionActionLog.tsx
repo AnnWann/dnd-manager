@@ -146,7 +146,7 @@ export function SessionActionLog() {
     ...sessionLog.map((record) => ({ source: "session" as const, record })),
   ].sort((left, right) => new Date(right.record.createdAt).getTime() - new Date(left.record.createdAt).getTime()), [sessionLog, visibleLegacyRecords])
 
-  const filteredRecords=useMemo(()=>records.filter(({record})=>{const operation=record.operation;const type=operation.type;const category=logCategory==="all"||(logCategory==="combat"&&/hp|initiative|condition/.test(type))||(logCategory==="resources"&&/ability|spellSlot|pactSlot|rest|resource|customSystem/i.test(type))||(logCategory==="inventory"&&/inventory|item|transfer/i.test(type));const id="characterId" in operation&&typeof operation.characterId==="string"?operation.characterId:"";return category&&(!logQuery.trim()||`${type} ${characterNames.get(id)??""}`.toLocaleLowerCase("pt-BR").includes(logQuery.trim().toLocaleLowerCase("pt-BR")))}),[records,logQuery,logCategory,characterNames])
+  const filteredRecords=useMemo(()=>records.filter(({record})=>{const operation=record.operation;const type=operation.type;const category=logCategory==="all"||(logCategory==="combat"&&/hp|initiative|condition/.test(type))||(logCategory==="resources"&&/ability|spellSlot|pactSlot|rest|resource|customSystem/i.test(type))||(logCategory==="inventory"&&/inventory|item|transfer|ammunition/i.test(type));const id="characterId" in operation&&typeof operation.characterId==="string"?operation.characterId:"";return category&&(!logQuery.trim()||`${type} ${characterNames.get(id)??""}`.toLocaleLowerCase("pt-BR").includes(logQuery.trim().toLocaleLowerCase("pt-BR")))}),[records,logQuery,logCategory,characterNames])
   const pageCount = Math.max(1, Math.ceil(filteredRecords.length / LOG_PAGE_SIZE))
   const visibleRecords = useMemo(
     () => filteredRecords.slice(page * LOG_PAGE_SIZE, (page + 1) * LOG_PAGE_SIZE),
@@ -1286,6 +1286,11 @@ function describeSessionOperation(
     case "character.inventory.item.update": return `Atualizou um item do inventário de ${characterName}.`
     case "character.inventory.item.remove": return `Removeu um item do inventário de ${characterName}.`
     case "character.inventory.item.consume": return `${characterName} consumiu um item.`
+    case "character.ammunition.spend": {
+      const outcomes = (operation as typeof operation & { ammunitionOutcomes?: Array<{ name: string; destroyed: number; recoverable: number }> }).ammunitionOutcomes
+      return `${characterName} gastou munição de ${operation.quantity} disparo(s): ${operation.ammunitionName || "munição"}.`
+        + (Array.isArray(outcomes) ? " " + outcomes.map(outcome => `${outcome.name}: ${outcome.destroyed} destruída(s), ${outcome.recoverable} recuperável(is).`).join(" ") : "")
+    }
     case "character.inventory.item.equip": return `${characterName} equipou um item do inventário.`
     case "character.inventory.bag.toggle": return `${characterName} moveu um item para dentro/fora da Bolsa Mágica.`
     case "character.inventory.currenciesBag.set": return `${characterName} ${operation.insideBagOfHolding ? "guardou" : "retirou"} as moedas da Bolsa Mágica.`

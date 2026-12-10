@@ -23,9 +23,17 @@ export type Weapon = Equipment & {
   proficient: boolean
   /** Tipos de munição que esta instância de arma pode consumir. */
   compatibleAmmunitionKeys?: string[]
-  /** Munição escolhida para o próximo gasto rápido desta arma. */
+  /** Componentes consumidos juntos em cada disparo (uma unidade de cada). */
+  selectedAmmunitionKeys?: string[]
+  /** Destino de cada componente após o disparo, configurado nesta arma. */
+  ammunitionRecovery?: Record<string, AmmunitionRecovery>
+  /** Seleção legada, usada somente quando selectedAmmunitionKeys está ausente. */
   selectedAmmunitionKey?: string
 }
+
+export type AmmunitionRecovery =
+  | { mode: "keep" | "destroy" }
+  | { mode: "chance"; breakChance: number }
 
 export type WeaponProperty = {
   id: WeaponPropertyId

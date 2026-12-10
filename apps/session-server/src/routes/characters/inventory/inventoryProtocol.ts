@@ -85,8 +85,12 @@ export function parseInventoryClientMessage(raw: string): SessionInventoryClient
     operation.type === "character.ammunition.spend" &&
     (
       typeof operation.weaponId !== "string" || !operation.weaponId.trim() ||
-      typeof operation.ammunitionKey !== "string" || !operation.ammunitionKey.trim() ||
-      typeof operation.ammunitionName !== "string" || !operation.ammunitionName.trim() ||
+      (operation.ammunitionKeys !== undefined
+        ? !Array.isArray(operation.ammunitionKeys) || operation.ammunitionKeys.length < 1 || operation.ammunitionKeys.length > 20
+          || operation.ammunitionKeys.some(key => typeof key !== "string" || !key.trim())
+          || new Set(operation.ammunitionKeys).size !== operation.ammunitionKeys.length
+        : typeof operation.ammunitionKey !== "string" || !operation.ammunitionKey.trim()) ||
+      (operation.ammunitionName !== undefined && (typeof operation.ammunitionName !== "string" || !operation.ammunitionName.trim())) ||
       typeof operation.quantity !== "number" || !Number.isInteger(operation.quantity) ||
       operation.quantity < 1 || operation.quantity > 100
     )
