@@ -24,7 +24,7 @@ import {
 } from "../../models/items/Currency"
 import { withShieldDefaults } from "../../models/items/equipment/Shield"
 import type { ItemKind, Itemmable } from "../../models/items/item"
-import { getItemCompartment } from "../../models/items/itemCompartments"
+import { getItemCompartment, withQuiverSubcompartments, type Subcompartment } from "../../models/items/itemCompartments"
 import { getItemOccupiedSlots } from "../../models/items/itemPocketability"
 import { isBagOfHoldingItem } from "../../models/items/item"
 import {
@@ -411,7 +411,7 @@ export function ItemCreationDialog({
                 </label>
                 {getItemCompartment(draft) ? (
                   <div className="grid gap-3 rounded-lg border border-border bg-bg p-3 sm:grid-cols-2">
-                    <label className="grid gap-1 text-xs text-text">Unidade da capacidade
+                    <label className="grid gap-1 text-xs text-text">Unidade da capacidade principal
                       <SharedSelect value={getItemCompartment(draft)!.unit}
                         disabled={isBagOfHoldingItem(draft)}
                         onChange={event => patch(current => ({
@@ -422,7 +422,7 @@ export function ItemCreationDialog({
                         <option value="liters">Litros</option>
                       </SharedSelect>
                     </label>
-                    <label className="grid gap-1 text-xs text-text">Capacidade
+                    <label className="grid gap-1 text-xs text-text">Capacidade principal (fora das divisões)
                       <Input type="number" min={0} step="any" value={getItemCompartment(draft)!.capacity}
                         disabled={isBagOfHoldingItem(draft)}
                         onChange={event => patch(current => ({
@@ -451,13 +451,59 @@ export function ItemCreationDialog({
                     ) : null}
                     <label className="flex items-center gap-2 text-xs text-textH sm:col-span-2">
                       <input type="checkbox" checked={Boolean(getItemCompartment(draft)!.ignoreContentsWeight || getItemCompartment(draft)!.extradimensional)}
-                        disabled={isBagOfHoldingItem(draft)}
+                        disabled={isBagOfHoldingItem(draft) || getItemCompartment(draft)!.extradimensional}
                         onChange={event => patch(current => ({ ...current, compartment: {
                           ...getItemCompartment(current)!, ignoreContentsWeight: event.target.checked,
                         } }))}/>
                       Ignorar o peso dos conteúdos
                     </label>
                     <p className="text-[11px] text-textMuted sm:col-span-2">O peso do recipiente continua contando. Os limites de espaço e de peso interno continuam valendo.</p>
+                    <label className="flex items-center gap-2 text-xs text-textH sm:col-span-2">
+                      <input type="checkbox" checked={Boolean(getItemCompartment(draft)!.extradimensional)} disabled={isBagOfHoldingItem(draft)}
+                        onChange={event => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!, extradimensional: event.target.checked } }))}/>
+                      Espaço extradimensional: conteúdo não ocupa peso nem volume externo
+                    </label>
+                    {!isBagOfHoldingItem(draft) && <section className="grid gap-3 border-t border-border pt-3 sm:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-xs text-textH">Subcompartimentos</strong>
+                        <Button variant="secondary" onClick={() => patch(withQuiverSubcompartments)}>Modelo de aljava: 60 / 18 / 6</Button>
+                      </div>
+                      <p className="text-xs text-textMuted">Cada divisão tem capacidade independente. Unidades conta cada objeto da pilha; Slots usa a configuração de espaço do item.</p>
+                      {(getItemCompartment(draft)!.subcompartments ?? []).map((section, index) => <div key={section.id} className="grid min-w-0 gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
+                        <label className="grid gap-1 text-xs text-text sm:col-span-2">Nome
+                          <Input value={section.name} maxLength={100} onChange={event => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!,
+                            subcompartments: getItemCompartment(current)!.subcompartments!.map(entry => entry.id === section.id ? { ...entry, name: event.target.value } : entry),
+                          } }))}/>
+                        </label>
+                        <label className="grid gap-1 text-xs text-text">Medida da capacidade
+                          <SharedSelect value={section.unit} onChange={event => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!,
+                            subcompartments: getItemCompartment(current)!.subcompartments!.map(entry => entry.id === section.id ? { ...entry, unit: event.target.value as Subcompartment["unit"] } : entry),
+                          } }))}>
+                            <option value="units">Unidades</option><option value="slots">Slots</option><option value="liters">Litros</option>
+                          </SharedSelect>
+                        </label>
+                        <label className="grid gap-1 text-xs text-text">Capacidade
+                          <Input type="number" min={0} step="any" value={section.capacity} onChange={event => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!,
+                            subcompartments: getItemCompartment(current)!.subcompartments!.map(entry => entry.id === section.id ? { ...entry, capacity: Math.max(0, Number(event.target.value) || 0) } : entry),
+                          } }))}/>
+                        </label>
+                        <Button variant="secondary" onClick={() => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!,
+                          subcompartments: getItemCompartment(current)!.subcompartments!.filter(entry => entry.id !== section.id),
+                        } }))}>Remover divisão {index + 1}</Button>
+                      </div>)}
+                      <Button variant="secondary" disabled={(getItemCompartment(draft)!.subcompartments?.length ?? 0) >= 20}
+                        onClick={() => patch(current => ({ ...current, compartment: { ...getItemCompartment(current)!,
+                          subcompartments: [...(getItemCompartment(current)!.subcompartments ?? []), { id: crypto.randomUUID(), name: "Novo subcompartimento", unit: "slots", capacity: 10 }],
+                        } }))}>Adicionar subcompartimento</Button>
+                      {Boolean(getItemCompartment(draft)!.subcompartments?.length) && <>
+                        <label className="flex items-center gap-2 text-xs text-textH">
+                          <input type="checkbox" checked={getItemCompartment(draft)!.allowUnassigned !== false} onChange={event => patch(current => ({ ...current,
+                            compartment: { ...getItemCompartment(current)!, allowUnassigned: event.target.checked },
+                          }))}/> Permitir itens no espaço principal, fora das divisões
+                        </label>
+                        <p className="text-xs text-textMuted">Mova os itens de uma divisão antes de removê-la ou reduzir sua capacidade. O modelo de aljava define peso de 0,9 kg e espaço extradimensional.</p>
+                      </>}
+                    </section>}
                     {isBagOfHoldingItem(draft) ? <p className="text-xs text-textMuted sm:col-span-2">A Bolsa Mágica possui capacidade canônica protegida.</p> : null}
                   </div>
                 ) : null}

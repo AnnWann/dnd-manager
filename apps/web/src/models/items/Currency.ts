@@ -134,6 +134,7 @@ export function normalizeCurrencyItem(item: Itemmable): CurrencyItem {
     attuned: false,
     insideBagOfHolding: item.insideBagOfHolding === true,
     containerId: item.containerId,
+    containerSectionId: item.containerSectionId,
     volumeLiters: item.volumeLiters ?? 0.002,
     slotsUsed: item.slotsUsed,
     slotUsageMode: item.slotUsageMode,
@@ -203,6 +204,7 @@ export function setCurrenciesInsideBagOfHolding(
             ...item,
             insideBagOfHolding,
             containerId: undefined,
+            containerSectionId: undefined,
           })
         : item,
     ),
@@ -214,7 +216,7 @@ export function getCurrencyTotalWeight(item: CurrencyItem): number {
 }
 
 function getCurrencyStackKey(item: CurrencyItem): string {
-  return `${item.currencyType}:${item.containerId ? "container:" + item.containerId : item.insideBagOfHolding ? "bag" : "carried"}`
+  return JSON.stringify([item.currencyType, item.containerId ?? (item.insideBagOfHolding ? "bag" : "carried"), item.containerSectionId ?? null])
 }
 
 function normalizeCurrencyQuantity(value: unknown): number {

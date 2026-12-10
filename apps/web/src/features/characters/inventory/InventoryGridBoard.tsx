@@ -11,6 +11,11 @@ import {
   getCompartmentUsage,
   getItemCompartment,
   getItemContainerId,
+  getCompartmentDestinations,
+  getItemStorageDestinationId,
+  subcompartmentDestinationId,
+  storageUnitLabel,
+  type Subcompartment,
   isCompartment,
   isInsideCompartment,
 } from "../../../models/items/itemCompartments"
@@ -58,7 +63,10 @@ export function InventoryGridBoard({
   const [error, setError] = useState("")
 
   const compartments = items.filter(isCompartment)
-  const active = compartments.find(item => item.id === activeId)
+  const destinations = getCompartmentDestinations(items)
+  const activeTarget = destinations.find(entry => entry.id === activeId)
+  const active = activeTarget?.container
+  const activeSection = activeTarget?.section
   const showingPockets = pocketItems !== undefined && Boolean(renderPocketItem)
   const pockets = pocketItems ?? []
   const usedPocketSlots = getUsedPocketSlots(pockets)
@@ -71,12 +79,16 @@ export function InventoryGridBoard({
   function folderPath(item: Itemmable): string {
     const names: string[] = []
     const visited = new Set<string>([item.id])
-    let parentId = getItemContainerId(item, items)
+    let child = item
+    let parentId = getItemContainerId(child, items)
     while (parentId && !visited.has(parentId)) {
       visited.add(parentId)
       const parent = items.find(entry => entry.id === parentId)
       if (!parent) break
+      const section = getItemCompartment(parent)?.subcompartments?.find(entry => entry.id === child.containerSectionId)
+      if (section) names.unshift(section.name)
       names.unshift(parent.name || "Compartimento")
+      child = parent
       parentId = getItemContainerId(parent, items)
     }
     return names.length ? names.join(" / ") : "Fora de compartimentos"
@@ -132,7 +144,7 @@ export function InventoryGridBoard({
     if (destinationId === POCKETS) {
       if (!validateMove([source], POCKETS).ok) return
     } else if (destinationId) {
-      const destination = items.find(item => item.id === destinationId)
+      const destination = destinations.find(entry => entry.id === destinationId)?.container
       if (!destination || !isCompartment(destination) || isInsideCompartment(destination, source, items)) return
     }
     event.preventDefault()
@@ -181,7 +193,7 @@ export function InventoryGridBoard({
     const selected = currentContainerId === item.id
     const hovering = hoverTarget === item.id
     const canDropHere = draggedId ? validateMove([draggedId], item.id).ok : true
-    const full = usage.size > config.capacity ||
+    const full = (!config.subcompartments?.length && usage.size > config.capacity) ||
       (config.maxWeightKg !== null && usage.weightKg > config.maxWeightKg)
     return (
       <div key={item.id}
@@ -207,14 +219,18 @@ export function InventoryGridBoard({
           </div>
           <div className="w-full truncate text-[11px] text-textMuted" title={folderPath(item)}>{folderPath(item)}</div>
           <div className="w-full text-xs text-textMuted">
-            {format(usage.size)}/{format(config.capacity)} {config.unit === "slots" ? "slots" : "L"}
+            {config.subcompartments?.length ? `${config.subcompartments.length} subcompartimentos` : `${format(usage.size)}/${format(config.capacity)} ${storageUnitLabel(config.unit)}`}
             <span className="mx-1.5">·</span>
             {format(usage.weightKg)}/{config.maxWeightKg === null ? "∞" : format(config.maxWeightKg)} kg
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg" aria-hidden="true">
+          {(config.subcompartments ?? []).map(section => {
+            const used = getCompartmentUsage(items, item, section.id)
+            return <span key={section.id} className="w-full truncate text-[11px] text-textMuted">{section.name}: {format(used.size)}/{format(section.capacity)} {storageUnitLabel(section.unit)}</span>
+          })}
+          {!config.subcompartments?.length && <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg" aria-hidden="true">
             <div className={`h-full ${full ? "bg-danger" : "bg-accent"}`}
               style={{ width: `${config.capacity ? Math.min(100, usage.size / config.capacity * 100) : usage.size ? 100 : 0}%` }} />
-          </div>
+          </div>}
           {draggedId ? <span className={`text-[11px] ${canDropHere ? "text-textMuted" : "text-danger"}`}>
             {hovering ? (canDropHere ? "Solte para guardar aqui" : "Sem espaço ou destino inválido")
               : (canDropHere ? "Pode receber o item" : "Indisponível")}
@@ -224,21 +240,37 @@ export function InventoryGridBoard({
     )
   }
 
+  function sectionCard(container: Itemmable, section: Subcompartment): ReactNode {
+    const id = subcompartmentDestinationId(container.id, section.id)
+    const usage = getCompartmentUsage(items, container, section.id)
+    return <div key={id} onDragOver={event => accept(event, id)} onDrop={event => drop(event, id)}
+      className={`min-w-0 rounded-xl border p-2 ${activeId === id || hoverTarget === id ? "border-accentBorder bg-accentBg" : "border-border bg-bg"}`}>
+      <button type="button" aria-label={`Abrir subcompartimento ${section.name}`} aria-pressed={activeId === id}
+        className="grid w-full min-w-0 gap-1 text-left" onClick={() => { setActiveId(id); setError("") }}>
+        <span className="break-words text-xs font-semibold text-textH">{section.name}</span>
+        <span className="text-xs text-textMuted">{format(usage.size)}/{format(section.capacity)} {storageUnitLabel(section.unit)}</span>
+        <span className="text-[11px] text-textMuted">{usage.items} pilha(s)</span>
+      </button>
+    </div>
+  }
+
+  const inCurrentSpace = (item: Itemmable) => getItemContainerId(item, items) === currentContainerId
+    && item.containerSectionId === activeSection?.id
   const visible = filtered
     ? filteredItems
     : items.filter(item => item.kind !== "currency" && !isCompartment(item) &&
-      getItemContainerId(item, items) === currentContainerId)
+      inCurrentSpace(item))
   const activeContents = currentContainerId
-    ? items.filter(item => getItemContainerId(item, items) === currentContainerId && item.kind !== "currency")
+    ? items.filter(item => inCurrentSpace(item) && item.kind !== "currency")
     : []
   const nestedFolders = filtered ? [] : activeContents.filter(isCompartment)
-  const storedCurrencies = activeContents.filter(item => item.kind === "currency")
+  const storedCurrencies = currentContainerId ? items.filter(item => inCurrentSpace(item) && item.kind === "currency") : []
   const displayedItems = pocketActive && !filtered ? [] : visible.filter(item => !isCompartment(item))
   const displayedPocketItems = showingPockets
     ? (filtered ? filteredPocketItems : pocketActive ? pockets : [])
     : []
   const displayedFilteredFolders = filtered ? visible.filter(isCompartment) : []
-  const parentId = active ? getItemContainerId(active, items) : undefined
+  const parentId = activeSection ? active?.id : active ? getItemStorageDestinationId(active, items) : undefined
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -311,7 +343,7 @@ export function InventoryGridBoard({
                 <ArrowLeft className="h-4 w-4" />
               </button> : null}
               <h3 className="min-w-0 break-words text-sm font-semibold text-textH">
-                {filtered ? "Resultados do filtro" : pocketActive ? "Bolsos" : active?.name || "Fora de compartimentos"}
+                {filtered ? "Resultados do filtro" : pocketActive ? "Bolsos" : activeSection ? `${active?.name} / ${activeSection.name}` : active?.name || "Fora de compartimentos"}
               </h3>
             </div>
             <p className="mt-1 text-xs text-textMuted">
@@ -323,6 +355,9 @@ export function InventoryGridBoard({
           </div>
           <div className="text-xs text-textMuted">{displayedItems.length + displayedFilteredFolders.length + displayedPocketItems.length} item(ns)</div>
         </div>
+        {active && !filtered && Boolean(getItemCompartment(active)?.subcompartments?.length) && <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          {getItemCompartment(active)!.subcompartments!.map(section => sectionCard(active, section))}
+        </div>}
         {storedCurrencies.length && !filtered ? (
           <div className="mb-3 rounded-lg border border-border bg-bg px-3 py-2 text-xs text-textMuted">
             <span className="font-medium text-textH">Moedas guardadas: </span>
@@ -381,19 +416,20 @@ export function InventoryGridBoard({
         description="Escolha um destino. A capacidade e o limite de peso serão verificados antes da movimentação."
         onClose={() => setMoveDialogIds([])}>
         <div className="grid max-h-[60vh] grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
-          {[undefined, ...compartments.map(item => item.id), ...(showingPockets ? [POCKETS] : [])].map(destinationId => {
+          {[undefined, ...destinations.map(destination => destination.id), ...(showingPockets ? [POCKETS] : [])].map(destinationId => {
             const pocketDestination = destinationId === POCKETS
-            const folderItem = destinationId && !pocketDestination ? compartments.find(item => item.id === destinationId) : undefined
+            const target = destinationId && !pocketDestination ? destinations.find(entry => entry.id === destinationId) : undefined
+            const folderItem = target?.container
             const validation = validateMove(movingIds, destinationId)
-            const usage = folderItem ? getCompartmentUsage(items, folderItem) : undefined
+            const usage = folderItem ? getCompartmentUsage(items, folderItem, target?.section?.id) : undefined
             return <button key={destinationId ?? ROOT} type="button" disabled={!validation.ok}
               onClick={() => move(movingIds, destinationId)}
               className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-bg-subtle p-3 text-left transition-colors hover:border-accentBorder disabled:cursor-not-allowed disabled:opacity-40">
               {folderItem || pocketDestination ? <Folder className="h-5 w-5 shrink-0 text-accent" /> : <Package className="h-5 w-5 shrink-0 text-textMuted" />}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-textH">{pocketDestination ? "Bolsos" : folderItem?.name || "Fora de compartimentos"}</span>
+                <span className="block truncate text-sm font-semibold text-textH">{pocketDestination ? "Bolsos" : target?.name || "Fora de compartimentos"}</span>
                 <span className="mt-1 block truncate text-xs text-textMuted">
-                  {pocketDestination ? `${format(usedPocketSlots)}/${MAX_POCKETS} espaços ocupados` : folderItem ? `${format(usage!.size)}/${format(getItemCompartment(folderItem)!.capacity)} ${getItemCompartment(folderItem)!.unit === "slots" ? "slots" : "L"}` : "Sem limite de recipiente"}
+                  {pocketDestination ? `${format(usedPocketSlots)}/${MAX_POCKETS} espaços ocupados` : target ? `${format(usage!.size)}/${format(target.config.capacity)} ${storageUnitLabel(target.config.unit)}` : "Sem limite de recipiente"}
                 </span>
                 {!validation.ok ? <span className="mt-1 block text-[11px] text-danger" title={validation.reason}>{validation.reason}</span> : null}
               </span>

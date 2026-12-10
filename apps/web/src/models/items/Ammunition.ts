@@ -62,7 +62,7 @@ export function planWeaponAmmunitionSpend(inventory: Itemmable[], weapon: Ammuni
       }
       outcomes.get(key!)!.destroyed += destroyed
       outcomes.get(key!)!.recoverable += taken - destroyed
-      if (taken > destroyed) recoverable.push({ ...item, id: crypto.randomUUID(), quantity: taken - destroyed, heldHands: undefined, insideBagOfHolding: false, containerId: undefined })
+      if (taken > destroyed) recoverable.push({ ...item, id: crypto.randomUUID(), quantity: taken - destroyed, heldHands: undefined, insideBagOfHolding: false, containerId: undefined, containerSectionId: undefined })
     }
   }
   return { ok: true, inventory: nextInventory, pockets: nextPockets, recoverable, outcomes: [...outcomes.values()], keys, name: [...outcomes.values()].map(outcome => outcome.name).join(" + ") }

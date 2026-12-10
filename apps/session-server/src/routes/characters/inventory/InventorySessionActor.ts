@@ -551,6 +551,7 @@ function transferInventoryItem(
     quantity: movedQuantity,
     heldHands: undefined,
     wieldedTwoHanded: undefined,
+    containerSectionId: undefined,
     containerId: destinationKeepsCurrencyInBag
       ? destinationInventory.find(entry => entry.category === "bagOfHolding")?.id
       : undefined,
@@ -607,6 +608,7 @@ function addOrMergeStack(inventory: Itemmable[], movedItem: Itemmable): void {
     quantity: Math.max(0, Number(existing.quantity) || 0) + Math.max(0, Number(movedItem.quantity) || 0),
     insideBagOfHolding: movedItem.insideBagOfHolding === true,
     containerId: movedItem.containerId,
+    containerSectionId: movedItem.containerSectionId,
   });
 }
 
@@ -614,6 +616,7 @@ function areItemsStackCompatible(first: Itemmable, second: Itemmable): boolean {
   if (first.kind !== second.kind) return false;
   if (isCompartment(first) || isCompartment(second)) return false;
   if (first.containerId !== second.containerId) return false;
+  if (first.containerSectionId !== second.containerSectionId) return false;
   if (first.kind === "currency" && first.insideBagOfHolding !== second.insideBagOfHolding) return false;
   if (first.name.trim().toLocaleLowerCase("pt-BR") !== second.name.trim().toLocaleLowerCase("pt-BR")) return false;
   return stableStringify(stackComparableItem(first)) === stableStringify(stackComparableItem(second));
@@ -622,6 +625,7 @@ function areItemsStackCompatible(first: Itemmable, second: Itemmable): boolean {
 function stackComparableItem(item: Itemmable): Record<string, unknown> {
   const {
     id: _id,
+    containerSectionId: _containerSectionId,
     quantity: _quantity,
     version: _version,
     updatedAt: _updatedAt,

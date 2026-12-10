@@ -150,6 +150,7 @@ export function sendInventoryItemToBagOfHolding(
     ...item,
     insideBagOfHolding: true,
     containerId: character.get("inventory").find(isBagOfHoldingItem)?.id,
+    containerSectionId: undefined,
   }))
 }
 
@@ -161,6 +162,7 @@ export function removeInventoryItemFromBagOfHolding(
     ...item,
     insideBagOfHolding: false,
     containerId: undefined,
+    containerSectionId: undefined,
   }))
 }
 
@@ -172,5 +174,6 @@ export function toggleInventoryItemBagOfHolding(
     ...item,
     insideBagOfHolding: !item.insideBagOfHolding,
     containerId: item.insideBagOfHolding ? undefined : character.get("inventory").find(isBagOfHoldingItem)?.id,
+    containerSectionId: undefined,
   }))
 }

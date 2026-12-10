@@ -161,6 +161,8 @@ export function moveEquippedItemToCharacterStorage(
     ...removed.item,
     heldHands: undefined,
     insideBagOfHolding: false,
+    containerId: undefined,
+    containerSectionId: undefined,
   }
 
   if (destination === "inventory") {

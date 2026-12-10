@@ -38,6 +38,7 @@ export function equipInventoryStackWithRules(
             heldHands: undefined,
             insideBagOfHolding: false,
             containerId: undefined,
+            containerSectionId: undefined,
           },
         ],
       })
@@ -71,6 +72,8 @@ export function equipInventoryStackWithRules(
             ...item,
             heldHands: hands,
             insideBagOfHolding: false,
+            containerId: undefined,
+            containerSectionId: undefined,
           },
         ],
       })
