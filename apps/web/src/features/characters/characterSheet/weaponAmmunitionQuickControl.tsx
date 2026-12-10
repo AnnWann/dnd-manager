@@ -34,7 +34,9 @@ export function WeaponAmmunitionQuickControl({
   ) => void
 }) {
   const runtime = useOptionalSessionRuntime()
-  const inventory = character.get("inventory") ?? []
+  const storedInventory = character.get("inventory") ?? []
+  const pockets = character.get("equipment").pockets
+  const inventory = useMemo(() => [...pockets, ...storedInventory], [pockets, storedInventory])
   const ammunitionGroups = useMemo(
     () => groupAmmunitionInventory(inventory),
     [inventory],
@@ -135,6 +137,7 @@ export function WeaponAmmunitionQuickControl({
               <div className="text-sm font-semibold text-textH">Munições compatíveis</div>
               <p className="mt-1 text-xs leading-5 text-textMuted">
                 Marque os tipos compatíveis e selecione todos os que serão consumidos juntos em cada disparo.
+                A munição dos bolsos e do inventário é somada; o gasto usa primeiro os bolsos.
                 Rolar o ataque gasta uma unidade de cada tipo selecionado; rolar só o dano não gasta novamente.
               </p>
             </div>

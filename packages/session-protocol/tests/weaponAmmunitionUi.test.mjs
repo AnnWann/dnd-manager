@@ -48,3 +48,17 @@ test("the attack card contains descriptions within its grid and shows both stock
   assert.match(html, /Disparos disponíveis[^>]*>3<\/span>/)
   assert.match(html, /<ul[^>]*>[\s\S]*Bala[\s\S]*>10<\/span>[\s\S]*Pólvora[\s\S]*>3<\/span>/)
 })
+
+test("pocket-only ammunition appears in the selector's stock and is summed with loose stacks", () => {
+  const bullet = { id: "b", kind: "ammunition", compendiumItemId: "b", name: "Munição de Arma de Fogo", quantity: 20, desc: "" }
+  const powder = { id: "p", kind: "ammunition", compendiumItemId: "p", name: "Pólvora", quantity: 20, desc: "" }
+  const weapon = { id: "gun", properties: [{ id: "ammunition" }], selectedAmmunitionKeys: ["compendium:b", "compendium:p"], compatibleAmmunitionKeys: ["compendium:b", "compendium:p"] }
+  for (const extra of [0, 5]) {
+    const base = m.CharacterTemplate.fromJSON({ inventory: extra ? [{ ...bullet, id: "extra", quantity: extra }] : [] })
+    const character = base.with("equipment", { ...base.get("equipment"), pockets: [bullet, powder] })
+    const html = renderToStaticMarkup(createElement(m.WeaponAmmunitionQuickControl, { character, weapon, updateCharacter() {} }))
+    assert.match(html, /Munição de Arma de Fogo \+ Pólvora/)
+    assert.match(html, /Disparos disponíveis[^>]*>20<\/span>/)
+    assert.match(html, new RegExp(`Munição de Arma de Fogo<\\/span>[\\s\\S]*>${20 + extra}<\\/span>`))
+  }
+})

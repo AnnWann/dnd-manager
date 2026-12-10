@@ -51,7 +51,7 @@ export async function spendWeaponAmmunition(
     return { ok: false, code: "AMMUNITION_SELECTION_INVALID", message: "As munições da arma mudaram. Confira a seleção antes de gastar." };
   }
   const plan = planWeaponAmmunitionSpend(character.get("inventory") ?? [], weapon, input.quantity,
-    () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000);
+    () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000, character.get("equipment").pockets);
   if (!plan.ok) return plan;
   if (input.roll?.type === "session.action.result") {
     input.roll.result.details = [...(input.roll.result.details ?? []), ...plan.outcomes.map(outcome =>
@@ -60,7 +60,10 @@ export async function spendWeaponAmmunition(
   const beforeAbility = structuredClone(ability), beforeInventory = structuredClone(inventory);
   abilities[input.characterId] = {
     ...ability,
-    character: character.with("inventory", plan.inventory).toJSON() as unknown as Record<string, unknown>,
+    character: character.withPatch({
+      inventory: plan.inventory,
+      equipment: { ...character.get("equipment"), pockets: plan.pockets },
+    }).toJSON() as unknown as Record<string, unknown>,
     revision: ability.revision + 1,
   };
   inventory.groundInventory.push(...plan.recoverable);

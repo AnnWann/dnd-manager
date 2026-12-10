@@ -90,9 +90,9 @@ test("invalid selection, quantities and breakage settings are rejected before sp
   assert.equal(m.planWeaponAmmunitionSpend([bullet], weapon({ ammunitionRecovery: { [bulletKey]: { mode: "chance", breakChance: 50 } } }), 1, () => { throw Error("No partial spending") }).code, "AMMUNITION_INSUFFICIENT")
 })
 
-function setup({ gun = weapon(), items = [bullet, powder], enabled = true } = {}) {
+function setup({ gun = weapon(), items = [bullet, powder], pockets = [], enabled = true } = {}) {
   const base = m.CharacterTemplate.fromJSON({ id: "hero", name: "Atirador", inventory: items })
-  const character = base.with("equipment", { ...base.get("equipment"), weapons: [gun] })
+  const character = base.with("equipment", { ...base.get("equipment"), weapons: [gun], pockets })
   const data = new Map([
     ["abilities-state", { hero: { initialized: true, characterId: "hero", revision: 1, character: character.toJSON() } }],
     ["hp-state", { hero: { characterId: "hero", ownerUserId: "owner", current: 10, max: 10, currentMax: 10, temporary: 0, hitDice: {} } }],
@@ -233,4 +233,67 @@ test("manual wire validation accepts legacy and multi-ammo commands but rejects 
   assert.ok(parse({ ammunitionKey: bulletKey, ammunitionName: "Bala" }))
   assert.ok(parse({ ammunitionKeys: [bulletKey, powderKey] }))
   for (const keys of [[], [bulletKey, bulletKey], [""], [1], "bullet", Array.from({ length: 21 }, (_, i) => String(i))]) assert.equal(parse({ ammunitionKeys: keys }), null)
+})
+
+test("pockets and inventory form one stock, with pockets spent first and surviving stacks kept in place", () => {
+  const loose = [{ ...bullet, id: "loose-bullets", quantity: 3 }]
+  const tool = { id: "tool", name: "Ferramenta", kind: "tool", quantity: 1 }
+  const pockets = [{ ...bullet, id: "ready-bullets", quantity: 2 }, tool, powder]
+  const before = structuredClone({ loose, pockets })
+  const plan = m.planWeaponAmmunitionSpend(loose, weapon(), 4, Math.random, pockets)
+  assert.equal(plan.ok, true)
+  assert.equal(m.getWeaponAmmunitionShots([...pockets, ...loose], weapon()), 5)
+  assert.deepEqual(plan.inventory, [{ ...loose[0], quantity: 1 }])
+  assert.deepEqual(plan.pockets, [tool, { ...powder, quantity: 1 }])
+  assert.equal(quantity(plan.recoverable, bulletKey), 4)
+  assert.equal(quantity(plan.recoverable, powderKey), 4)
+  assert.deepEqual({ loose, pockets }, before)
+})
+
+test("a missing component across both locations never partially consumes a pocket stack", () => {
+  const loose = [], pockets = [{ ...bullet, quantity: 20 }]
+  const before = structuredClone(pockets)
+  const plan = m.planWeaponAmmunitionSpend(loose, weapon(), 1, () => { throw Error("No random roll on shortage") }, pockets)
+  assert.equal(plan.code, "AMMUNITION_INSUFFICIENT")
+  assert.deepEqual(pockets, before)
+  assert.deepEqual(loose, [])
+})
+
+test("automatic attacks consume pocket-only ammunition, apply recovery rules and snapshot pockets for undo", async () => {
+  const gun = weapon({ ammunitionRecovery: { [powderKey]: { mode: "destroy" } } })
+  const pockets = [{ ...bullet, quantity: 20 }, { ...powder, quantity: 20 }]
+  const f = setup({ gun, items: [], pockets })
+  await f.actor.handleActionRoll(f.socket, f.connection, action())
+  const saved = f.data.get("abilities-state").hero.character
+  assert.deepEqual(saved.inventory, [])
+  assert.equal(quantity(saved.equipment.pockets, bulletKey), 19)
+  assert.equal(quantity(saved.equipment.pockets, powderKey), 19)
+  assert.equal(quantity(f.data.get("inventory-state").groundInventory, bulletKey), 1)
+  assert.equal(quantity(f.data.get("inventory-state").groundInventory, powderKey), 0)
+  assert.deepEqual(saved.equipment.weapons[0], gun)
+  const snapshot = f.data.get("hp-log")[0].reverseOperation.snapshot
+  assert.deepEqual(snapshot.abilities.hero.character.equipment.pockets, pockets)
+  assert.deepEqual(snapshot.inventory.groundInventory, [])
+  assert.ok(f.socket.messages.some(message => message.type === "session.action.result"))
+})
+
+test("manual batches spend from both locations without moving remaining ammunition between them", async () => {
+  const f = setup({ items: [{ ...bullet, id: "loose", quantity: 3 }], pockets: [{ ...bullet, quantity: 1 }, powder] })
+  await f.ammoActor.webSocketMessage(f.socket, JSON.stringify({ type: "session.inventory.operation", operation: {
+    type: "character.ammunition.spend", characterId: "hero", weaponId: "gun", ammunitionKeys: [bulletKey, powderKey], quantity: 2,
+  } }))
+  const saved = f.data.get("abilities-state").hero.character
+  assert.equal(saved.inventory[0].id, "loose")
+  assert.equal(saved.inventory[0].quantity, 2)
+  assert.deepEqual(saved.equipment.pockets, [{ ...powder, quantity: 3 }])
+})
+
+test("depleting pocket ammunition frees its slots and the next shot cannot fire without stock", async () => {
+  const f = setup({ items: [], pockets: [{ ...bullet, quantity: 1 }, { ...powder, quantity: 1 }] })
+  await f.actor.handleDiceRoll(f.socket, f.connection, dice("weapon-attack"))
+  assert.deepEqual(f.data.get("abilities-state").hero.character.equipment.pockets, [])
+  const before = structuredClone([...f.data])
+  await f.actor.handleDiceRoll(f.socket, f.connection, dice("weapon-attack"))
+  assert.equal(f.socket.messages.at(-1).code, "AMMUNITION_INSUFFICIENT")
+  assert.deepEqual([...f.data], before)
 })
