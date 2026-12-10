@@ -12,7 +12,7 @@ export function AmmunitionSelectionList({
   renderConfiguration?: (key: string) => ReactNode
 }) {
   if (!options.length) return <div className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-textMuted">
-    Nenhum item do tipo Munição está no inventário deste personagem.
+    Nenhum item do tipo Munição está no inventário nem nos bolsos deste personagem.
   </div>
   return <div className="grid gap-2">
     {options.map(option => {

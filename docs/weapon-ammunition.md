@@ -14,6 +14,8 @@ No cartão de uma arma com a propriedade **Munição**, abra o seletor de muniç
 
 O contador principal mostra quantos disparos completos ainda são possíveis: 10 balas e 5 porções de pólvora permitem 5 disparos. Se faltar qualquer componente, o ataque é bloqueado sem descontar os demais. A seleção não muda automaticamente quando um tipo acaba.
 
+A seleção e o contador somam a munição dos bolsos com a do inventário. O gasto usa primeiro os bolsos e completa com os demais estoques, preservando a localização das pilhas restantes. Ao acabar uma pilha de bolso, seu espaço é liberado. Destruição, recuperação e histórico usam as mesmas regras para ambas as origens.
+
 O botão **−** permite gastar um disparo sem rolar dados. Na engrenagem é possível gastar de 1 a 100 disparos da configuração salva. Gasto manual e automático usam as mesmas regras, registram o resultado e permitem desfazer pelo histórico. Seleções antigas de uma única munição continuam válidas.
 
 Esta mudança requer a publicação do servidor de sessão e das interfaces do site/Owlbear.
