@@ -1,13 +1,15 @@
+import type { ReactNode } from "react"
+
 export type AmmunitionOption = { key: string; name: string; description?: string; quantity: number }
 export function AmmunitionSelectionList({
-  options, compatibleKeys, selectedKey, groupName, onToggleCompatible, onSelect,
+  options, compatibleKeys, selectedKeys, onToggleCompatible, onSelect, renderConfiguration,
 }: {
   options: readonly AmmunitionOption[]
   compatibleKeys: readonly string[]
-  selectedKey: string
-  groupName: string
+  selectedKeys: readonly string[]
   onToggleCompatible: (key: string, enabled: boolean) => void
-  onSelect: (key: string) => void
+  onSelect: (key: string, enabled: boolean) => void
+  renderConfiguration?: (key: string) => ReactNode
 }) {
   if (!options.length) return <div className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-textMuted">
     Nenhum item do tipo Munição está no inventário deste personagem.
@@ -27,9 +29,10 @@ export function AmmunitionSelectionList({
             </div>
             {option.description?.trim() ? <p className="mt-1 text-xs leading-5 text-textMuted">{option.description}</p> : null}
             <label className="mt-2 flex items-center gap-2 text-xs text-text">
-              <input type="radio" name={groupName} checked={selectedKey === option.key} disabled={!compatible}
-                onChange={() => onSelect(option.key)} /> Usar como munição ativa
+              <input type="checkbox" aria-label={`${option.name}: consumir em cada disparo`} checked={selectedKeys.includes(option.key)} disabled={!compatible || (!selectedKeys.includes(option.key) && selectedKeys.length >= 20)}
+                onChange={event => onSelect(option.key, event.target.checked)} /> Consumir em cada disparo (1 unidade)
             </label>
+            {compatible && renderConfiguration?.(option.key)}
           </div>
         </div>
       </article>

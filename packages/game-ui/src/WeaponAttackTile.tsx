@@ -27,10 +27,10 @@ export function WeaponAttackTile({
       <strong className="text-xl tabular-nums text-textH">{attackBonus}</strong>
       <span className="text-[10px] text-textMuted">Rolar ataque</span>
     </button>
-    <div className="grid gap-1 border-t border-border p-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1 border-t border-border p-1.5">
       <button type="button" onClick={onRollDamage} title={damageTitle}
-        className="flex w-full items-center justify-between gap-1 rounded-md border border-border bg-bg px-2 py-1.5 text-xs hover:border-accentBorder hover:bg-accentBg">
-        <span className="text-textMuted">Dano</span><strong className="text-textH">{damage}</strong>
+        className="flex min-w-0 w-full items-center justify-between gap-1 rounded-md border border-border bg-bg px-2 py-1.5 text-xs hover:border-accentBorder hover:bg-accentBg">
+        <span className="text-textMuted">Dano</span><strong className="min-w-0 break-words text-right text-textH">{damage}</strong>
       </button>
       {ammunition}
       <div className="flex flex-wrap gap-1">
