@@ -1453,7 +1453,10 @@ function getPassiveAbilities(character: CharacterTemplate): ActionEntry[] {
   })
 
   return [...characterAbilities, ...raceAbilities]
-    .filter(({ ability }) => (ability.kind ?? "active") === "passive")
+    .filter(({ ability }) =>
+      meetsUnlockRequirements(character, ability.unlockRequirements) &&
+      (ability.kind ?? "active") === "passive",
+    )
     .map(({ ability, sourceLabel, source }) => ({
       id: `passive:${source.type}:${ability.id}`,
       name: ability.name || "Habilidade sem nome",
