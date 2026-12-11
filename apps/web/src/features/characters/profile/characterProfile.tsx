@@ -10,6 +10,7 @@ import { formatRaceName } from "../../../lib/raceNames"
 import { getCharacterBackground } from "../../../models/characters/characterBackgroundStorage"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import type { CharacterAlignment, CharacterProfile, CharacterRelationship } from "../../../models/characters/characterProfile"
+import { CharacterRelationships } from "./CharacterRelationships"
 import { useCharacterWorkspace } from "../workspace/CharacterWorkspaceContext"
 
 type Props = {character:CharacterTemplate;updateCharacter:(id:string,updater:(current:CharacterTemplate)=>CharacterTemplate)=>void}
@@ -103,8 +104,46 @@ function ProfileEditor({character,updateCharacter}:Props){
     </div>
    </section>
    <section className="rounded-xl border border-border bg-bg p-3 sm:p-4"><header className="mb-3 flex items-center gap-2 border-b border-border pb-2"><BookOpen className="h-4 w-4 text-accent"/><h2 className="font-semibold text-textH">História</h2></header><NarrativeField label="História do personagem" value={shown.history} editing={editing} onChange={value=>patch("history",value)} placeholder="Origem, eventos, conflitos e objetivos…" long hideLabel/></section>
-   <section className="rounded-xl border border-border bg-bg p-3 sm:p-4"><header className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-accent"/><h2 className="font-semibold text-textH">Relações</h2><span className="text-xs text-textMuted">{shown.relationships.length}</span></div>{editing&&<Button size="sm" variant="secondary" onClick={()=>setDraft(current=>({...current,relationships:[...current.relationships,{id:crypto.randomUUID(),name:"",relation:"",description:""}]}))}>+ Adicionar relação</Button>}</header>
-    {shown.relationships.length?<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">{shown.relationships.map(entry=><article key={entry.id} className="grid min-w-0 gap-2 rounded-lg border border-border bg-bg-subtle p-3">{editing?<><div className="flex min-w-0 items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs text-textMuted">Nome<Input value={entry.name} onChange={event=>updateRelationship(entry.id,{name:event.target.value})}/></label><button type="button" aria-label="Remover relação" className="rounded p-2 text-danger" onClick={()=>setDraft(current=>({...current,relationships:current.relationships.filter(value=>value.id!==entry.id)}))}><Trash2 className="h-4 w-4"/></button></div><label className="grid gap-1 text-xs text-textMuted">Vínculo<Input value={entry.relation} onChange={event=>updateRelationship(entry.id,{relation:event.target.value})}/></label></>:<><h3 className="break-words font-semibold text-textH">{entry.name||"Sem nome"}</h3><p className="break-words text-xs text-accent">{entry.relation||"Vínculo não definido"}</p></>}<NarrativeField label="Descrição" value={entry.description??""} editing={editing} onChange={value=>updateRelationship(entry.id,{description:value})} placeholder="Como essa pessoa se conecta ao personagem?" hideLabel={!editing}/></article>)}</div>:<p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-textMuted">Nenhuma relação cadastrada.</p>}
+   <section className="min-w-0 rounded-xl border border-border bg-bg p-3 sm:p-4">
+     <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+       <div className="flex items-center gap-2">
+         <Users className="h-4 w-4 text-accent"/>
+         <h2 className="font-semibold text-textH">Relações</h2>
+         <span className="text-xs text-textMuted">{shown.relationships.length}</span>
+       </div>
+       {editing && <Button size="sm" variant="secondary" onClick={() => setDraft(current => ({
+         ...current, relationships: [...current.relationships, { id: crypto.randomUUID(), name: "", relation: "", description: "" }],
+       }))}>+ Adicionar relação</Button>}
+     </header>
+     {!shown.relationships.length ? (
+       <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-textMuted">Nenhuma relação cadastrada.</p>
+     ) : !editing ? (
+       <CharacterRelationships relationships={shown.relationships} />
+     ) : (
+       <div className="grid min-w-0 items-start gap-3">
+         {shown.relationships.map(entry => (
+           <article key={entry.id} className="grid min-w-0 content-start gap-3 rounded-lg border border-border bg-bg-subtle p-3 sm:p-4">
+             <div className="flex min-w-0 items-end gap-2">
+               <label className="grid min-w-0 flex-1 gap-1 text-xs text-textMuted">
+                 Nome
+                 <Input value={entry.name} onChange={event => updateRelationship(entry.id, { name: event.target.value })}/>
+               </label>
+               <button type="button" aria-label="Remover relação" className="rounded p-2 text-danger"
+                 onClick={() => setDraft(current => ({ ...current, relationships: current.relationships.filter(value => value.id !== entry.id) }))}>
+                 <Trash2 className="h-4 w-4"/>
+               </button>
+             </div>
+             <label className="grid gap-1 text-xs text-textMuted">
+               Vínculo
+               <Input value={entry.relation} onChange={event => updateRelationship(entry.id, { relation: event.target.value })}/>
+             </label>
+             <NarrativeField label="Descrição" value={entry.description ?? ""} editing
+               onChange={value => updateRelationship(entry.id, { description: value })}
+               placeholder="Como essa pessoa se conecta ao personagem?"/>
+           </article>
+         ))}
+       </div>
+     )}
    </section>
    {editing&&<div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-bg-elevated p-2"><span className="mr-auto text-xs text-textMuted">{dirty?"Alterações locais não salvas":"Nenhuma alteração"}</span><Button size="sm" variant="secondary" onClick={cancel}>Cancelar</Button><Button size="sm" variant="primary" disabled={!canEdit||uploading||!dirty} onClick={save}>Salvar perfil</Button></div>}
  </div>
