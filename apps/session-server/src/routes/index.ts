@@ -7,6 +7,7 @@ import { SessionActor } from "./session/AmmunitionSessionActor";
 export { SessionActor };
 
 const SESSION_CONNECT_ROUTE = /^\/session\/([^/]+)\/connect\/?$/;
+const TABLE_ROLL_ROUTE = /^\/session\/([^/]+)\/table-roll\/?$/;
 const SESSION_PROTOCOL_VERSION = 8;
 const SESSION_PROTOCOL_CAPABILITIES = [
   "party.depots",
@@ -22,6 +23,7 @@ const SESSION_PROTOCOL_CAPABILITIES = [
   "creature.loot.drop",
   "character.ammunition.spend",
   "combat.weaponRider.deduplicated",
+  "preparation.table.public",
 ] as const;
 
 export default {
@@ -38,12 +40,13 @@ export default {
       });
     }
 
-    const routeMatch = SESSION_CONNECT_ROUTE.exec(url.pathname);
-    if (!routeMatch || request.method !== "GET") {
+    const tableRoll = TABLE_ROLL_ROUTE.exec(url.pathname);
+    const routeMatch = tableRoll || SESSION_CONNECT_ROUTE.exec(url.pathname);
+    if (!routeMatch || request.method !== (tableRoll ? "POST" : "GET")) {
       return new Response("Not found.", { status: 404 });
     }
 
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+    if (!tableRoll && request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket upgrade.", { status: 426 });
     }
 
@@ -58,6 +61,7 @@ export default {
     }
 
     const { claims } = authResult;
+    if (tableRoll && claims.role !== "MASTER") return new Response("Somente o mestre pode publicar tabelas.", { status: 403 });
     const durableObjectId = env.SESSION_ACTOR.idFromName(sessionId);
     const actor = env.SESSION_ACTOR.get(durableObjectId);
 
@@ -82,9 +86,10 @@ export default {
     }
 
     return actor.fetch(
-      new Request("https://session-actor.internal/connect", {
-        method: "GET",
+      new Request(`https://session-actor.internal/${tableRoll ? "table-roll" : "connect"}`, {
+        method: tableRoll ? "POST" : "GET",
         headers: forwardedHeaders,
+        ...(tableRoll ? { body: await request.text() } : {}),
       }),
     );
   },
