@@ -25,6 +25,7 @@ import type {
   SheetBlock,
   SheetAttack,
   RuleCollectionItem,
+  SheetButtonValues,
 } from "./model";
 import { CollectionList } from "./CollectionList";
 import { getCollectionItems } from "./collections";
@@ -34,6 +35,8 @@ import { SheetActionButton } from "./SheetActionButton";
 import {
   evaluateRuleFormula,
   getResourceMaximum,
+  getSheetResourceValues,
+  errorMessage,
   type TestState,
 } from "./runtime";
 
@@ -65,8 +68,8 @@ export function PackageSheet({
   selectedBlockId?: string;
   onButton?: (
     block: Extract<SheetBlock, { type: "button" }>,
-    amount?: number,
-  ) => void;
+    values: SheetButtonValues,
+  ) => boolean | void;
   onMoveBlock?: (id: string, target: SheetDropTarget) => void;
   onResizeBlock?: (id: string, size: BlockSize) => void;
   onCollectionChange?: (id: string, items: RuleCollectionItem[]) => void;
@@ -153,7 +156,9 @@ export function PackageSheet({
       );
     }
     if (block.type === "text") {
-      const text = block.fieldId ? String(value(block.fieldId)) : block.text;
+      const text = block.fieldId
+        ? `${block.prefix ?? ""}${String(value(block.fieldId))}${block.suffix ?? ""}`
+        : block.text;
       return (
         <div className={`rps-text rps-text-${block.textStyle ?? "body"}`}>
           {text}
@@ -161,8 +166,14 @@ export function PackageSheet({
       );
     }
     if (block.type === "resource") {
-      const max = maximum(block.resourceId),
-        current = state.resources[block.resourceId] ?? max;
+      let current: number, max: number;
+      try {
+        const values = getSheetResourceValues(block, d, state);
+        current = values.current;
+        max = values.maximum;
+      } catch (error) {
+        return <p className="rp-muted">{errorMessage(error)}</p>;
+      }
       return (
         <div className="rps-primitive-resource">
           {block.display === "summary" && (
@@ -192,8 +203,12 @@ export function PackageSheet({
         <SheetActionButton
           block={block}
           disabled={disabled}
-          initial={numeric(block.prompt?.fieldId) || 1}
-          onRun={(amount) => onButton?.(block, amount)}
+          initial={Object.fromEntries(
+            d.fields
+              .filter((f) => f.type === "number")
+              .map((f) => [f.id, numeric(f.id)]),
+          )}
+          onRun={(values) => onButton?.(block, values)}
         />
       );
     if (block.type === "container") {
@@ -211,7 +226,9 @@ export function PackageSheet({
           ? block.children.slice(page, page + 1)
           : block.children;
       return (
-        <div className={`rps-container rps-container-${block.layout}`}>
+        <div
+          className={`rps-container rps-container-${block.layout} ${block.flow === "row" ? "rps-container-row" : ""}`}
+        >
           {(block.layout !== "group" || onSelectBlock) && (
             <div className="rps-container-heading">
               <strong>{block.title}</strong>
@@ -260,6 +277,8 @@ export function PackageSheet({
                 ? 1
                 : (block.columns ?? 2),
               block.id,
+              undefined,
+              block.flow === "row",
             )}
           </div>
           {block.layout === "carousel" && block.children.length > 0 && (
@@ -521,6 +540,7 @@ export function PackageSheet({
     containerColumns?: number,
     parentId?: string,
     tab?: string,
+    equalWidth = false,
   ) {
     return (
       <div
@@ -545,6 +565,7 @@ export function PackageSheet({
             onDrag={setDrag}
             onMove={onMoveBlock}
             onResize={onResizeBlock}
+            equalWidth={equalWidth}
           >
             {block.type === "container" ||
             block.chrome === "plain" ||

@@ -8,6 +8,7 @@ import {
 import { GripVertical, MoveDiagonal2 } from "lucide-react";
 import type { SheetBlock } from "./model";
 import { flattenSheetBlocks, type SheetDropTarget } from "./sheetTree";
+import { blockGridSpan } from "./sheetLayout";
 
 export type BlockSize = Pick<SheetBlock, "span" | "minHeight">;
 export type BlockDrag = {
@@ -45,6 +46,7 @@ export function SheetBlockFrame({
   onDrag,
   onMove,
   onResize,
+  equalWidth,
 }: {
   block: SheetBlock;
   children: ReactNode;
@@ -56,11 +58,12 @@ export function SheetBlockFrame({
   onDrag: (drag?: BlockDrag) => void;
   onMove?: (id: string, target: SheetDropTarget) => void;
   onResize?: (id: string, size: BlockSize) => void;
+  equalWidth?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const interaction = useRef<Interaction | undefined>(undefined);
   const [preview, setPreview] = useState<BlockSize>();
-  const span = preview?.span ?? namedBlockSpan(block);
+  const span = preview?.span ?? blockGridSpan(block, columns);
   const height = preview?.minHeight ?? block.minHeight;
   const hint =
     drag?.target?.targetId === block.id ? drag.target.placement : undefined;
@@ -74,8 +77,7 @@ export function SheetBlockFrame({
     const rect = frame.current.getBoundingClientRect();
     const grid = frame.current.parentElement!;
     const css = getComputedStyle(grid);
-    const count =
-      css.gridTemplateColumns.split(/\s+/).filter(Boolean).length || columns;
+    const count = 12;
     const gap = parseFloat(css.columnGap) || 0;
     interaction.current = {
       kind,
@@ -108,7 +110,9 @@ export function SheetBlockFrame({
         current.columns,
       );
       current.size = {
-        span: clamp(Math.round((cells / current.columns) * 12), 1, 12),
+        span: equalWidth
+          ? block.span
+          : clamp(Math.round((cells / current.columns) * 12), 1, 12),
         minHeight: clamp(Math.round(current.height + dy), 24, 2000),
       };
       setPreview(current.size);
@@ -187,7 +191,7 @@ export function SheetBlockFrame({
       style={
         {
           "--rps-root-span": span,
-          "--rps-parent-span": Math.max(1, Math.round((columns * span) / 12)),
+          "--rps-parent-span": span,
           ...(block.columns ? { "--rps-columns": block.columns } : {}),
           ...(height ? { minHeight: height } : {}),
         } as CSSProperties
@@ -221,7 +225,11 @@ export function SheetBlockFrame({
             type="button"
             className="rps-resize-handle"
             aria-label={`Redimensionar ${block.title}`}
-            title="Arraste para ajustar largura e altura. Use as setas pelo teclado; Home restaura o tamanho."
+            title={
+              equalWidth
+                ? "A largura é distribuída pela linha. Arraste para ajustar a altura."
+                : "Arraste para ajustar largura e altura. Use as setas pelo teclado; Home restaura o tamanho."
+            }
             {...gesture("resize")}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -240,18 +248,20 @@ export function SheetBlockFrame({
               )
                 return;
               e.preventDefault();
-              const step = Math.max(1, Math.round(12 / columns));
+              const step = 1;
               onResize?.(block.id, {
-                span: clamp(
-                  span +
-                    (e.key === "ArrowLeft"
-                      ? -step
-                      : e.key === "ArrowRight"
-                        ? step
-                        : 0),
-                  1,
-                  12,
-                ),
+                span: equalWidth
+                  ? block.span
+                  : clamp(
+                      span +
+                        (e.key === "ArrowLeft"
+                          ? -step
+                          : e.key === "ArrowRight"
+                            ? step
+                            : 0),
+                      1,
+                      12,
+                    ),
                 minHeight: clamp(
                   (height ??
                     Math.round(

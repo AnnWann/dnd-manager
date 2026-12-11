@@ -34,12 +34,13 @@ import {
   rollRule,
   setTestField,
   adjustVitalResource,
-  executeSheetButton,
+  executeSheetInteraction,
   executeTestAction,
   type TestState,
 } from "./runtime";
 import { BlockBindingsEditor } from "./BlockBindingsEditor";
 import { validateSheetBindings } from "./sheetValidation";
+import { blockGridSpan, widthPercentToSpan, widthSpans } from "./sheetLayout";
 import {
   flattenSheetBlocks,
   findSheetBlock,
@@ -108,8 +109,10 @@ export function SheetComposer({
   function attempt(fn: () => void) {
     try {
       fn();
+      return true;
     } catch (e) {
       setResult(errorMessage(e));
+      return false;
     }
   }
   function updateState(next: TestState) {
@@ -369,15 +372,9 @@ export function SheetComposer({
                 const block = findSheetBlock(sheet.blocks, id);
                 if (block) updateBlock({ ...block, ...size });
               }}
-              onButton={(block, amount) =>
+              onButton={(block, values) =>
                 attempt(() => {
-                  const next = executeSheetButton(
-                    block.effects,
-                    d,
-                    block.prompt && amount !== undefined
-                      ? setTestField(block.prompt.fieldId, amount, d, state)
-                      : state,
-                  );
+                  const next = executeSheetInteraction(block, d, state, values);
                   updateState(next.state);
                   setResult(
                     next.rolls.length
@@ -486,6 +483,67 @@ export function SheetComposer({
                   }
                 />
               </Label>
+              <div className="rpc-two-columns">
+                <Label name="Largura (%)">
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    step="any"
+                    required
+                    disabled={
+                      parent?.type === "container" && parent.flow === "row"
+                    }
+                    key={`${selected.id}:${selected.span ?? "auto"}:${parent?.columns ?? 12}:${parent?.type === "container" ? parent.flow + ":" + parent.children.length : ""}`}
+                    defaultValue={
+                      parent?.type === "container" && parent.flow === "row"
+                        ? Math.round(10000 / parent.children.length) / 100
+                        : Math.round(
+                            (blockGridSpan(selected, parent?.columns ?? 12) *
+                              10000) /
+                              12,
+                          ) / 100
+                    }
+                    onBlur={(e) => {
+                      if (!e.currentTarget.checkValidity()) {
+                        e.currentTarget.reportValidity();
+                        return;
+                      }
+                      updateBlock({
+                        ...selected,
+                        span: widthPercentToSpan(Number(e.target.value)),
+                      });
+                    }}
+                  />
+                </Label>
+                <Label name="Altura mínima (px)">
+                  <input
+                    type="number"
+                    min={24}
+                    max={2000}
+                    placeholder="Automática"
+                    key={`${selected.id}:${selected.minHeight ?? "auto"}`}
+                    defaultValue={selected.minHeight ?? ""}
+                    onBlur={(e) => {
+                      const n = Number(e.target.value);
+                      if (
+                        !e.target.value ||
+                        (Number.isInteger(n) && n >= 24 && n <= 2000)
+                      )
+                        updateBlock({
+                          ...selected,
+                          minHeight: e.target.value ? n : undefined,
+                        });
+                      else e.currentTarget.reportValidity();
+                    }}
+                  />
+                </Label>
+              </div>
+              <p className="rp-muted">
+                {parent?.type === "container" && parent.flow === "row"
+                  ? "Esta linha distribui as larguras igualmente. Edite a linha para usar larguras individuais."
+                  : "A largura encaixa em 12 partes da área disponível. Você também pode arrastar o canto na horizontal ou na vertical."}
+              </p>
               <details className="rpc-advanced">
                 <summary>Aparência, tamanho e posição</summary>
                 <div className="rpc-inspector-section">
@@ -570,14 +628,19 @@ export function SheetComposer({
                   </Label>
 
                   <div className="rpc-two-columns">
-                    <Label name="Largura">
+                    <Label name="Predefinição de largura">
                       <Select
+                        disabled={
+                          parent?.type === "container" && parent.flow === "row"
+                        }
                         value={selected.span ? "custom" : selected.width}
                         onChange={(e) =>
                           updateBlock({
                             ...selected,
                             width: e.target.value as SheetBlock["width"],
-                            span: undefined,
+                            span: widthSpans[
+                              e.target.value as SheetBlock["width"]
+                            ],
                           })
                         }
                       >
@@ -616,28 +679,6 @@ export function SheetComposer({
                       </Select>
                     </Label>
                   </div>
-                  <Label name="Altura mínima (px)">
-                    <input
-                      type="number"
-                      min={24}
-                      max={2000}
-                      placeholder="Automática"
-                      key={`${selected.id}:${selected.minHeight ?? "auto"}`}
-                      defaultValue={selected.minHeight ?? ""}
-                      onBlur={(e) => {
-                        const n = Number(e.target.value);
-                        if (
-                          !e.target.value ||
-                          (Number.isInteger(n) && n >= 24 && n <= 2000)
-                        )
-                          updateBlock({
-                            ...selected,
-                            minHeight: e.target.value ? n : undefined,
-                          });
-                        else e.currentTarget.reportValidity();
-                      }}
-                    />
-                  </Label>
                   {(selected.span || selected.minHeight) && (
                     <Button
                       size="sm"
