@@ -1,5 +1,6 @@
 import { getPartyDepots, getDailyDepotSupplies, applyDailyDepotSupplies, type PartyDepot } from "../../../../web/src/models/items/PartyDepot";
 import { handleRollAdjustment, broadcastRollResult } from "./rollAdjustment";
+import { publishPublicTableRoll } from "./preparationTableRoll";
 import { spendWeaponAmmunition } from "./weaponAmmunition";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import type { HiddenSpellCommitment } from "../../../../../packages/session-protocol/src/hiddenSpellcasting";
@@ -167,6 +168,11 @@ type SharedInventoryState = {
 
 export class SessionActor extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
+    if (request.method === "POST" && new URL(request.url).pathname === "/table-roll") {
+      const connection = this.readConnectionHeaders(request);
+      if (!connection) return new Response("Invalid session connection metadata.", { status: 400 });
+      return publishPublicTableRoll(request, connection, this.ctx.storage, this.activeSockets());
+    }
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket upgrade.", { status: 426 });
     }

@@ -1,6 +1,7 @@
 import { PreparationHive } from "../../components/ui/PreparationHive"
 import { defaultWorldCells, freeHexNeighbors, worldNeighbors } from "../../shared/campaign/preparationWorld"
 import {useState} from "react"
+import { isAxiosError } from "axios"
 import {Select} from "../../components/ui/Select"
 import {MarkdownText} from "../../components/ui/MarkdownText"
 import {apiClient} from "../../api/api-client"
@@ -82,10 +83,25 @@ export function PreparationTableRead({campaignId,entry,onNavigate}:{campaignId:s
  const [origin,setOrigin]=useState<string>()
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState("")
+ const [publication,setPublication]=useState<"private"|"public"|"unconfirmed">("private")
  const table=entry.data.table
  if(!table)return null
- async function roll(){setBusy(true);setError("");try{const r=await apiClient.post<{result:TableRollResult}>("/campaigns/"+encodeURIComponent(campaignId)+"/preparation",{action:"rollTable",id:entry.id,...(table?.format==="hive"&&origin?{fromRowId:origin}:{})});setResult(r.data.result);setOrigin(r.data.result.rowId)}catch{setError("Não foi possível rolar. Verifique as referências e possíveis ciclos de tabelas.")}finally{setBusy(false)}}
- return <section className="grid gap-2 rounded-lg border border-border p-2"><div className="flex items-center justify-between gap-2"><strong className="text-sm">{table.format==="hive"?"Colmeia hexagonal":"Tabela · 1d"+table.rows.reduce((n,r)=>n+r.weight,0)}</strong><button type="button" disabled={busy||entry.archived} className="rounded border border-accentBorder bg-accentBg px-3 py-2 text-xs text-accent" onClick={()=>void roll()}>{busy?"Rolando...":"Rolar em segredo"}</button></div>{table.format==="hive"&&<PreparationHive rows={table.rows} cells={table.cells??[]} activeId={origin} disabled={busy} onChoose={setOrigin}
+ async function roll(visibility:"private"|"public"){
+   if(busy)return
+   setBusy(true);setError("")
+   try{
+     const r=await apiClient.post<{result:TableRollResult;published?:boolean;warning?:string}>("/campaigns/"+encodeURIComponent(campaignId)+"/preparation",{
+       action:"rollTable",id:entry.id,visibility,...(visibility==="public"?{requestId:crypto.randomUUID()}:{}),
+       ...(table?.format==="hive"&&origin?{fromRowId:origin}:{}),
+     })
+     setResult(r.data.result);setOrigin(r.data.result.rowId)
+     setPublication(r.data.published===true?"public":visibility==="public"?"unconfirmed":"private")
+     if(r.data.warning)setError(r.data.warning)
+   }catch(error){
+     setError(isAxiosError(error)&&typeof error.response?.data?.error?.message==="string"?error.response.data.error.message:"Não foi possível rolar. Verifique a conexão, as referências e possíveis ciclos de tabelas.")
+   }finally{setBusy(false)}
+ }
+ return <section className="grid gap-2 rounded-lg border border-border p-2"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{table.format==="hive"?"Colmeia hexagonal":"Tabela · 1d"+table.rows.reduce((n,r)=>n+r.weight,0)}</strong><div className="flex flex-wrap gap-2"><button type="button" disabled={busy||entry.archived} className="rounded border border-border px-3 py-2 text-xs text-textMuted" onClick={()=>void roll("private")}>Rolar em segredo</button><button type="button" disabled={busy||entry.archived} className="rounded border border-accentBorder bg-accentBg px-3 py-2 text-xs text-accent" onClick={()=>void roll("public")}>Rolar publicamente</button></div></div>{busy&&<p role="status" className="text-xs text-textMuted">Rolando...</p>}{table.format==="hive"&&<PreparationHive rows={table.rows} cells={table.cells??[]} activeId={origin} disabled={busy} onChoose={setOrigin}
  highlight={worldNeighbors(table,table.cells??[],origin?{result:{rowId:origin,title:""}}:undefined).map(row=>row.id)}/>}
- {result&&<Result result={result} onNavigate={onNavigate}/>} {error&&<p role="alert" className="text-xs text-danger">{error}</p>}<details><summary className="cursor-pointer text-xs text-textMuted">Consultar {table.rows.length} resultados</summary><div className="mt-2 grid gap-1">{tableRanges(table).map(({row,start,end})=><div key={row.id} className="flex gap-2 rounded border border-border p-2 text-xs"><span className="w-16 shrink-0 tabular-nums">{start===end?start:start+"–"+end}</span><span className="break-words">{row.title}{row.rollReference?" · Tabela aninhada":""}</span></div>)}</div></details></section>
+ {result&&<><p role="status" className="text-xs text-textMuted">{publication==="public"?"Publicado no registro da sessão para todos.":publication==="unconfirmed"?"Publicação não confirmada.":"Resultado exibido somente aqui."}</p><Result result={result} onNavigate={onNavigate}/></>} {error&&<p role="alert" className="text-xs text-danger">{error}</p>}<details><summary className="cursor-pointer text-xs text-textMuted">Consultar {table.rows.length} resultados</summary><div className="mt-2 grid gap-1">{tableRanges(table).map(({row,start,end})=><div key={row.id} className="flex gap-2 rounded border border-border p-2 text-xs"><span className="w-16 shrink-0 tabular-nums">{start===end?start:start+"–"+end}</span><span className="break-words">{row.title}{row.rollReference?" · Tabela aninhada":""}</span></div>)}</div></details></section>
 }
