@@ -9,11 +9,13 @@ import { MacroExpressionEditor } from "./MacroExpressionEditor"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import { isCharacterMacro, normalizeCharacterMacros, type CharacterMacro } from "../../../models/characters/characterMacros"
 import { useCharacterWorkspace } from "../workspace/CharacterWorkspaceContext"
+import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRuntime"
 type Props={character:CharacterTemplate;updateCharacter:(id:string,updater:(current:CharacterTemplate)=>CharacterTemplate)=>void;favoritesOnly?:boolean}
 function fresh():CharacterMacro{return {id:crypto.randomUUID(),name:"",description:"",favorite:false,rolls:[{label:"Rolagem",expression:"1d20"}]}}
 function parameters(macro:CharacterMacro){const result=new Map<string,string[]>();for(const row of macro.rolls)for(const match of row.expression.matchAll(/\?\{([\w-]+)(?:\|([^{}]*))?\}/g)){if(!result.has(match[1]))result.set(match[1],(match[2]??"").split("|").filter(Boolean))}return result}
 export function CharacterMacrosPanel({character,updateCharacter,favoritesOnly=false}:Props){
  const workspace=useCharacterWorkspace()
+ const sessionRuntime=useOptionalSessionRuntime()
  const canEdit=workspace.mode!=="user"||workspace.isEditing===true
  const macros=normalizeCharacterMacros(character.get("profile").macros)
  const [draft,setDraft]=useState<CharacterMacro|null>(null)
@@ -29,13 +31,27 @@ export function CharacterMacrosPanel({character,updateCharacter,favoritesOnly=fa
  const storageKey="dnd-manager:personal-macros"
  const [personal,setPersonal]=useState<CharacterMacro[]>(()=>{try{return normalizeCharacterMacros(JSON.parse(localStorage.getItem(storageKey)??"[]"))}catch{return []}})
  const list=scope==="personal"?personal:macros
- function persist(updater:(current:CharacterMacro[])=>CharacterMacro[]){
-  if(scope==="personal"){const next=updater(personal);setPersonal(next);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{setError("Não foi possível persistir as macros locais.")}return}
-  if(!canEdit)return
+ function persist(updater:(current:CharacterMacro[])=>CharacterMacro[]):boolean{
+  if(scope==="personal"){
+   const next=updater(personal)
+   try{localStorage.setItem(storageKey,JSON.stringify(next));setPersonal(next);return true}
+   catch{setError("Não foi possível persistir as macros locais.");return false}
+  }
+  if(!canEdit){setError("Ative a edição da ficha para salvar a macro.");return false}
+  if(workspace.mode==="campaign"&&sessionRuntime){
+   if(sessionRuntime.status!=="connected"){setError("A sessão está desconectada. A macro não foi salva.");return false}
+   const sent=sessionRuntime.dispatchProfileOperation({
+    type:"character.profile.replace",characterId:character.get("id"),
+    profile:{...character.get("profile"),macros:updater(macros)},
+   })
+   if(!sent){setError("Não foi possível enviar a macro para a sessão. Tente novamente.");return false}
+   return true
+  }
   updateCharacter(character.get("id"),current=>current.withProfile("macros",updater(normalizeCharacterMacros(current.get("profile").macros))))
+  return true
  }
  function edit(macro:CharacterMacro){setDraft(structuredClone(macro));setTextMode(false);setError("")}
- function save(){if(!draft||!isCharacterMacro(draft)){setError("Preencha o nome e todas as expressões (até 10 rolagens).");return}if(list.length>=100&&!list.some(m=>m.id===draft.id)){setError("Limite de 100 macros.");return}persist(current=>current.some(m=>m.id===draft.id)?current.map(m=>m.id===draft.id?draft:m):[...current,draft]);setDraft(null);setError("")}
+ function save(){if(!draft||!isCharacterMacro(draft)){setError("Preencha o nome e todas as expressões (até 10 rolagens).");return}if(list.length>=100&&!list.some(m=>m.id===draft.id)){setError("Limite de 100 macros.");return}if(!persist(current=>current.some(m=>m.id===draft.id)?current.map(m=>m.id===draft.id?draft:m):[...current,draft]))return;setDraft(null);setError("")}
  function start(macro:CharacterMacro){setRunning(macro);setParams(Object.fromEntries([...parameters(macro)].map(([name,options])=>[name,options[0]??"1"])));setMode("normal");setCritical(false);setError("")}
  function roll(){if(!running)return;const results=running.rolls.map(row=>resolve(row.expression,character,params,mode,critical));for(const result of results){if(!result.ok){setError(result.message);return}}results.forEach((result,i)=>{if(result.ok)requestManualDiceRoll({characterId:character.get("id"),label:running.name+" · "+(running.rolls[i].label||"Rolagem"),expression:result.value.expression})});setRunning(null)}
  const displayed=favoritesOnly?macros.filter(m=>m.favorite):list
