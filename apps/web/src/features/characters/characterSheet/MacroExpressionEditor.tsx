@@ -6,8 +6,8 @@ import { listCharacterFormulaVariables } from "../../../lib/customSystems/Charac
 import { insertMacroVariable, macroVariableToken } from "../../../models/characters/characterMacroExpressions"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 
-export function MacroExpressionEditor({ character, value, onChange, multiline = false, label = "Expressão" }: {
-  character: CharacterTemplate; value: string; onChange: (value: string) => void; multiline?: boolean; label?: string
+export function MacroExpressionEditor({ character, value, onChange, multiline = false, label = "Expressão", text = false }: {
+  character: CharacterTemplate; value: string; onChange: (value: string) => void; multiline?: boolean; label?: string; text?: boolean
 }) {
   const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
   const selection = useRef({ start: value.length, end: value.length })
@@ -33,7 +33,7 @@ export function MacroExpressionEditor({ character, value, onChange, multiline = 
       result = { value: value.slice(0, expressionStart) + inserted.value + (lineEnd < 0 ? "" : value.slice(lineEnd)), cursor: expressionStart + inserted.cursor }
       if (inserted.value.length > 160) { setError("Cada expressão pode ter no máximo 160 caracteres."); return }
     } else {
-      result = insertMacroVariable(value, token, selection.current.start, selection.current.end)
+      result = insertMacroVariable(value, token, selection.current.start, selection.current.end, text)
       if (result.value.length > 160) { setError("Cada expressão pode ter no máximo 160 caracteres."); return }
     }
     setError("")
@@ -55,7 +55,7 @@ export function MacroExpressionEditor({ character, value, onChange, multiline = 
     {multiline ? <Textarea {...props} rows={6} /> : <Input {...props} maxLength={160} />}
     <div className="flex flex-wrap items-center gap-2">
       <FormulaVariablePicker variables={variables} onSelect={insert} buttonLabel="Adicionar variável" />
-      <span className="text-[11px] text-textMuted">Insere na posição do cursor. Usa os valores atuais da ficha ao rolar.</span>
+      <span className="text-[11px] text-textMuted">{text ? "Insere o valor atual da ficha no texto. Aceita formatação como **negrito**." : "Insere na posição do cursor. Usa os valores atuais da ficha ao executar."}</span>
     </div>
     {error && <p role="alert" className="text-xs text-danger">{error}</p>}
   </div>

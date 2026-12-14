@@ -1,4 +1,5 @@
 import { parseRollAdjustment } from "../../../../../packages/session-protocol/src/diceRoll";
+import { isCharacterMacro } from "../../../../../packages/session-protocol/src/characterMacros";
 import type { SessionHpOperation as SharedSessionHpOperation, SessionRestOperation as SharedSessionRestOperation, SessionAuthoritativeOperation as SharedSessionAuthoritativeOperation } from "../../../../../packages/session-protocol/src/sessionCore"
 import type { SessionDieSides as SharedSessionDieSides, SessionHitDicePool as SharedSessionHitDicePool, SessionHitDiceState as SharedSessionHitDiceState, SessionAttribute as SharedSessionAttribute, SessionAttributesState as SharedSessionAttributesState, SessionSavingThrowsState as SharedSessionSavingThrowsState, SessionSkill as SharedSessionSkill, SessionSkillProficiency as SharedSessionSkillProficiency, SessionSkillsState as SharedSessionSkillsState, SessionStatsState as SharedSessionStatsState, SessionConditionDuration as SharedSessionConditionDuration, SessionCondition as SharedSessionCondition, SessionConditionsState as SharedSessionConditionsState, SessionConditionSeed as SharedSessionConditionSeed, SessionHpState as SharedSessionHpState, SessionHpSeed as SharedSessionHpSeed, SessionHitDiceOperation as SharedSessionHitDiceOperation, SessionCalculatedStatOperation as SharedSessionCalculatedStatOperation, SessionSimpleStatOperation as SharedSessionSimpleStatOperation, SessionStatOperation as SharedSessionStatOperation, SessionAttributeOperation as SharedSessionAttributeOperation, SessionSavingThrowOperation as SharedSessionSavingThrowOperation, SessionSkillOperation as SharedSessionSkillOperation, SessionConditionOperation as SharedSessionConditionOperation, SessionConcentrationOperation as SharedSessionConcentrationOperation, SessionLoggedOperation as SharedSessionLoggedOperation } from "../../../../../packages/session-protocol/src/sessionCore"
 import { routeForSheetOperation, type CharacterSheetRoute } from "../characters/sheet";
@@ -305,6 +306,11 @@ function isActionRollRequest(value: unknown): value is SessionActionRollRequest 
     !value.targetRefs.every((ref: unknown) => typeof ref === "string" && /^(character|initiative|companion):[^:]{1,200}$/.test(ref)))) return false;
   if (value.pointLabel !== undefined && (typeof value.pointLabel !== "string" || value.pointLabel.length > 160)) return false;
   switch (value.source.type) {
+    case "macro":
+      return isCharacterMacro(value.source.macro)
+        && (value.source.parameters === undefined || (isRecord(value.source.parameters)
+          && Object.keys(value.source.parameters).length <= 20
+          && Object.entries(value.source.parameters).every(([key, entry]) => /^[\w-]{1,80}$/.test(key) && typeof entry === "string" && entry.length <= 40)));
     case "weapon":
       return nonEmpty(value.source.weaponId) && value.source.weaponId.length <= 160;
     case "unarmed":

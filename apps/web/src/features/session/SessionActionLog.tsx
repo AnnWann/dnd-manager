@@ -1,5 +1,6 @@
 import { RollResultValue, nextRollMode, type RollValueAdjustment } from "./RollResultValue"
 import { SpellInformation } from "../characters/magic/SpellInformation"
+import { MarkdownText } from "../../components/ui/MarkdownText"
 import { getProficiencyDisplayName } from "../../models/characters/applyManualProficiencies"
 import type { HiddenSpellPublicEntry } from "../../../../../packages/session-protocol/src/hiddenSpellcasting"
 import { ChevronDown, ChevronUp, Dices, History, PanelRightClose, PanelRightOpen, Undo2 } from "lucide-react"
@@ -685,9 +686,9 @@ export function ActionRollEntry({
   const attack = roll.attack
   const damage = roll.damage
   const adjustMode = (target: "attack" | "primary", mode: SessionDiceRollMode, instanceIndex?: number) =>
-    canAdjust ? { rollId: roll.id, target, mode: nextRollMode(mode), instanceIndex } : undefined
+    canAdjust && roll.sourceType !== "macro" ? { rollId: roll.id, target, mode: nextRollMode(mode), instanceIndex } : undefined
   const adjustDamage = (critical: boolean, damageIndex: number, instanceIndex?: number) =>
-    canAdjust ? { rollId: roll.id, target: "damage" as const, critical: !critical, damageIndex, instanceIndex } : undefined
+    canAdjust && roll.sourceType !== "macro" ? { rollId: roll.id, target: "damage" as const, critical: !critical, damageIndex, instanceIndex } : undefined
 
   return (
     <article className="overflow-hidden rounded-xl border border-accentBorder bg-bg">
@@ -730,6 +731,8 @@ export function ActionRollEntry({
                   {instance.label}
                 </div>
                 {instance.attack ? <ResolvedAttackBlock attack={instance.attack} adjustment={adjustMode("attack", instance.attack.mode, index)} onAdjust={onAdjust} /> : null}
+                {instance.primary ? <ResolvedPrimaryRollBlock primary={instance.primary} /> : null}
+                {instance.display !== undefined ? <MarkdownText text={instance.display} className="text-sm leading-5 text-textH" /> : null}
                 {instance.damages?.map((entry, damageIndex) => (
                   <ResolvedDamageBlock
                     key={`${entry.label ?? "damage"}:${damageIndex}`}
@@ -806,7 +809,9 @@ export function ActionRollEntry({
         {roll.spellInformation?.length ? <SpellInformation entries={roll.spellInformation} /> : null}
 
         {roll.description ? (
-          roll.sourceType === "announcement" ? (
+          roll.sourceType === "macro" ? (
+            <MarkdownText text={roll.description} className="rounded-lg border border-border bg-bg-subtle px-3 py-2 text-xs leading-5 text-text" />
+          ) : roll.sourceType === "announcement" ? (
             <div className="whitespace-pre-wrap break-words rounded-lg border border-border bg-bg-subtle px-3 py-2 text-xs leading-5 text-text">
               {roll.description}
             </div>
