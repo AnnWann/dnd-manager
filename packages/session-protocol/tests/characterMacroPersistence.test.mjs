@@ -123,3 +123,18 @@ test("macro row types, display formulas and critical conditions survive an autho
  const restored=m.CharacterTemplate.fromJSON(f.data.get("abilities-state").hero.character)
  assert.deepEqual(restored.get("profile").macros,[expanded])
 })
+
+test("structured macro keys, named captures, hidden values and expression conditions persist",async()=>{
+ const c=initial(),f=server(c)
+ const structured={version:2,id:"structured",name:"Expressiva",description:"",favorite:false,rolls:[
+  {key:"ataque",label:"Ataque",kind:"attack",expression:"1d20+4",captures:[{name:"d20",expression:"ataque.natural"}]},
+  {key:"critico",label:"Crítico",kind:"value",expression:"d20 == 20",hidden:true},
+  {key:"dano",label:"Dano",kind:"damage",expression:"if(critico, 6d6, 3d6)",when:"ataque.total >= input.ca"},
+ ]}
+ let operation
+ m.makeSaver({character:c,draft:structured,sessionRuntime:{status:"connected",dispatchProfileOperation:v=>{operation=v;return true}}}).save()
+ assert.ok(operation)
+ await f.send(operation)
+ const restored=m.CharacterTemplate.fromJSON(f.data.get("abilities-state").hero.character)
+ assert.deepEqual(restored.get("profile").macros,[structured])
+})

@@ -53,6 +53,7 @@ export type SessionDiceRollGroupResult = {
   sides: number
   rolls: number[]
   kept?: number
+  mode?: SessionDiceRollMode
 }
 
 export type SessionDiceRollResult = {

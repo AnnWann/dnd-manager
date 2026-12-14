@@ -119,7 +119,7 @@ test("invalid definitions, unsafe formulas and unresolved conditions are rejecte
   assert.ok(m.parseClientMessage(JSON.stringify({ type: "session.action.roll", request: request() })))
 })
 
-function actorFixture(userId = "owner", visibility = "public") {
+function actorFixture(userId = "owner", visibility = "public", value = macro) {
   const data = new Map([
     ["abilities-state", { hero: { initialized: true, characterId: "hero", character: character.toJSON(), revision: 1 } }],
     ["hp-state", { hero: { characterId: "hero", ownerUserId: "owner", current: 20, max: 20, currentMax: 20, maxHpBonus: 0, temporary: 0, hitDice: {}, revision: 1 } }],
@@ -131,7 +131,7 @@ function actorFixture(userId = "owner", visibility = "public") {
   storage.transaction = async fn => fn(storage)
   storage.delete = async key => data.delete(key)
   const actor = new m.SessionActor({ storage, getWebSockets: () => sockets })
-  const req = { ...request(), visibility }
+  const req = { ...request(value), visibility }
   return { data, sockets, send: () => actor.webSocketMessage(sockets[0], JSON.stringify({ type: "session.action.roll", request: req })) }
 }
 test("the real session handler emits one card, respects private visibility and never changes HP or resources", async () => {
@@ -150,4 +150,19 @@ test("players cannot run a macro as someone else's character", async () => {
   await f.send()
   assert.equal(f.sockets[0].messages.at(-1).code, "CHARACTER_ACCESS_DENIED")
   assert.equal(f.sockets[0].messages.filter(message => message.type === "session.action.result").length, 0)
+})
+
+test("structured steps use the real authorized session path and publish captures in one result", async () => {
+ const value={version:2,id:"structured",name:"Expressiva",description:"",favorite:false,rolls:[
+  {key:"ataque",label:"Ataque",kind:"attack",expression:"1d20+4",captures:[{name:"d20",expression:"ataque.natural"}]},
+  {key:"texto",label:"Resultado",kind:"text",expression:"{{d20}} / {{ataque.total}}"},
+ ]}
+ const f=actorFixture("owner","roller-master",value)
+ await f.send()
+ const cards=f.sockets[0].messages.filter(message=>message.type==="session.action.result")
+ assert.equal(cards.length,1,JSON.stringify(f.sockets[0].messages))
+ const attack=cards[0].result.instances[0].attack
+ assert.equal(cards[0].result.instances[1].display,`${attack.natural} / ${attack.total}`)
+ assert.equal(attack.total,attack.natural+4)
+ assert.equal(f.sockets[2].messages.filter(message=>message.type==="session.action.result").length,0)
 })
