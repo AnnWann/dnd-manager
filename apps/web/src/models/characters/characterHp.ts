@@ -39,6 +39,29 @@ export function getEffectiveMaxHp(
   )
 }
 
+/** Maximum including active bonuses, before temporary maximum-HP reductions. */
+export function getUnreducedEffectiveMaxHp(character: CharacterTemplate): number {
+  return applyBonuses(
+    character.get("sheet").HP.max,
+    getCharacterBonuses(character, "maxHp"),
+  )
+}
+
+/** Translate an edited total to the base value persisted by HP operations. */
+export function getBaseMaxHpForEffectiveTotal(
+  character: CharacterTemplate,
+  total: number,
+): number | null {
+  if (!Number.isInteger(total) || total < 1) return null
+  const hp = character.get("sheet").HP
+  const bonus = getUnreducedEffectiveMaxHp(character) - hp.max
+  const base = total - bonus
+  if (!Number.isInteger(base) || base < 1) return null
+  // A flat effect can fix the total regardless of the base. Re-evaluate formulas
+  // too, so an edit never silently saves a different total from the one entered.
+  return getUnreducedEffectiveMaxHp(setMaxHp(character, base)) === total ? base : null
+}
+
 export function getEffectiveTemporaryHp(
   character: CharacterTemplate,
 ): number {
