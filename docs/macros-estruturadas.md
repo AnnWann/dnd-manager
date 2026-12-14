@@ -2,6 +2,18 @@
 
 Uma macro executa etapas de cima para baixo e publica um único cartão. Cada etapa tem um nome para seu resultado, uma expressão, uma condição opcional e a opção de publicar ou guardar somente o resultado. Não há gasto de recursos ou aplicação de dano/cura à ficha.
 
+## Criar sem escrever expressões
+
+O editor abre no modo **Visual**. Em **Criar macro**, escolha Ataque e dano, Rolagem simples, Mostrar CD ou Mensagem.
+
+1. Ajuste os dados e escolha os bônus pelo nome, como Inteligência e proficiência.
+2. Para uma regra, selecione **Só quando…** e monte uma frase: **Ataque — dado natural (sem bônus)** → **é igual a** → **20**. O total com bônus é uma opção separada.
+3. Para dados diferentes, abra **Mudar conforme o resultado** e configure **Se acontecer** e **Caso contrário**. O editor desativa o crítico automático ao criar essa variação, evitando dobrar os dados novamente.
+4. Nas mensagens, escreva normalmente e use **Inserir resultado no texto**. Os resultados aparecem como blocos identificados, que podem ser removidos sem editar códigos.
+5. Confira a **Prévia do cartão**, que não lança dados, e salve.
+
+As partes ficam recolhidas; abra apenas a que quiser ajustar. Nomes internos, capturas e expressões completas continuam disponíveis no modo **Avançado**. Fórmulas que o modo visual não representa são preservadas e oferecem um atalho para edição avançada.
+
 ## Exemplo
 
 | Nome do resultado | Tipo | Expressão | Executar se | Publicar |
