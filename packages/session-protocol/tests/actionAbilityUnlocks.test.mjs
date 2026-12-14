@@ -17,7 +17,7 @@ const built = await build({
     b.onResolve({filter:/^(?:react(?:-dom)?(?:\/.*)?|lucide-react|axios)$/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}))
     b.onResolve({filter:/\/useSessionRuntime$/},()=>({path:"session",namespace:"fixture"}))
     b.onResolve({filter:/\/contexts\/magicContext$/},()=>({path:"magic",namespace:"fixture"}))
-    b.onLoad({filter:/.*/,namespace:"fixture"},({path})=>({contents:path==="session"?"export const useOptionalSessionRuntime=()=>null":"export const useMagicContext=()=>({getMetamagicsByIds:()=>[],getSpellByIndex:()=>undefined})"}))
+    b.onLoad({filter:/.*/,namespace:"fixture"},({path})=>({contents:path==="session"?"export const useOptionalSessionRuntime=()=>null":"export const useOptionalMagicContext=()=>null; export const useMagicContext=()=>({getMetamagicsByIds:()=>[],getSpellByIndex:()=>undefined})"}))
   }}],
 })
 const m=await import("data:text/javascript;base64,"+Buffer.from(built.outputFiles[0].contents).toString("base64"))

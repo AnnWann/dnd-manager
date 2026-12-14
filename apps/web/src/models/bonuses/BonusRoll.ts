@@ -1,3 +1,4 @@
+import { damageBonusFilterLabel } from "./DamageBonus"
 import { evaluateCharacterSheetFormula } from "../../lib/customSystems/CharacterSheetFormula"
 import type { CharacterTemplate } from "../characters/CharacterTemplate"
 import type {
@@ -48,7 +49,7 @@ export function listBonusRollRequirements(
 
   for (const key of DIRECT_KEYS) {
     ;(bonuses[key] ?? []).forEach((bonus, index) => {
-      pushRequirement(result, `${key}:${index}`, key, bonus)
+      pushRequirement(result, `${key}:${index}`, key === "damageBonus" ? `Dano · ${damageBonusFilterLabel(bonus.damageFilter)}` : key, bonus)
     })
   }
 
@@ -150,7 +151,7 @@ export function resolveBonusCollectionRolls(
     const values = bonuses[key]
     if (values) {
       ;(next as Record<string, unknown>)[key] = values.map((bonus, index) =>
-        resolve(`${key}:${index}`, key, bonus),
+        resolve(`${key}:${index}`, key === "damageBonus" ? `Dano · ${damageBonusFilterLabel(bonus.damageFilter)}` : key, bonus),
       )
     }
   }

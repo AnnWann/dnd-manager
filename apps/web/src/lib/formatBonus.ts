@@ -44,7 +44,7 @@ export function formatBonusName(key: string): string {
     case "speed":
       return "Velocidade"
     case "damageBonus":
-      return "Dano geral"
+      return "Dano"
     default:
       return key
   }

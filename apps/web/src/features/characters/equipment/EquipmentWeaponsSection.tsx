@@ -1,3 +1,4 @@
+import { damageBonusFilterLabel } from "../../../models/bonuses/DamageBonus"
 import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { useState } from "react"
 import { Crosshair, Hand, Scale, Sparkles, Swords } from "lucide-react"
@@ -444,7 +445,7 @@ function WeaponBonusList({ weapon }: WeaponBonusListProps) {
     if (!Array.isArray(value)) continue
 
     for (const bonus of value) {
-      rows.push(`${formatBonusName(key)}: ${formatBonusValue(bonus)}`)
+      rows.push(`${formatBonusName(key)}${key === "damageBonus" ? ` · ${damageBonusFilterLabel(bonus.damageFilter)}` : ""}: ${formatBonusValue(bonus)}`)
     }
   }
 

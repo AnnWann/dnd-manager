@@ -1,8 +1,10 @@
+import { DamageBonusFilterFields } from "./DamageBonusFilterFields"
+import { damageBonusFilterLabel, listDamageBonusEntries } from "../../../models/bonuses/DamageBonus"
 import { useAbilityFormulaInputs } from "../abilities/AbilityFormulaInputContext"
 import { abilityInputPreviewValues } from "../../../models/abilities/abilityManualInputs"
 import { useState } from "react"
 import { AttackRidersEditor } from "../abilities/AttackRidersEditor"
-import { Plus, Trash2, X } from "lucide-react"
+import { Plus, Pencil, Trash2, X } from "lucide-react"
 
 import { Button } from "../../../components/ui/Button"
 import { Input } from "../../../components/ui/Input"
@@ -11,6 +13,7 @@ import type {
   Bonus,
   BonusCollection,
   BonusTarget,
+  DamageBonusFilter,
   OnUseHpEffect,
   ScopedBonusKey,
 } from "../../../models/bonuses/Bonus"
@@ -83,9 +86,7 @@ const TARGET_OPTIONS: Array<{ value: BonusTarget; label: string }> = [
   { value: "saveDcBonus", label: "CD — global" },
   { value: "spellSaveDcBonus", label: "CD de magias" },
   { value: "abilitySaveDcBonus", label: "CD de habilidades" },
-  { value: "damageBonus", label: "Dano — global" },
-  { value: "weaponDamageBonus", label: "Dano com arma" },
-  { value: "spellDamageBonus", label: "Dano mágico" },
+  { value: "damageBonus", label: "Dano" },
   { value: "speed", label: "Velocidade" },
   { value: "attribute", label: "Valor de atributo" },
   { value: "attributeModifier", label: "Modificador de atributo" },
@@ -148,7 +149,9 @@ export function BonusesFields({
   onlyOnUseHp?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingDamageId, setEditingDamageId] = useState<string | null>(null)
   const entries = flattenBonuses(bonuses)
+  const editingDamage = listDamageBonusEntries(bonuses).find(entry => entry.id === editingDamageId)
 
   return (
     <section className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3">
@@ -160,7 +163,7 @@ export function BonusesFields({
           </div>
         </div>
 
-        <Button size="sm" variant="secondary" onClick={() => setDialogOpen(true)}>
+        <Button size="sm" variant="secondary" onClick={() => { setEditingDamageId(null); setDialogOpen(true) }}>
           <Plus className="h-4 w-4" />
           Bônus
         </Button>
@@ -178,6 +181,7 @@ export function BonusesFields({
               className="flex items-center gap-2 rounded-full border border-border bg-bg py-1 pl-3 pr-1 text-xs text-textH"
             >
               <span>{entry.label}</span>
+              {entry.damageBonus ? <button type="button" aria-label={`Editar ${entry.label}`} onClick={() => { setEditingDamageId(entry.id); setDialogOpen(true) }} className="flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:bg-accentBg hover:text-accent"><Pencil className="h-3.5 w-3.5" /></button> : null}
               <button
                 type="button"
                 aria-label={`Remover ${entry.label}`}
@@ -197,14 +201,18 @@ export function BonusesFields({
         onChange={attackRiders => onChange({ ...bonuses, attackRiders })}
       /> : null}
       <AddBonusDialog
+        key={editingDamageId ?? "new"}
+        initialDamageBonus={editingDamage?.bonus}
         open={dialogOpen}
         character={character}
         owningWeapon={owningWeapon}
         allowOnUseHp={allowOnUseHp}
         onlyOnUseHp={onlyOnUseHp}
-        onClose={() => setDialogOpen(false)}
+        onClose={() => { setDialogOpen(false); setEditingDamageId(null) }}
         onAdd={(entry) => {
-          if (entry.target === "damageAffinity") {
+          if (editingDamage && entry.target === "damageBonus") {
+            onChange(editingDamage.update(bonuses, entry.bonus))
+          } else if (entry.target === "damageAffinity") {
             onChange({
               ...bonuses,
               damageAffinities: [
@@ -245,6 +253,7 @@ export function BonusesFields({
             })
           }
           setDialogOpen(false)
+          setEditingDamageId(null)
         }}
       />
     </section>
@@ -252,6 +261,7 @@ export function BonusesFields({
 }
 
 type FlatBonusEntry = {
+  damageBonus?: Bonus
   id: string
   label: string
   remove: (bonuses: BonusCollection) => BonusCollection
@@ -260,7 +270,10 @@ type FlatBonusEntry = {
 export function flattenBonuses(
   bonuses: BonusCollection,
 ): FlatBonusEntry[] {
-  const entries: FlatBonusEntry[] = []
+  const entries: FlatBonusEntry[] = listDamageBonusEntries(bonuses).map(entry => ({
+    id: entry.id, damageBonus: entry.bonus, remove: entry.remove,
+    label: `Dano · ${damageBonusFilterLabel(entry.bonus.damageFilter)}: ${formatBonus(entry.bonus)}`,
+  }))
   ;(bonuses.onUseHp ?? []).forEach((effect, index) => {
     const value = effect.bonus.roll?.dice ?? effect.bonus.formula?.trim() ?? String(effect.bonus.value)
     const detail = effect.kind === "damage" ? ` (${damageTypeLabel(effect.damageType ?? "fire")})` : ""
@@ -275,6 +288,7 @@ export function flattenBonuses(
   })
 
   for (const option of TARGET_OPTIONS) {
+    if (option.value === "damageBonus") continue
     if (option.value === "damageAffinity") {
       const values = bonuses.damageAffinities ?? []
       values.forEach((affinity, index) => {
@@ -403,6 +417,7 @@ type AddBonusEntry =
 
 function AddBonusDialog({
   open,
+  initialDamageBonus,
   character,
   owningWeapon,
   allowOnUseHp = false,
@@ -410,6 +425,7 @@ function AddBonusDialog({
   onClose,
   onAdd,
 }: {
+  initialDamageBonus?: Bonus
   open: boolean
   character?: CharacterTemplate
   owningWeapon?: { id: string; name: string }
@@ -419,15 +435,16 @@ function AddBonusDialog({
   onAdd: (entry: AddBonusEntry) => void
 }) {
   const manualInputs = useAbilityFormulaInputs()
-  const [target, setTarget] = useState<BonusDialogTarget>(onlyOnUseHp ? "onUseDamage" : "armorClass")
+  const [target, setTarget] = useState<BonusDialogTarget>(initialDamageBonus ? "damageBonus" : onlyOnUseHp ? "onUseDamage" : "armorClass")
   const [attribute, setAttribute] = useState<Attribute>("str")
   const [scopeAttribute, setScopeAttribute] = useState<"all" | Attribute>("all")
   const [scopeSkill, setScopeSkill] = useState<"all" | Skill>("all")
   const [scopeWeaponId, setScopeWeaponId] = useState("all")
-  const [type, setType] = useState<Bonus["type"]>("add")
-  const [value, setValue] = useState(1)
-  const [useFormula, setUseFormula] = useState(false)
-  const [formula, setFormula] = useState("")
+  const [damageFilter, setDamageFilter] = useState<DamageBonusFilter>(initialDamageBonus?.damageFilter ?? (owningWeapon ? { scope: "weapon" } : { scope: "all" }))
+  const [type, setType] = useState<Bonus["type"]>(initialDamageBonus?.type ?? "add")
+  const [value, setValue] = useState(initialDamageBonus?.value ?? 1)
+  const [useFormula, setUseFormula] = useState(Boolean(initialDamageBonus?.formula?.trim()))
+  const [formula, setFormula] = useState(initialDamageBonus?.formula ?? "")
   const [damageType, setDamageType] = useState<DamageType>("fire")
   const [useDice, setUseDice] = useState(false)
   const [dice, setDice] = useState("1d6")
@@ -451,6 +468,7 @@ function AddBonusDialog({
     : undefined
 
   function close() {
+    setDamageFilter(owningWeapon ? { scope: "weapon" } : { scope: "all" })
     setTarget(onlyOnUseHp ? "onUseDamage" : "armorClass")
     setAttribute("str")
     setScopeAttribute("all")
@@ -479,12 +497,12 @@ function AddBonusDialog({
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-md rounded-xl border border-border bg-bg-elevated p-4 shadow-theme-lg"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-bg-elevated p-4 shadow-theme-lg"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h2 className="text-base font-semibold text-textH">Adicionar bônus</h2>
+            <h2 className="text-base font-semibold text-textH">{initialDamageBonus ? "Editar bônus de dano" : "Adicionar bônus"}</h2>
             <p className="mt-1 text-xs text-textMuted">
               Escolha o valor afetado e como o modificador será aplicado.
             </p>
@@ -502,7 +520,7 @@ function AddBonusDialog({
         <div className="grid gap-3 py-4">
           <label className="grid gap-1">
             <span className="text-xs font-medium text-textH">Afeta</span>
-            <Select value={target} onChange={(event) => setTarget(event.target.value as BonusDialogTarget)}>
+            <Select aria-label="Afeta" disabled={Boolean(initialDamageBonus)} value={target} onChange={(event) => setTarget(event.target.value as BonusDialogTarget)}>
               {!onlyOnUseHp ? TARGET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               )) : null}
@@ -617,6 +635,7 @@ function AddBonusDialog({
             </div>
           ) : (
             <>
+              {target === "damageBonus" ? <DamageBonusFilterFields filter={damageFilter} onChange={setDamageFilter} character={character} owningWeapon={owningWeapon} /> : null}
               {needsAttribute ? (
                 <label className="grid gap-1">
                   <span className="text-xs font-medium text-textH">Atributo</span>
@@ -780,14 +799,16 @@ function AddBonusDialog({
                 scopeSkill: scopeSkill === "all" ? undefined : scopeSkill,
                 scopeWeaponId: scopeWeaponId === "all" ? undefined : scopeWeaponId,
                 bonus: {
+                  ...initialDamageBonus,
+                  ...(target === "damageBonus" ? { damageFilter } : {}),
                   type,
-                  value: Math.abs(value),
+                  value: target === "damageBonus" ? value : Math.abs(value),
                   formula: useFormula ? formula.trim() : undefined,
                 },
               })
             }}
           >
-            Adicionar
+            {initialDamageBonus ? "Salvar bônus" : "Adicionar"}
           </Button>
         </div>
       </div>
