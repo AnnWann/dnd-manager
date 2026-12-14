@@ -1,4 +1,5 @@
 import type { SessionAttribute as Attribute, SessionSkill as Skill } from "./sessionCore.ts"
+import type { CharacterMacro } from "./characterMacros.ts"
 
 export type SessionDiceRollMode = "normal" | "advantage" | "disadvantage"
 export type SessionRollVisibility = "public" | "roller-master"
@@ -77,6 +78,7 @@ export type SessionDiceRollResult = {
 
 
 export type SessionActionRollSource =
+  | { type: "macro"; macro: CharacterMacro; parameters?: Record<string, string> }
   | { type: "weapon"; weaponId: string }
   | { type: "unarmed" }
   | { type: "ability"; abilityId: string }
@@ -137,6 +139,8 @@ export type SessionResolvedPrimaryRoll = {
 
 export type SessionActionInstanceResult = {
   label: string
+  primary?: SessionResolvedPrimaryRoll
+  display?: string
   attack?: SessionResolvedD20Roll
   damages?: SessionResolvedDamageRoll[]
 }
@@ -147,7 +151,7 @@ export type SessionActionRollResult = {
   actorId: string
   characterId: string
   sourceName?: string
-  sourceType: "weapon" | "unarmed" | "spell" | "ability" | "creature" | "announcement"
+  sourceType: "weapon" | "unarmed" | "spell" | "ability" | "creature" | "announcement" | "macro"
   title: string
   subtitle?: string
   description?: string

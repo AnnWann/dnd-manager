@@ -16,7 +16,8 @@ visit(ast)
 assert.ok(functions.persist&&functions.save)
 const built=await build({
  stdin:{contents:`
-  import { normalizeCharacterMacros, isCharacterMacro } from "./apps/web/src/models/characters/characterMacros";
+  import { prepareCharacterMacro } from "./apps/web/src/models/characters/characterMacroPlan";
+  import { normalizeCharacterMacros, isCharacterMacro, macroParameters } from "./apps/web/src/models/characters/characterMacros";
   export { CharacterTemplate } from "./apps/web/src/models/characters/CharacterTemplate";
   export { SessionActor } from "./apps/session-server/src/routes/characters/profile/ProfileSessionActor";
   export function makeSaver({character,draft,sessionRuntime=null,workspace={mode:"campaign"},scope="character",personal=[],canEdit=true,updateCharacter=()=>{},setPersonal=()=>{},setDraft=()=>{},setError=()=>{}}){
@@ -105,4 +106,20 @@ test("non-session characters still save normally; a failed personal-library writ
   assert.deepEqual(closed,[])
   assert.match(errors[0],/persistir/)
  }finally{delete globalThis.localStorage}
+})
+
+test("macro row types, display formulas and critical conditions survive an authoritative profile reload", async () => {
+ const c=initial(),f=server(c)
+ const expanded={...macro,criticalThreshold:19,rolls:[
+  {...macro.rolls[0],kind:"attack"},
+  {label:"Dano",expression:"3d6",kind:"damage",critical:true},
+  {label:"Crítico",expression:"**Acerto crítico!**",kind:"text",condition:"critical"},
+  {label:"CD",expression:"8 + @proficiency + @int.mod",kind:"value"},
+ ]}
+ let operation
+ m.makeSaver({character:c,draft:expanded,sessionRuntime:{status:"connected",dispatchProfileOperation:value=>{operation=value;return true}}}).save()
+ assert.ok(operation)
+ await f.send(operation)
+ const restored=m.CharacterTemplate.fromJSON(f.data.get("abilities-state").hero.character)
+ assert.deepEqual(restored.get("profile").macros,[expanded])
 })

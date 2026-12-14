@@ -5,6 +5,7 @@ import { spendWeaponAmmunition } from "./weaponAmmunition";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import type { HiddenSpellCommitment } from "../../../../../packages/session-protocol/src/hiddenSpellcasting";
 import { applyCriticalDamageRule } from "../../../../web/src/shared/session-runtime/criticalDamage";
+import { resolveMacroRoll } from "./macroRoll";
 import type { SessionRuntimeConfigSnapshot } from "../../../../web/src/shared/session-runtime/sessionRuntimeConfig";
 import { DurableObject } from "cloudflare:workers";
 import {
@@ -2390,6 +2391,11 @@ function resolveServerActionRoll(
     visibility: request.visibility ?? "public",
     createdAt: new Date().toISOString(),
   };
+
+  if (request.source.type === "macro") {
+    const resolved = resolveMacroRoll(request, character, diceRollingEnabled, rollServerDie);
+    return resolved.ok ? { ok: true, result: { ...base, ...resolved.result } } : resolved;
+  }
 
   if (request.source.type === "weapon") {
     const weapon = findEquippedWeapon(character, request.source.weaponId);
