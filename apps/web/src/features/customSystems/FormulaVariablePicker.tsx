@@ -6,6 +6,9 @@ type Props = {
   variables: CustomFormulaVariable[]
   onSelect: (path: string) => void
   buttonLabel?: string
+  standardLabel?: string
+  customLabel?: string
+  initialCategory?: "standard" | "custom"
 }
 
 type GroupedCustomFormulaVariable = CustomFormulaVariable & {
@@ -80,9 +83,12 @@ export function FormulaVariablePicker({
   variables,
   onSelect,
   buttonLabel = 'Selecionar variável',
+  standardLabel = 'Padrões',
+  customLabel = 'Customizadas',
+  initialCategory,
 }: Props) {
   const [open, setOpen] = useState(false)
-  const [root, setRoot] = useState<'standard' | 'custom'>('standard')
+  const [root, setRoot] = useState<'standard' | 'custom'>(initialCategory ?? 'standard')
   const [segments, setSegments] = useState<string[]>([])
   const [search, setSearch] = useState('')
 
@@ -129,7 +135,7 @@ export function FormulaVariablePicker({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { if (initialCategory) setRoot(initialCategory); setOpen(true) }}
         className="inline-flex items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-textH hover:border-accent hover:bg-accentBg"
       >
         <Variable className="h-4 w-4" />
@@ -162,7 +168,7 @@ export function FormulaVariablePicker({
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
                   <CategoryButton
                     active={root === 'standard'}
-                    label="Padrões"
+                    label={standardLabel}
                     count={categorized.standard.length}
                     onClick={() => {
                       setRoot('standard')
@@ -172,7 +178,7 @@ export function FormulaVariablePicker({
                   />
                   <CategoryButton
                     active={root === 'custom'}
-                    label="Customizadas"
+                    label={customLabel}
                     count={categorized.custom.length}
                     onClick={() => {
                       setRoot('custom')
@@ -199,7 +205,7 @@ export function FormulaVariablePicker({
                   {!search ? (
                     <div className="mt-3 flex flex-wrap items-center gap-1 text-xs text-text">
                       <button type="button" onClick={() => setSegments([])} className="rounded px-1.5 py-1 hover:bg-accentBg">
-                        {root === 'standard' ? 'Padrões' : 'Customizadas'}
+                        {root === 'standard' ? standardLabel : customLabel}
                       </button>
                       {segments.map((segment, index) => (
                         <span key={`${segment}-${index}`} className="flex items-center gap-1">

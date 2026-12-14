@@ -989,11 +989,12 @@ function formatResolvedGroups(
   }
 
   return groups.map((group) => {
+    const groupMode = group.mode ?? mode
     const advantagePrefix =
       group.kept !== undefined && group.sides === 20
-        ? mode === "advantage"
+        ? groupMode === "advantage"
           ? "a-"
-          : mode === "disadvantage"
+          : groupMode === "disadvantage"
             ? "d-"
             : ""
         : ""

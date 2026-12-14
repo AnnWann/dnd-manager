@@ -4,7 +4,7 @@ import { publishPublicTableRoll } from "./preparationTableRoll";
 import { spendWeaponAmmunition } from "./weaponAmmunition";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import type { HiddenSpellCommitment } from "../../../../../packages/session-protocol/src/hiddenSpellcasting";
-import { applyCriticalDamageRule } from "../../../../web/src/shared/session-runtime/criticalDamage";
+import { applyCriticalDamageRule, type CriticalDamageSettings } from "../../../../web/src/shared/session-runtime/criticalDamage";
 import { resolveMacroRoll } from "./macroRoll";
 import type { SessionRuntimeConfigSnapshot } from "../../../../web/src/shared/session-runtime/sessionRuntimeConfig";
 import { DurableObject } from "cloudflare:workers";
@@ -835,8 +835,8 @@ export class SessionActor extends DurableObject<Env> {
 
     let resolved: ActionResolution;
     try {
-      resolved = resolveServerActionRoll(request, connection.userId, character, isDigitalDiceRollingEnabled(runtimeConfig));
-      if (resolved.ok) applyCriticalDamageRule(resolved.result, runtimeConfig?.config.criticalDamage);
+      resolved = resolveServerActionRoll(request, connection.userId, character, isDigitalDiceRollingEnabled(runtimeConfig), runtimeConfig?.config.criticalDamage);
+      if (resolved.ok && !(request.source.type === "macro" && request.source.macro.version === 2)) applyCriticalDamageRule(resolved.result, runtimeConfig?.config.criticalDamage);
     } catch {
       this.sendError(webSocket, "ACTION_ROLL_RESOLUTION_FAILED", "The authoritative action roll could not be resolved.");
       return;
@@ -2382,6 +2382,7 @@ function resolveServerActionRoll(
   actorId: string,
   character: CharacterTemplate,
   diceRollingEnabled: boolean,
+  criticalSettings?: CriticalDamageSettings,
 ): ActionResolution {
   const base = {
     id: crypto.randomUUID(),
@@ -2393,7 +2394,7 @@ function resolveServerActionRoll(
   };
 
   if (request.source.type === "macro") {
-    const resolved = resolveMacroRoll(request, character, diceRollingEnabled, rollServerDie);
+    const resolved = resolveMacroRoll(request, character, diceRollingEnabled, rollServerDie, criticalSettings);
     return resolved.ok ? { ok: true, result: { ...base, ...resolved.result } } : resolved;
   }
 
