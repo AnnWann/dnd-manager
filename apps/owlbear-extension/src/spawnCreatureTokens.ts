@@ -1,3 +1,4 @@
+import { stampCreatureTokenIdentity } from "./tokenCreatureIdentity"
 import type OBR from "@owlbear-rodeo/sdk"
 import type { buildImage } from "@owlbear-rodeo/sdk"
 import type { CompendiumCreature } from "../../web/src/models/creatures/CompendiumCreature"
@@ -77,7 +78,7 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
       .name(String(entry?.basicName||creature.basicName||creature.name)).layer("CHARACTER").position(position)
       .visible(!hidden&&!entry?.hidden).metadata(metadata).build()
   })
-  try{await obr.scene.items.addItems(tokens)}
+  try{await obr.scene.items.addItems(tokens.map(stampCreatureTokenIdentity))}
   catch(error){
     if(createdIds.length&&services.isCurrent()) {
       try {

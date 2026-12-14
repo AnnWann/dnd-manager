@@ -7,6 +7,7 @@ import { normalizeCampaignProgressionSettings } from "../../web/src/shared/progr
 import { NativeSessionToolsHost, type SessionToolsArea } from "./NativeSessionToolsHost"
 import type { SessionRuntimeContextValue } from "../../web/src/features/session-runtime/SessionRuntimeProvider"
 import { CreatureSpawner } from "./CreatureSpawner"
+import { OwlbearDisconnectedScreen } from "./OwlbearDisconnectedScreen"
 import { CreatureInitiativeAddButtons } from "./CreatureInitiativeAddButtons"
 import { spawnCompendiumTokens } from "./spawnCreatureTokens"
 import { importInitiativeTokens, type InitiativeTokenImportState } from "./importInitiativeTokens"
@@ -16,6 +17,8 @@ import { MagicProvider } from "../../web/src/contexts/magicContext"
 import { CreatureQuickSheet, quickSheetFromCompendiumCreature } from "../../web/src/features/creatures/CreatureQuickSheet"
 import type { CompendiumCreature } from "../../web/src/models/creatures/CompendiumCreature"
 import { CreatureTokenInspector } from "./CreatureTokenInspector"
+import { InitiativeWindowHandle } from "./InitiativeWindowHandle"
+import { changeInitiativeWindow, normalizeInitiativeWindow, readInitiativeWindow, initiativeWindowKey, type InitiativeWindowLayout, type InitiativeWindowChange } from "./initiativeWindow"
 import { OwlbearInitiativeStrip } from "./OwlbearInitiativeStrip"
 import { useActiveInitiativeTokenMarker } from "./activeInitiativeToken"
 import { createCreatureInitiativeEntries } from "../../web/src/models/initiative/creatureInitiativeEntries"
@@ -25,7 +28,7 @@ import { setRuntimeCustomSystemOverride } from "../../web/src/lib/customSystems/
 import { findOwlbearInitiativeCreature, resolveOwlbearSpellDefinitions } from "./owlbearSpellCatalog"
 import { filterAssociationChoices } from "./associationSearch"
 import { createInitiativeSession, normalizeInitiativeSession, type InitiativeSession } from "../../web/src/models/initiative/Initiative"
-import { readSelectedToken, readTokenCharacterLink, setTokenCharacterLink, readTokenCreatureLink, setTokenCreatureLink, readTokenCompendiumCreature, TOKEN_COMPENDIUM_CREATURE_METADATA, TOKEN_CREATURE_METADATA } from "./tokenCharacterLink"
+import { readSelectedToken, readTokenCharacterLink, setTokenCharacterLink, readOwnedTokenCreatureLink, setTokenCreatureLink, readTokenCompendiumCreature, TOKEN_COMPENDIUM_CREATURE_METADATA, TOKEN_CREATURE_METADATA } from "./tokenCharacterLink"
 import { SessionDicePanel, type DiceHistoryEntry } from "./SessionDicePanel"
 import { SessionTransport } from "@dnd-manager/session-client/transport"
 import { NativeCharacterSheetHost, hydrateOwlbearCharacter } from "./NativeCharacterSheetHost"
@@ -76,6 +79,11 @@ function App() {
  const dedicatedDiceRequests = useRef(new Set<string>())
 
  const [connected, setConnected] = useState(false)
+ const [loginPending, setLoginPending] = useState(false)
+ const [restoringAccount, setRestoringAccount] = useState(false)
+ const accountGrantRequest = useRef<(token:string) => void>(() => {})
+ const authCleanup = useRef<(() => void) | null>(null)
+ useEffect(() => () => authCleanup.current?.(), [])
  const [sessions, setSessions] = useState<Session[]>([])
  const [sessionId, setSessionId] = useState("")
  const [role, setRole] = useState("")
@@ -134,29 +142,42 @@ function App() {
  const currentDiceState = useRef({connected:false,selectedCharacterId:undefined as string|undefined,history:[] as DiceHistoryEntry[],characterNames:{} as Record<string,string>,canAdjust:false})
  const [tokenImportState, setTokenImportState] = useState<InitiativeTokenImportState>({busy:false,message:"",error:""})
  const tokenImportBusy = useRef(false)
- const [sharedInitiative, setSharedInitiative] = useState<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;tokenImport?:InitiativeTokenImportState}>({session:null,role:"",connected:false,rollingEnabled:true})
+ const [sharedInitiative, setSharedInitiative] = useState<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;tokenImport?:InitiativeTokenImportState;layout?:InitiativeWindowLayout}>({session:null,role:"",connected:false,rollingEnabled:true})
  const initiativeChannel = useRef<BroadcastChannel|null>(null)
  const initiativeBridge = useRef<{session:InitiativeSession|null;role:string;connected:boolean;rollingEnabled:boolean;tokenImport:InitiativeTokenImportState;bringTokens:(hidden:boolean,entryId?:string)=>void;resolveBonus:(entry:InitiativeEntry)=>number}>({
    session:null,role:"",connected:false,rollingEnabled:true,tokenImport:tokenImportState,bringTokens:()=>{},resolveBonus:entry=>entry.initiativeBonus,
  })
+ const initiativeLayout = useRef<InitiativeWindowLayout|null>(null)
+ const initiativeLayoutStorageKey = useRef("")
+ const initiativeWindowRequest = useRef<(change:InitiativeWindowChange)=>void>(()=>{})
  const initiativePopoverOpening = useRef(false)
- const openInitiativePopover = useCallback(async () => {
+ const openInitiativePopover = useCallback(async (change?:InitiativeWindowChange) => {
    if(isInitiativePopover||isAssociatePopover||isDicePopover||initiativePopoverOpening.current)return
    initiativePopoverOpening.current=true
    try {
+     const [width,height]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight()])
+     const bounds={width,height},key=initiativeWindowKey(roomId,accountUserId)
+     if(initiativeLayoutStorageKey.current!==key||!initiativeLayout.current){
+       try{initiativeLayout.current=readInitiativeWindow(localStorage,key,bounds)}
+       catch{initiativeLayout.current=normalizeInitiativeWindow(null,bounds)}
+       initiativeLayoutStorageKey.current=key
+     }
+     const layout=change?changeInitiativeWindow(initiativeLayout.current,change,bounds):normalizeInitiativeWindow(initiativeLayout.current,bounds)
+     initiativeLayout.current=layout
+     try{localStorage.setItem(key,JSON.stringify(layout))}catch{}
      await OBR.popover.open({
        id:INITIATIVE_POPOVER_ID,url:"/?panel=initiative&bridge="+encodeURIComponent(initiativeBridgeId),
-       width:560,height:158,
-       hidePaper:true,
-       anchorReference:"POSITION",
-       anchorPosition:{left:window.screen.availWidth/2,top:10},
-       anchorOrigin:{horizontal:"CENTER",vertical:"TOP"},
-       transformOrigin:{horizontal:"CENTER",vertical:"TOP"},
+       width:layout.width,height:layout.minimized?52:layout.height,
+       hidePaper:true,marginThreshold:0,
+       anchorReference:"POSITION",anchorPosition:{left:layout.x,top:layout.y},
+       anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},
        disableClickAway:true,
      })
+     initiativeChannel.current?.postMessage({type:"layout",value:layout})
    } catch(error) {setError("Não foi possível abrir a iniciativa no mapa: "+String(error))}
    finally {initiativePopoverOpening.current=false}
- },[])
+ },[roomId,accountUserId])
+ initiativeWindowRequest.current=change=>{void openInitiativePopover(change)}
  useEffect(() => {
    if(isAssociatePopover || isDicePopover)return
    const channel=new BroadcastChannel(initiativeChannelName)
@@ -165,15 +186,18 @@ function App() {
      const message=asRecord(event.data)
      if(isInitiativePopover){
        if(message.type==="state")setSharedInitiative(message.value as typeof sharedInitiative)
+       if(message.type==="layout")setSharedInitiative(previous=>({...previous,layout:message.value as InitiativeWindowLayout}))
        return
      }
+     if(message.type==="authorize-account"&&typeof message.token==="string"){accountGrantRequest.current(message.token);return}
      const current=initiativeBridge.current
      if(message.type==="request-state"){
        channel.postMessage({type:"state",value:{
-         session:current.session,role:current.role,connected:current.connected,rollingEnabled:current.rollingEnabled,tokenImport:current.tokenImport,
+         session:current.session,role:current.role,connected:current.connected,rollingEnabled:current.rollingEnabled,tokenImport:current.tokenImport,layout:initiativeLayout.current??undefined,
        }})
        return
      }
+     if(message.type==="window-change"&&current.connected){initiativeWindowRequest.current(message.change as InitiativeWindowChange);return}
      if(current.role!=="MASTER"||!current.connected||!socket.current)return
      if(message.type==="bring-tokens"){
        current.bringTokens(message.hidden===true,typeof message.entryId==="string"?message.entryId:undefined)
@@ -232,13 +256,14 @@ function App() {
          if(entry?.result?.id)setSharedDice(prev=>({...prev,history:prev.history.some(v=>v.result.id===entry.result.id)?prev.history:[entry,...prev.history].slice(0,60)}))
        }
      }else{
+       if(message.type==="authorize-account"&&typeof message.token==="string"){accountGrantRequest.current(message.token);return}
        if(message.type==="request-state")channel.postMessage({type:"state",value:currentDiceState.current})
-       if(message.type==="adjust-roll" && message.request && socket.current){
+       if(message.type==="adjust-roll" && message.request && currentDiceState.current.connected && socket.current){
          const old=currentDiceState.current.history.find(entry=>entry.result.id===asRecord(message.request).rollId)
          if(old)dedicatedDiceRequests.current.add(old.result.requestId)
          socket.current.sendRaw(JSON.stringify({type:"session.roll.adjust",request:message.request}))
        }
-       if(message.type==="roll" && message.request && socket.current){
+       if(message.type==="roll" && message.request && currentDiceState.current.connected && socket.current){
          if(dedicatedDiceRequests.current.size>200)dedicatedDiceRequests.current.clear()
          dedicatedDiceRequests.current.add(String(asRecord(message.request).requestId))
          socket.current.sendRaw(JSON.stringify({type:"session.dice.roll",request:message.request}))
@@ -297,7 +322,7 @@ function App() {
  }, [ready])
  useEffect(() => { let active = true; OBR.onReady(() => { if (active) setReady(true) }); return () => { active = false } }, [])
  useEffect(() => {
-   if (!ready || isDicePopover || isAssociatePopover || isInitiativePopover) return
+   if (!ready || !connected || isDicePopover || isAssociatePopover || isInitiativePopover) return
    const id = "com.dnd-manager.owlbear/associate-character"
    void OBR.contextMenu.create({
      id,
@@ -306,12 +331,12 @@ function App() {
        label: "D&D Manager · Associar ficha ao token",
        filter: { min: 1, max: 1, every: [{key: "type", value: "IMAGE"}] },
      }],
-     onClick(context) {
+     async onClick(context) {
        const token = context.items[0]
        if (!token) return
        setSelectedToken({
          id: token.id, name: token.name,
-         link: readTokenCharacterLink(token.metadata),creatureLink:readTokenCreatureLink(token.metadata),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null,
+         link: readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,await OBR.scene.items.getItems()),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null,
        })
        void OBR.popover.open({
          id: ASSOC_POPOVER_ID,
@@ -324,15 +349,17 @@ function App() {
      },
    })
    return () => { void OBR.contextMenu.remove(id) }
- }, [ready])
+ }, [ready,connected])
  useEffect(() => {
    if (!ready || isDicePopover || isInitiativePopover) return
-   let active = true
+   let active = true, selectionGeneration = 0
    const update = async () => {
+     const generation=++selectionGeneration
      try {
        const token = await readSelectedToken()
-       if (!active) return
-       setSelectedToken(token ? {id:token.id,name:token.name,link:readTokenCharacterLink(token.metadata),creatureLink:readTokenCreatureLink(token.metadata),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null} : null)
+       const sceneItems=await OBR.scene.items.getItems()
+       if (!active || generation!==selectionGeneration) return
+       setSelectedToken(token ? {id:token.id,name:token.name,link:readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,sceneItems),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null} : null)
      } catch (e) { if (active) setTokenLinkError(String(e)) }
    }
    void update()
@@ -366,6 +393,8 @@ function App() {
          const state=message.value as typeof associationState
          setAssociationState(state)
        }
+     } else if(message.type==="authorize-account"&&typeof message.token==="string") {
+       accountGrantRequest.current(message.token)
      } else if(message.type==="request-state") {
        channel.postMessage({type:"state",value:associationSnapshot.current})
        if(associationSnapshot.current.role==="MASTER" && grant.current){
@@ -426,6 +455,7 @@ function App() {
  }
  const disconnect = useCallback(() => {
    connectionGeneration.current++
+   setPendingCreatureAdd(null)
    restoredSelectionKey.current=""
    for(const notify of initiativeWaiters.current)notify(null,new Error("A conexão da sessão foi alterada."))
    initiativeSnapshotRef.current=null
@@ -433,6 +463,9 @@ function App() {
    socket.current?.disconnect()
    socket.current = null
    setCompanionsById({}); setCharacters({}); setAbilities({}); setHp({}); setConditions({}); setRuntimeConfig(null); setSpellLibrary([]); setCreatureRollError(""); setInventoryState(null);setInitiativeState(null);setCompendiumCreatures([]); setSelectedId(""); setRole(""); setRollHistory([]); currentDiceState.current={connected:false,selectedCharacterId:undefined,history:[],characterNames:{},canAdjust:false}; setStatus("Desconectado")
+   diceChannel.current?.postMessage({type:"state",value:currentDiceState.current})
+   initiativeChannel.current?.postMessage({type:"state",value:{session:null,role:"",connected:false,rollingEnabled:false}})
+   assocChannel.current?.postMessage({type:"state",value:{sessionId:"",connected:false,characters:[],creatures:[],catalog:[]}})
  }, [])
  useEffect(() => () => { socket.current?.disconnect() }, [])
  const api = useCallback(async <T,>(path: string): Promise<T> => {
@@ -488,12 +521,13 @@ function App() {
    if (!saved) return
    const restore = async () => {
      if(!active||!restoreAllowed.current)return
+     setRestoringAccount(true)
      try { await acceptAccount(saved.token) }
      catch (error) {
        if (!active||!restoreAllowed.current) return
        if ((error as {status?:number}).status === 401) setError("Reconecte sua conta para continuar.")
        else { setError("Tentando restabelecer a conta..."); timer=setTimeout(()=>void restore(), 10000) }
-     }
+     }finally{if(active)setRestoringAccount(false)}
    }
    void restore()
    return () => { active=false; if(timer)clearTimeout(timer) }
@@ -518,19 +552,30 @@ function App() {
    disconnect()
  }
  const connectAccount = useCallback(() => {
+   authCleanup.current?.()
    restoreAllowed.current=false
    accountGeneration.current++
    const nonce = crypto.randomUUID()
-   const popup = window.open(origin + "/owlbear-connect.html?origin=" + encodeURIComponent(location.origin) + "&nonce=" + nonce, "dnd-owlbear-connect", "width=530,height=630")
-   if (!popup) { setError("Permita a janela de autorização no navegador."); return }
-   const timeout = setTimeout(() => { window.removeEventListener("message", receive); setError("Autorização expirada.") }, 120000)
-   function receive(event: MessageEvent) {
-     if (event.origin !== origin || event.source !== popup || event.data?.type !== "dnd-manager:owlbear-grant" || event.data.nonce !== nonce || typeof event.data.token !== "string") return
-     clearTimeout(timeout); window.removeEventListener("message", receive)
-     void acceptAccount(event.data.token).catch(error => setError(String(error instanceof Error ? error.message : error)))
+   const popup = window.open(origin + "/owlbear-connect.html?origin=" + encodeURIComponent(location.origin) + "&nonce=" + nonce, "dnd-owlbear-connect", "width=530,height=680")
+   if (!popup) { setError("Permita a janela de login no navegador."); return }
+   setLoginPending(true);setError("")
+   const cleanup=()=>{
+     clearTimeout(timeout);clearInterval(closed);window.removeEventListener("message",receive)
+     setLoginPending(false);authCleanup.current=null
    }
-   window.addEventListener("message", receive)
- }, [acceptAccount])
+   const timeout=setTimeout(()=>{cleanup();setError("O login expirou. Tente novamente.")},10*60*1000)
+   const closed=setInterval(()=>{if(popup.closed)cleanup()},1000)
+   function receive(event:MessageEvent){
+     if(event.origin!==origin||event.source!==popup||event.data?.type!=="dnd-manager:owlbear-grant"||event.data.nonce!==nonce||typeof event.data.token!=="string")return
+     cleanup()
+     const parentChannel=isInitiativePopover?initiativeChannel.current:isAssociatePopover?assocChannel.current:isDicePopover?diceChannel.current:null
+     if(parentChannel){parentChannel.postMessage({type:"authorize-account",token:event.data.token});return}
+     setLoginPending(true)
+     void acceptAccount(event.data.token).catch(error=>setError(String(error instanceof Error?error.message:error))).finally(()=>setLoginPending(false))
+   }
+   authCleanup.current=cleanup
+   window.addEventListener("message",receive)
+ },[acceptAccount])
  const connectSession = useCallback(async (id: string) => {
    disconnect(); const generation=connectionGeneration.current; setSessionId(id); if (!id) return
    setStatus("Autorizando sessão..."); setError("")
@@ -623,6 +668,7 @@ function App() {
      ws.connect()
    } catch (e) { if(generation!==connectionGeneration.current)return; setStatus("Desconectado"); setError(String(e instanceof Error ? e.message : e)); throw e }
  }, [api, disconnect, openDicePopover])
+ accountGrantRequest.current=token=>{void acceptAccount(token).then(()=>{if(connected&&sessionId)return connectSession(sessionId)}).catch(error=>setError(String(error instanceof Error?error.message:error)))}
  useEffect(() => {
    if (isDicePopover || isAssociatePopover || isInitiativePopover) return
    if (!connected || !roomBinding || !roomId) { disconnect(); setSessionId(""); return }
@@ -712,7 +758,7 @@ function App() {
  useEffect(()=>{
    if(isInitiativePopover||isDicePopover||isAssociatePopover)return
    const {session,role,connected,rollingEnabled,tokenImport}=initiativeBridge.current
-   initiativeChannel.current?.postMessage({type:"state",value:{session,role,connected,rollingEnabled,tokenImport}})
+   initiativeChannel.current?.postMessage({type:"state",value:{session,role,connected,rollingEnabled,tokenImport,layout:initiativeLayout.current??undefined}})
  },[initiativeState,role,status,runtimeConfig,abilities,hp,conditions,tokenImportState])
  const catalogCreature=role==="MASTER"&&selectedToken?.catalogSessionId===sessionId&&selectedToken?.catalogId
   ? availableCreatures.find(c=>c.id===selectedToken.catalogId):undefined
@@ -724,7 +770,7 @@ function App() {
   ? initiativeEntries.filter(entry=>entry.sourceId==="compendium:"+catalogCreature.id)
   : []
  const matchingCombatants=new Set(catalogEntries.map(entry=>entry.combatantId||entry.id))
- const inferredCreature=!linkedCreature&&catalogCreature&&matchingCombatants.size===1
+ const inferredCreature=!linkedCreature&&catalogCreature?.unique&&matchingCombatants.size===1
   ? catalogEntries[0]:undefined
  const boundCreature=linkedCreature??inferredCreature
  useEffect(()=>{
@@ -862,7 +908,11 @@ function App() {
  const sheet = asRecord(raw.sheet)
  const health = hp[selectedId]
  const attributes = asRecord(sheet.attributes)
- if(isInitiativePopover)return <main className="owlbear-shell owlbear-initiative-overlay">
+ if(!isInitiativePopover&&!isAssociatePopover&&!isDicePopover&&!connected)return <OwlbearDisconnectedScreen origin={origin} onConnect={connectAccount} busy={loginPending||restoringAccount} error={error}/>
+ if(isInitiativePopover&&!sharedInitiative.connected)return <OwlbearDisconnectedScreen origin={origin} onConnect={connectAccount} busy={loginPending} error={error}/>
+ if(isAssociatePopover&&!associationState.connected)return <OwlbearDisconnectedScreen origin={origin} onConnect={connectAccount} busy={loginPending} error={error}/>
+ if(isDicePopover&&!sharedDice.connected)return <OwlbearDisconnectedScreen origin={origin} onConnect={connectAccount} busy={loginPending} error={error}/>
+ if(isInitiativePopover)return <main className="owlbear-shell owlbear-initiative-overlay owlbear-initiative-compact">
    <OwlbearInitiativeStrip
      session={sharedInitiative.session}
      isMaster={sharedInitiative.role==="MASTER"}
@@ -875,7 +925,13 @@ function App() {
      tokenImportState={sharedInitiative.tokenImport}
      onBringTokens={(hidden,entryId)=>{initiativeChannel.current?.postMessage({type:"bring-tokens",hidden,entryId})}}
      onClose={()=>void OBR.popover.close(INITIATIVE_POPOVER_ID)}
-     onExpand={expanded=>{void OBR.popover.setHeight(INITIATIVE_POPOVER_ID,expanded?260:158).catch(()=>{})}}
+     minimized={sharedInitiative.layout?.minimized}
+     heading={<InitiativeWindowHandle onChange={(dx,dy)=>initiativeChannel.current?.postMessage({type:"window-change",change:{type:"move",dx,dy}})}/>}
+     resizeHandle={<InitiativeWindowHandle resize onChange={(dx,dy)=>initiativeChannel.current?.postMessage({type:"window-change",change:{type:"resize",dx,dy}})}/>}
+     windowControls={<>
+       <button type="button" title="Restaurar posição e tamanho" aria-label="Restaurar posição da iniciativa" onClick={()=>initiativeChannel.current?.postMessage({type:"window-change",change:{type:"reset"}})}>↺</button>
+       <button type="button" title={sharedInitiative.layout?.minimized?"Expandir iniciativa":"Minimizar iniciativa"} aria-label={sharedInitiative.layout?.minimized?"Expandir iniciativa":"Minimizar iniciativa"} onClick={()=>initiativeChannel.current?.postMessage({type:"window-change",change:{type:"minimize"}})}>{sharedInitiative.layout?.minimized?"▣":"−"}</button>
+     </>}
    />
  </main>
  if(isAssociatePopover)return <main className="owlbear-shell">
@@ -997,9 +1053,9 @@ function App() {
    ? <PreparedEncountersPanel key={roomBinding.signature} load={loadPreparedEncounters} launch={launchEncounterPhase}/>
    : null}<CreatureSpawner creatures={availableCreatures} connected={status==="Conectado à sessão"} onSpawn={spawnCreatureTokens}/></div>:null}
  {!isDicePopover && <div role="tabpanel" hidden={activeArea!=="sheet"}>
- {activeArea !== "sheet" ? null : catalogCreature && !boundCreature ? <MagicProvider spells={sessionSpells}><div className="grid gap-3"><CreatureQuickSheet data={quickSheetFromCompendiumCreature(catalogCreature,undefined,{enableRolls:false,serverSpellIndexes})} compact/>{catalogEntries.length>0 ? <p className="text-xs text-textMuted">Há várias criaturas deste tipo na iniciativa. Associe o token à instância correta para conjurar e consumir recursos.</p> : <p className="text-xs text-textMuted">Adicione esta criatura à iniciativa para habilitar conjuração e controle de recursos.</p>}{catalogEntries.length>0
+ {activeArea !== "sheet" ? null : catalogCreature && !boundCreature ? <MagicProvider spells={sessionSpells}><div className="grid gap-3"><CreatureQuickSheet data={quickSheetFromCompendiumCreature(catalogCreature,undefined,{enableRolls:false,serverSpellIndexes})} compact/>{catalogEntries.length>0 && catalogCreature.unique ? <p className="text-xs text-textMuted">Associe o token à criatura única já existente para conjurar e consumir recursos.</p> : <p className="text-xs text-textMuted">Adicione esta criatura à iniciativa para habilitar conjuração e controle de recursos.</p>}{catalogEntries.length>0 && catalogCreature.unique
   ? <button type="button" onClick={()=>{if(selectedToken)void OBR.popover.open({id:ASSOC_POPOVER_ID,url:"/?panel=associate&tokenId="+encodeURIComponent(selectedToken.id),width:420,height:520,anchorReference:"POSITION",anchorPosition:{left:window.screen.availWidth/2,top:140},anchorOrigin:{horizontal:"CENTER",vertical:"TOP"},transformOrigin:{horizontal:"CENTER",vertical:"TOP"}}).catch(error=>setTokenLinkError(String(error)))}} className="rounded-lg border border-accentBorder bg-accentBg px-3 py-2 text-sm font-semibold">Associar token à criatura</button>
-  : <CreatureInitiativeAddButtons disabled={!initiativeSession} pending={Boolean(pendingCreatureAdd)} onAdd={addCatalogToInitiative}/>}</div></MagicProvider> : boundCreature ? <CreatureTokenInspector key={boundCreature.id} entry={boundCreature} creature={findOwlbearInitiativeCreature(availableCreatures,boundCreature)} spells={sessionSpells} serverSpellIndexes={serverSpellIndexes} creatureRollError={creatureRollError} connected={status==="Conectado à sessão"} onOperation={operation=>socket.current?.sendRaw(JSON.stringify({type:"session.initiative.operation",operation}))??false}/> : selectedId && chosen && <article className="character-panel">
+  : <CreatureInitiativeAddButtons disabled={!initiativeSession||status!=="Conectado à sessão"} pending={Boolean(pendingCreatureAdd)} onAdd={addCatalogToInitiative}/>}</div></MagicProvider> : boundCreature ? <CreatureTokenInspector key={boundCreature.id} entry={boundCreature} creature={findOwlbearInitiativeCreature(availableCreatures,boundCreature)} spells={sessionSpells} serverSpellIndexes={serverSpellIndexes} creatureRollError={creatureRollError} connected={status==="Conectado à sessão"} onOperation={operation=>socket.current?.sendRaw(JSON.stringify({type:"session.initiative.operation",operation}))??false}/> : selectedId && chosen && <article className="character-panel">
  <CharacterSheetHeader experience={normalizeCampaignProgressionSettings(asRecord(runtimeConfig?.config).progression).mode === "xp" ? getExperienceProgress(hydrateOwlbearCharacter(raw, asRecord(health), asRecord(conditions[selectedId]))) : undefined} portrait={typeof asRecord(raw.profile).imageUrl === "string" ? String(asRecord(raw.profile).imageUrl) : undefined} name={String(raw.name ?? "Personagem")} summary={formatCharacterClassSummary(hydrateOwlbearCharacter(raw, asRecord(health), asRecord(conditions[selectedId])).get("sheet").classes)} />
  <NativeCharacterSheetHost
    characterId={selectedId} raw={raw} hp={health as unknown as Record<string, unknown>} conditions={conditions[selectedId]} runtimeConfig={runtimeConfig} inventoryState={inventoryState} spells={sessionSpells as unknown as Record<string, unknown>[]} loadOfficialSpells={loadOfficialSpells} role={role === "MASTER" ? "MASTER" : "PLAYER"}

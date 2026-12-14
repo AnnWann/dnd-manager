@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import OBR, { buildShape, type Item } from "@owlbear-rodeo/sdk"
 import type { InitiativeSession } from "../../web/src/models/initiative/Initiative"
-import { readTokenCharacterLink, readTokenCreatureLink, readTokenCompendiumCreature } from "./tokenCharacterLink"
+import { readTokenCharacterLink, readTokenCreatureLink, readOwnedTokenCreatureLink, readTokenCompendiumCreature } from "./tokenCharacterLink"
 
 type ActiveToken = {
   entryId: string
@@ -48,7 +48,7 @@ export function findActiveInitiativeItem(
   // or a matching compendium template (several copies may exist).
   const byCreature = items.find(item => {
     if (item.visible === false) return false
-    const link = readTokenCreatureLink(item.metadata)
+    const link = readOwnedTokenCreatureLink(item, items)
     return link?.sessionId === sessionId && token.combatantIds.has(link.entryId)
   })
   if (byCreature) return byCreature
@@ -121,7 +121,7 @@ export function useActiveInitiativeTokenMarker({
       }
       const tokens = await OBR.scene.items.getItems(
         item => item.layer === "CHARACTER"
-          || Boolean(readTokenCreatureLink(item.metadata))
+          || Boolean(readTokenCreatureLink(item.metadata, item.id))
           || Boolean(readTokenCharacterLink(item.metadata))
           || Boolean(readTokenCompendiumCreature(item.metadata)),
       )

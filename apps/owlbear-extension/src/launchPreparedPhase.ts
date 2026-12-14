@@ -1,3 +1,4 @@
+import { stampCreatureTokenIdentity } from "./tokenCreatureIdentity"
 import type { CompendiumCreature } from "../../web/src/models/creatures/CompendiumCreature"
 import { createCreatureInitiativeEntries } from "../../web/src/models/initiative/creatureInitiativeEntries"
 import { createInitiativeSession, normalizeInitiativeSession, type InitiativeSession, type NewInitiativeEntry } from "../../web/src/models/initiative/Initiative"
@@ -169,7 +170,7 @@ export async function launchPreparedPhase(
     assertCurrent()
     if (tokens.length) {
       try {
-        await obr.scene.items.addItems(tokens)
+        await obr.scene.items.addItems(tokens.map(stampCreatureTokenIdentity))
       } catch (error) {
         assertCurrent()
         const added = await obr.scene.items.getItems(tokenIds)
