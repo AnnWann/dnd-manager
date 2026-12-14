@@ -1,3 +1,4 @@
+import { projectPartyInventoryForPlayer, type PartyDepotState } from "../../../../web/src/models/items/PartyDepot";
 import type { SessionRuntimeConfigSnapshot } from "../../../../web/src/shared/session-runtime/sessionRuntimeConfig";
 import type { SessionCharacterLifecycleState } from "./characterLifecycleProtocol";
 import type { SessionConnection } from "./protocol";
@@ -269,6 +270,16 @@ function filterMessageForSocket(socket: WebSocket, message: unknown): unknown | 
     !Array.isArray(record.state)
   ) {
     return filterInitiativeMessageForPlayer(connection, record);
+  }
+
+  if (connection.role !== "MASTER" && (type === "session.inventory.snapshot" || type === "session.inventory.updated")) {
+    const state = readRecord(record.state);
+    if (state) {
+      const projected = projectPartyInventoryForPlayer(state as PartyDepotState);
+      // Conditional drops are also unpublished master stock.
+      delete (projected as Record<string, unknown>).pendingConditionalLoot;
+      return { ...record, state: projected };
+    }
   }
 
   if (canReadEveryCharacter(connection)) return message;

@@ -34,6 +34,8 @@ export type SessionSharedInventoryState = {
   pendingConditionalLoot?: PendingConditionalLoot[]
   carryCapacity?: number
   additionalSupplyConsumption?: number
+  /** False when the server omitted the private default depot. */
+  partyInventoryVisible?: boolean
   /** Whether players can access the shared party inventory. Defaults to true. */
   partyInventoryAccessible?: boolean
   /** Active session consumers, calculated from unfiltered authoritative state. */

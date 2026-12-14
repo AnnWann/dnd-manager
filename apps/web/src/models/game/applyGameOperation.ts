@@ -258,7 +258,7 @@ function completeLongRest<TState extends AppStateV1>(
   const requiredSupply = getRequiredSupplyForRace(
     restedCharacter.get("sheet").race,
   )
-  const useSharedInventory = getPartyDepots(state).some(depot => depot.accessible && depot.useForDailySupplies)
+  const useSharedInventory = getPartyDepots(state).some(depot => depot.visibility !== "master" && depot.accessible && depot.useForDailySupplies)
   const sourceInventory = useSharedInventory
     ? getDailyDepotSupplies(state)
     : restedCharacter.get("inventory")

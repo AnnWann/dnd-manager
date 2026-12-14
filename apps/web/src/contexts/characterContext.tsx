@@ -563,7 +563,7 @@ function CharacterProviderInner({ children, appState, setAppState, userRole, use
     setAppState((previous) => {
       if (userRole !== "master") {
         for (const location of [request.from, request.to]) {
-          if (location.type === "party" && !getPartyDepots(previous).some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.accessible)) return previous
+          if (location.type === "party" && !getPartyDepots(previous).some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.visibility !== "master" && depot.accessible)) return previous
         }
       }
       const characterById = new Map(previous.characters.map((rawCharacter) => [rawCharacter.id, CharacterTemplate.fromJSON(rawCharacter)]))

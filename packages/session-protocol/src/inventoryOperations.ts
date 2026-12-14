@@ -16,8 +16,8 @@ export type SessionInventoryOperation<TItem, TDestination, TTransfer, TEquipped>
   | { type: "party.item.update"; characterId: string; depotId?: string; itemId: string; item: TItem }
   | { type: "party.item.remove"; characterId: string; depotId?: string; itemId: string }
   | { type: "party.supplies.day.consume"; characterId: "session"; expectedRevision: number }
-  | { type: "party.depot.create"; characterId: "session"; depotId: string; name: string }
-  | { type: "party.depot.update"; characterId: "session"; depotId: string; patch: { name?: string; description?: string; accessible?: boolean; carryCapacity?: number; useForDailySupplies?: boolean } }
+  | { type: "party.depot.create"; characterId: "session"; depotId: string; name: string; visibility?: "party" | "master" }
+  | { type: "party.depot.update"; characterId: "session"; depotId: string; patch: { name?: string; description?: string; visibility?: "party" | "master"; accessible?: boolean; carryCapacity?: number; useForDailySupplies?: boolean } }
   | InventorySettingsOperation
   | { type: "ground.item.add"; characterId: string; item: TItem }
   | { type: "ground.item.update"; characterId: string; itemId: string; item: TItem }

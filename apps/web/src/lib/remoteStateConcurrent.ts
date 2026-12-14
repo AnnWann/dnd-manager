@@ -497,6 +497,7 @@ function normalizeState(state: unknown): ConcurrentAppState {
         typeof raw.activeCharacterId === 'string'
           ? raw.activeCharacterId
           : '',
+      partyDepots: Array.isArray(raw.partyDepots) ? raw.partyDepots : undefined,
       partyInventory: Array.isArray(raw.partyInventory)
         ? raw.partyInventory
         : [],
