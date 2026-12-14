@@ -15,6 +15,8 @@ import { useCharacterWorkspace } from "../workspace/CharacterWorkspaceContext"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import {
   getCurrentMaxHp,
+  getUnreducedEffectiveMaxHp,
+  getBaseMaxHpForEffectiveTotal,
   restoreCurrentMaxHp,
   setCurrentMaxHp,
   setMaxHp,
@@ -87,6 +89,7 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
   const hp = character.get("sheet").HP
   const currentMax = getCurrentMaxHp(character)
   const effectiveMax = character.getEffectiveMaxHp()
+  const realMaximum = getUnreducedEffectiveMaxHp(character)
   const effectiveDamageAffinities = getEffectiveDamageAffinities(character)
   const damageResolutions = damageParts.map((part) => ({
     part,
@@ -168,7 +171,7 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
   function openModal(next: HpModal) {
     setModal(next)
     setAmountText("")
-    setRealMaxText(next === "maximum" ? String(hp.max) : "")
+    setRealMaxText(next === "maximum" ? String(realMaximum) : "")
     setHealingTarget("current")
     if (next === "damage") setDamageParts([createDamagePart()])
   }
@@ -255,9 +258,13 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
   }
 
   function updateRealMaximum() {
-    const nextMax = Math.max(1, Math.trunc(Number(realMaxText) || 0))
+    const nextMax = getBaseMaxHpForEffectiveTotal(character, Number(realMaxText))
+    if (nextMax === null) return
     if (sendAuthoritativeHp({ type: "character.hp.max.set", characterId, value: nextMax })) return
-    updateCharacter(characterId, (current) => setMaxHp(current, nextMax))
+    updateCharacter(characterId, (current) => {
+      const base = getBaseMaxHpForEffectiveTotal(current, Number(realMaxText))
+      return base === null ? current : setMaxHp(current, base)
+    })
   }
 
   function changeCurrentMaximum(direction: "increase" | "reduce") {
@@ -306,7 +313,8 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
   }
 
   const amount = parseAmount(amountText)
-  const realMaxValue = Math.max(1, Math.trunc(Number(realMaxText) || 0))
+  const realMaxValue = Number(realMaxText)
+  const realMaxBase = modal === "maximum" ? getBaseMaxHpForEffectiveTotal(character, realMaxValue) : null
 
   return (
     <>
@@ -545,25 +553,39 @@ export function CharacterHpControls({ character, updateCharacter, compact = fals
         <Modal title="Pontos de vida máximos" onClose={closeModal} className="max-w-md">
           <div className="grid gap-4">
             <HpSummaryGrid>
-              <HpValue variant="summary" label="Máximo real" value={hp.max} />
-              <HpValue variant="summary" label="Máximo atual" value={currentMax} />
+              <div className="grid gap-1">
+                <HpValue variant="summary" label="Máximo real" value={realMaximum} />
+                <p className="text-center text-xs text-textMuted">Sem bônus: {hp.max} PV</p>
+              </div>
+              <div className="grid gap-1">
+                <HpValue variant="summary" label="Máximo atual" value={effectiveMax} />
+                <p className="text-center text-xs text-textMuted">Sem bônus: {currentMax} PV</p>
+              </div>
             </HpSummaryGrid>
 
             <label className="grid gap-1 text-xs text-textMuted">
-              Máximo real
+              Máximo real com bônus
               <Input
                 type="number"
                 min={1}
                 inputMode="numeric"
+                aria-invalid={realMaxText !== "" && realMaxBase === null}
+                aria-describedby="real-maximum-detail"
                 value={realMaxText}
                 onChange={(event) => setRealMaxText(event.target.value)}
               />
             </label>
 
+            <p id="real-maximum-detail" className="text-xs text-textMuted">
+              {realMaxBase === null
+                ? "Informe um total válido para os bônus atuais. Efeitos que fixam o máximo precisam ser alterados na origem."
+                : `Base sem bônus: ${realMaxBase} PV · Bônus incluídos: ${realMaximum - hp.max >= 0 ? "+" : ""}${realMaximum - hp.max} PV.`}
+            </p>
+
             <Button
               variant="secondary"
               onClick={updateRealMaximum}
-              disabled={realMaxValue === hp.max}
+              disabled={realMaxBase === null || realMaxValue === realMaximum}
             >
               Atualizar máximo real
             </Button>
