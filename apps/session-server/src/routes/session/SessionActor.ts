@@ -1540,7 +1540,7 @@ export class SessionActor extends DurableObject<Env> {
         runtimeConfig?.config.longRestSupplies,
       );
       const useSharedInventory =
-        getPartyDepots(inventory).some(depot => depot.accessible && depot.useForDailySupplies);
+        getPartyDepots(inventory).some(depot => depot.visibility !== "master" && depot.accessible && depot.useForDailySupplies);
       const supplySource = useSharedInventory
         ? getDailyDepotSupplies(inventory)
         : current.get("inventory");
@@ -1635,7 +1635,7 @@ export class SessionActor extends DurableObject<Env> {
           restDefinitions,
           operation.type === "character.rest.short" ? "shortRestCompleted" : "longRestCompleted",
           undefined,
-          { partyInventoryAccessible: getPartyDepots(inventory).some(depot => depot.accessible && depot.useForDailySupplies) },
+          { partyInventoryAccessible: getPartyDepots(inventory).some(depot => depot.visibility !== "master" && depot.accessible && depot.useForDailySupplies) },
         );
         next = automationResult.character;
         if (isDigitalDiceRollingEnabled(runtimeConfig)) {

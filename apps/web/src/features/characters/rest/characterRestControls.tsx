@@ -102,7 +102,7 @@ export function CharacterRestControls({
     runtime?.runtimeConfigSnapshot?.config.longRestSupplies,
   )
   const supplyState = useMemo(() => runtime?.inventoryState ?? localCharacters?.partyDepotState ?? { partyInventory, partyInventoryAccessible: localPartyInventoryAccessible }, [runtime?.inventoryState, localCharacters?.partyDepotState, partyInventory, localPartyInventoryAccessible])
-  const partyInventoryAccessible = getPartyDepots(supplyState).some(depot => depot.accessible && depot.useForDailySupplies)
+  const partyInventoryAccessible = getPartyDepots(supplyState).some(depot => depot.visibility !== "master" && depot.accessible && depot.useForDailySupplies)
   const sharedRestSupplies = useMemo(() => getDailyDepotSupplies(supplyState), [supplyState])
   const longRestInventory = partyInventoryAccessible ? sharedRestSupplies : character.get("inventory")
 

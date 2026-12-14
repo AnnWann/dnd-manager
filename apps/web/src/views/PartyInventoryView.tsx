@@ -3,6 +3,7 @@ import { getPartyDepots, setPartyDepotItems, updatePartyDepot, createPartyDepot,
 import { planPartyDailySupplies } from "../models/supplies/partyDailySupplies"
 import { useMemo, useState } from "react"
 import {
+  EyeOff,
   PackageOpen,
   Scale,
   Truck,
@@ -46,11 +47,6 @@ export function PartyInventoryView() {
   } = useCharacterContext()
   const [selectedDepotId, setSelectedDepotId] = useState(DEFAULT_PARTY_DEPOT_ID)
   const [newDepotName, setNewDepotName] = useState("")
-  const sharedState = runtime?.inventoryState?.initialized ? runtime.inventoryState : { ...localDepotState, partyInventory: localPartyInventory }
-  const depots = useMemo(() => getPartyDepots(sharedState), [sharedState])
-  const selectedDepot = depots.find(depot => depot.id === selectedDepotId) ?? depots[0]
-  const partyInventory = selectedDepot.items
-  const dailySupplies = getDailyDepotSupplies(sharedState)
   const {
     carryCapacity: localCarryCapacity,
     canEditCarryCapacity,
@@ -62,6 +58,17 @@ export function PartyInventoryView() {
     canEditInventoryAccessible,
     setInventoryAccessible: setLocalInventoryAccessible,
   } = usePartyInventorySettings()
+  const isMaster = runtime
+    ? runtime.role === "MASTER"
+    : canEditInventoryAccessible
+  const [newDepotVisibility, setNewDepotVisibility] = useState<"party" | "master">("party")
+  const sharedState = runtime?.inventoryState?.initialized ? runtime.inventoryState : { ...localDepotState, partyInventory: localPartyInventory }
+  const depots = useMemo(() => getPartyDepots(sharedState).filter(depot => isMaster || depot.visibility !== "master"), [sharedState, isMaster])
+  const selectedDepot: PartyDepot = depots.find(depot => depot.id === selectedDepotId) ?? depots[0] ?? {
+    id: "", name: "", description: "", items: [], accessible: false, carryCapacity: 0, useForDailySupplies: false,
+  }
+  const partyInventory = selectedDepot.items
+  const dailySupplies = getDailyDepotSupplies(sharedState)
   const carryCapacity =
     selectedDepot.carryCapacity ?? localCarryCapacity
   const additionalSupplyConsumption =
@@ -69,12 +76,9 @@ export function PartyInventoryView() {
     ?? localAdditionalSupplyConsumption
   const inventoryAccessible =
     selectedDepot.accessible ?? localInventoryAccessible
-  const isMaster = runtime
-    ? runtime.role === "MASTER"
-    : canEditInventoryAccessible
   const canUseSharedInventory = isMaster || inventoryAccessible
   const [transferringItem, setTransferringItem] =
-    useState<Itemmable | null>(null)
+    useState<{ depotId: string; item: Itemmable } | null>(null)
 
   // Inventory composition is shared, but character visibility is not. The
   // server therefore publishes a privacy-safe authoritative consumer list and
@@ -266,8 +270,8 @@ export function PartyInventoryView() {
     const id = crypto.randomUUID()
     if (runtime) {
       if (runtime.status !== "connected") return
-      runtime.dispatchInventoryOperation({ type: "party.depot.create", characterId: "session", depotId: id, name })
-    } else updatePartyDepotState?.(previous => { createPartyDepot(previous, id, name); return previous })
+      runtime.dispatchInventoryOperation({ type: "party.depot.create", characterId: "session", depotId: id, name, visibility: newDepotVisibility })
+    } else updatePartyDepotState?.(previous => { createPartyDepot(previous, id, name, newDepotVisibility); return previous })
     setSelectedDepotId(id)
     setNewDepotName("")
   }
@@ -322,6 +326,12 @@ export function PartyInventoryView() {
     transferItem?.(request)
   }
 
+  if (!depots.length) return (
+    <Card><CardHeader><h2 className="text-sm font-semibold text-textH">Depósitos do grupo</h2></CardHeader>
+      <CardContent><p className="text-sm text-textMuted">Nenhum depósito disponível para você.</p></CardContent>
+    </Card>
+  )
+
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4 overflow-hidden">
       <Card>
@@ -332,14 +342,26 @@ export function PartyInventoryView() {
               aria-pressed={selectedDepot.id === depot.id}
               className={"rounded-xl border px-3 py-2 text-left text-sm " + (selectedDepot.id === depot.id ? "border-accentBorder bg-accentBg text-textH" : "border-border bg-bg-subtle text-textMuted")}>
               <span className="block font-semibold">{depot.name}</span>
-              <span className="text-xs">{depot.accessible ? "Acessível" : "Indisponível"} · {depot.items.length} item(ns){depot.accessible && depot.useForDailySupplies ? " · Suprimentos" : ""}</span>
+              <span className="text-xs">{depot.visibility === "master" ? "Somente o mestre" : depot.accessible ? "Acessível" : "Indisponível"} · {depot.items.length} item(ns){depot.visibility !== "master" && depot.accessible && depot.useForDailySupplies ? " · Suprimentos" : ""}</span>
             </button>)}
           </div>
           {isMaster ? <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">Gerenciar depósitos</summary><div className="mt-2 grid gap-2">
             <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); addDepot() }}>
               <Input aria-label="Nome do novo depósito" maxLength={80} placeholder="Ex.: Casa em Luskan, Carroça, Navio…" value={newDepotName} onChange={event => setNewDepotName(event.target.value)} />
+              <label className="grid gap-1 text-xs text-textMuted">Visibilidade do novo depósito
+                <Select aria-label="Visibilidade do novo depósito" value={newDepotVisibility} onChange={event => setNewDepotVisibility(event.target.value as "party" | "master")}>
+                  <option value="party">Visível para o grupo</option>
+                  <option value="master">Somente o mestre</option>
+                </Select>
+              </label>
               <button type="submit" disabled={!newDepotName.trim() || Boolean(runtime && runtime.status !== "connected")} className="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Criar depósito</button>
             </form>
+            <label className="grid gap-1 text-xs text-textMuted">Quem pode ver este depósito
+              <Select aria-label="Quem pode ver este depósito" value={selectedDepot.visibility ?? "party"} onChange={event => patchDepot({ visibility: event.target.value as "party" | "master" })}>
+                <option value="party">Visível para o grupo</option>
+                <option value="master">Somente o mestre</option>
+              </Select>
+            </label>
             <label className="grid gap-1 text-xs text-textMuted">Nome do depósito
               <Input key={selectedDepot.id + selectedDepot.name} aria-label="Nome do depósito" defaultValue={selectedDepot.name} maxLength={80} onBlur={event => { const name = event.target.value.trim(); if (name && name !== selectedDepot.name) patchDepot({ name }) }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur() }} />
             </label>
@@ -347,8 +369,8 @@ export function PartyInventoryView() {
               <Input key={selectedDepot.id + selectedDepot.description} defaultValue={selectedDepot.description} maxLength={2000} placeholder="Localização ou observações" onBlur={event => { if (event.target.value !== selectedDepot.description) patchDepot({ description: event.target.value }) }} />
             </label>
             <label className="flex items-center gap-2 text-xs text-textH">
-              <input type="checkbox" checked={selectedDepot.useForDailySupplies} onChange={event => patchDepot({ useForDailySupplies: event.target.checked })} />
-              Usar este estoque no consumo diário e nos descansos, enquanto acessível
+              <input type="checkbox" disabled={selectedDepot.visibility === "master"} checked={selectedDepot.useForDailySupplies && selectedDepot.visibility !== "master"} onChange={event => patchDepot({ useForDailySupplies: event.target.checked })} />
+              Usar este estoque no consumo diário e nos descansos, enquanto visível e acessível ao grupo
             </label>
           </div></details> : selectedDepot.description ? <p className="text-xs text-textMuted">{selectedDepot.description}</p> : null}
         </CardContent>
@@ -359,16 +381,17 @@ export function PartyInventoryView() {
           <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-textH">
             <PackageOpen className="h-4 w-4 shrink-0 text-accent" />
             <span className="break-words">{selectedDepot.name}</span>
+            {selectedDepot.visibility === "master" ? <span className="inline-flex items-center gap-1 rounded-full border border-accentBorder bg-accentBg px-2 py-1 text-xs"><EyeOff className="h-3 w-3" />Somente o mestre</span> : null}
           </div>
           <p className="mt-1 break-words text-xs leading-5 text-textMuted">
-            Itens deste espaço pertencem ao grupo. A capacidade representa o
-            transporte disponível, como carroça, animais de tração e outros
-            veículos definidos pelo mestre.
+            {selectedDepot.visibility === "master"
+              ? "Este depósito e seus itens ficam visíveis apenas para o mestre. Altere a visibilidade para compartilhá-los com o grupo."
+              : "Itens deste espaço pertencem ao grupo. A capacidade representa o transporte disponível, como carroça, animais de tração e outros veículos definidos pelo mestre."}
           </p>
         </CardHeader>
 
         <CardContent className="grid gap-4">
-          {canEditInventoryAccessible ? (
+          {isMaster && selectedDepot.visibility !== "master" ? (
             <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-xs font-semibold text-textH">Permissões de acesso</summary><label className="grid gap-1.5 rounded-lg border border-border bg-bg-subtle p-2">
               <span className="text-xs font-semibold text-textH">
                 Acesso dos jogadores
@@ -459,7 +482,7 @@ export function PartyInventoryView() {
           onUpdateItem={updateItem}
           onRemoveItem={removeItem}
           onConsumeItem={consumePartyItem}
-          onTransferItem={setTransferringItem}
+          onTransferItem={item => setTransferringItem({ depotId: selectedDepot.id, item })}
           transferLabel="Transferir item"
         /> : null}
       </div>
@@ -736,8 +759,8 @@ export function PartyInventoryView() {
 </div></details>
 
       <TransferItemDialog
-        open={canUseSharedInventory && transferringItem !== null}
-        item={transferringItem}
+        open={canUseSharedInventory && transferringItem !== null && selectedDepot.id === transferringItem.depotId && partyInventory.some(item => item.id === transferringItem.item.id)}
+        item={transferringItem?.item ?? null}
         from={{ type: "party", depotId: selectedDepot.id }}
         depots={depots} isMaster={isMaster}
         characters={transferCharacters}

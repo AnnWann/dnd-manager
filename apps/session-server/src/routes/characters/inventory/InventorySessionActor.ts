@@ -1,3 +1,4 @@
+import { sendVisibilityFiltered, broadcastVisibilityFiltered } from "../../session/visibilityDelivery";
 import { getPartyDepots, setPartyDepotItems, updatePartyDepot, createPartyDepot, getDailyDepotSupplies, applyDailyDepotSupplies, DEFAULT_PARTY_DEPOT_ID, type PartyDepot } from "../../../../../web/src/models/items/PartyDepot";
 import { planPartyDailySupplies } from "../../../../../web/src/models/supplies/partyDailySupplies";
 import { readRuntimeConfig } from "../../session/runtimeConfigAccess";
@@ -336,7 +337,7 @@ function applyInventoryOperation(
     case "party.depot.update": {
       if (operation.type === "party.depot.create" && getPartyDepots(inventory).length >= 100) return result(false);
       const changed = operation.type === "party.depot.create"
-        ? createPartyDepot(inventory, operation.depotId, operation.name)
+        ? createPartyDepot(inventory, operation.depotId, operation.name, operation.visibility)
         : updatePartyDepot(inventory, operation.depotId, operation.patch);
       if (!changed) return result(false);
       inventory.revision += 1;
@@ -791,14 +792,14 @@ function canPerform(
     operation.type === "party.item.update" ||
     operation.type === "party.item.remove"
   ) {
-    return getPartyDepots(inventory).some(depot => depot.id === (operation.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.accessible);
+    return getPartyDepots(inventory).some(depot => depot.id === (operation.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.visibility !== "master" && depot.accessible);
   }
 
   if (operation.type.startsWith("ground.")) return false;
 
   if (operation.type === "inventory.item.transfer") {
     for (const location of [operation.request.from, operation.request.to]) {
-      if (location.type === "party" && !getPartyDepots(inventory).some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.accessible)) return false;
+      if (location.type === "party" && !getPartyDepots(inventory).some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.visibility !== "master" && depot.accessible)) return false;
     }
     if (
       !partyAccessible
@@ -827,7 +828,7 @@ function readConnection(webSocket: WebSocket): SessionConnection | null {
 }
 
 function send(webSocket: WebSocket, value: unknown): void {
-  try { webSocket.send(JSON.stringify(value)); } catch {}
+  sendVisibilityFiltered(webSocket, value);
 }
 
 function sendError(webSocket: WebSocket, code: string, message: string): void {
@@ -835,8 +836,5 @@ function sendError(webSocket: WebSocket, code: string, message: string): void {
 }
 
 function broadcast(sockets: WebSocket[], value: unknown): void {
-  const payload = JSON.stringify(value);
-  for (const webSocket of sockets) {
-    try { webSocket.send(payload); } catch {}
-  }
+  broadcastVisibilityFiltered(sockets, value);
 }

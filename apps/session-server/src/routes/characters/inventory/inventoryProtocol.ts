@@ -40,7 +40,7 @@ export function parseInventoryClientMessage(raw: string): SessionInventoryClient
         const depot = raw as Record<string, unknown>;
         if (typeof depot.id !== "string" || !depot.id.trim() || depot.id.length > 200 || ids.has(depot.id)) return null;
         ids.add(depot.id);
-        if (typeof depot.name !== "string" || !depot.name.trim() || depot.name.length > 80 || typeof depot.description !== "string" || depot.description.length > 2000 || typeof depot.accessible !== "boolean" || typeof depot.useForDailySupplies !== "boolean" || !Array.isArray(depot.items) || !isOptionalNonNegativeNumber(depot.carryCapacity)) return null;
+        if (!isDepotVisibility(depot.visibility) || typeof depot.name !== "string" || !depot.name.trim() || depot.name.length > 80 || typeof depot.description !== "string" || depot.description.length > 2000 || typeof depot.accessible !== "boolean" || typeof depot.useForDailySupplies !== "boolean" || !Array.isArray(depot.items) || !isOptionalNonNegativeNumber(depot.carryCapacity)) return null;
       }
     }
     if (!isOptionalNonNegativeNumber(message.carryCapacity)) return null;
@@ -57,13 +57,14 @@ export function parseInventoryClientMessage(raw: string): SessionInventoryClient
   const validId = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 200;
   if (operation.depotId !== undefined && !validId(operation.depotId)) return null;
   if (operation.type === "party.depot.create") {
-    if (operation.characterId !== "session" || !validId(operation.depotId) || typeof operation.name !== "string" || !operation.name.trim() || operation.name.length > 80) return null;
+    if (operation.characterId !== "session" || !validId(operation.depotId) || !isDepotVisibility(operation.visibility) || typeof operation.name !== "string" || !operation.name.trim() || operation.name.length > 80) return null;
   }
   if (operation.type === "party.depot.update") {
     const patch = operation.patch;
     if (operation.characterId !== "session" || !validId(operation.depotId) || !patch || typeof patch !== "object" || Array.isArray(patch)) return null;
     const p = patch as Record<string, unknown>;
-    if (Object.keys(p).some(key => !["name","description","accessible","carryCapacity","useForDailySupplies"].includes(key))) return null;
+    if (Object.keys(p).some(key => !["name","description","visibility","accessible","carryCapacity","useForDailySupplies"].includes(key))) return null;
+    if (!isDepotVisibility(p.visibility)) return null;
     if (p.name !== undefined && (typeof p.name !== "string" || !p.name.trim() || p.name.length > 80)) return null;
     if (p.description !== undefined && (typeof p.description !== "string" || p.description.length > 2000)) return null;
     for (const key of ["accessible","useForDailySupplies"]) if (p[key] !== undefined && typeof p[key] !== "boolean") return null;
@@ -119,4 +120,8 @@ function isOptionalNonNegativeNumber(value: unknown): boolean {
     Number.isFinite(value) &&
     value >= 0
   );
+}
+
+function isDepotVisibility(value: unknown): boolean {
+  return value === undefined || value === "party" || value === "master";
 }

@@ -45,7 +45,7 @@ export function TransferItemDialog({
     }> = []
 
     for (const depot of depots) {
-      if (!isMaster && !depot.accessible) continue
+      if (!isMaster && (depot.visibility === "master" || !depot.accessible)) continue
       if (from.type === "party" && (from.depotId || DEFAULT_PARTY_DEPOT_ID) === depot.id) continue
       options.push({
         key: "party:" + depot.id,

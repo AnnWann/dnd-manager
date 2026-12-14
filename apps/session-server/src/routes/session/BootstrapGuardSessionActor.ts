@@ -149,7 +149,7 @@ export class SessionActor extends BaseSessionActor {
         const inventory = await this.ctx.storage.get<PartyDepotState>("inventory-state");
         const depots = getPartyDepots(inventory ?? {});
         const locations = [envelope.operation.request?.from, envelope.operation.request?.to];
-        if (locations.some(location => location?.type === "party" && !depots.some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.accessible))) {
+        if (locations.some(location => location?.type === "party" && !depots.some(depot => depot.id === (location.depotId || DEFAULT_PARTY_DEPOT_ID) && depot.visibility !== "master" && depot.accessible))) {
           sendError(webSocket, "CHARACTER_ACCESS_DENIED", "Este depósito está indisponível para movimentação.");
           return;
         }
