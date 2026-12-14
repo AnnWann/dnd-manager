@@ -1,4 +1,6 @@
 import OBR, { isImage } from "@owlbear-rodeo/sdk"
+import { TOKEN_CREATURE_METADATA, readOwnedTokenCreatureLink, type TokenCreatureLink } from "./tokenCreatureIdentity"
+export * from "./tokenCreatureIdentity"
 
 export const TOKEN_CHARACTER_METADATA = "com.dnd-manager.owlbear/character-link"
 export type TokenCharacterLink = { sessionId: string; characterId: string }
@@ -23,19 +25,17 @@ export async function readSelectedToken() {
   return items.find(item => item.layer === "CHARACTER" || isImage(item)) ?? null
 }
 
-export const TOKEN_CREATURE_METADATA = "com.dnd-manager.owlbear/creature-link"
-export type TokenCreatureLink = {sessionId: string; entryId: string}
-export function readTokenCreatureLink(metadata: Record<string, unknown>): TokenCreatureLink | null {
- const link = metadata[TOKEN_CREATURE_METADATA]
- if (!link || typeof link !== "object" || Array.isArray(link)) return null
- const data = link as Record<string,unknown>
- return typeof data.sessionId === "string" && typeof data.entryId === "string"
-   ? {sessionId:data.sessionId,entryId:data.entryId}:null
-}
 export async function setTokenCreatureLink(tokenId:string,link:TokenCreatureLink|null){
+ if(link){
+   const existing=await OBR.scene.items.getItems()
+   if(existing.some(item=>item.id!==tokenId && (()=>{
+     const other=readOwnedTokenCreatureLink(item,existing)
+     return other?.sessionId===link.sessionId && other.entryId===link.entryId
+   })()))throw Error("Esta entrada já está vinculada a outro token. Adicione este token como uma nova criatura na iniciativa.")
+ }
  await OBR.scene.items.updateItems([tokenId], items=>{
    for(const item of items){
-     item.metadata[TOKEN_CREATURE_METADATA]=link
+     item.metadata[TOKEN_CREATURE_METADATA]=link ? {...link, tokenId:item.id} : null
      if(link)item.metadata[TOKEN_CHARACTER_METADATA]=null
    }
  })

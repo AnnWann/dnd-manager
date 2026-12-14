@@ -1,16 +1,40 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorizar Owlbear — D&D Manager</title><style>body{font:16px system-ui;background:#191c23;color:white;margin:2rem auto;max-width:480px;padding:1rem}button{padding:12px 18px}a{color:#bcd9ff}p{line-height:1.5}</style><h2>Conectar ao Owlbear</h2><p>A extensão poderá consultar e modificar os dados dos personagens nas campanhas às quais você tem acesso, incluindo PV, magias, equipamentos, inventário e habilidades, sempre sujeitos às permissões da sessão. A autorização de acesso expira após 15 minutos e deixa de valer quando sua sessão da conta for encerrada.</p><button id="approve">Autorizar acesso</button><p id="status"></p><script>
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conectar ao Owlbear — D&D Manager</title>
+<style>
+body{font:16px system-ui;background:#182230;color:#f5f7fb;margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+main{max-width:440px;border:1px solid #40536a;border-radius:16px;padding:24px;background:#243244}
+button{padding:12px 18px;border:1px solid #ac87e8;border-radius:8px;background:#49345e;color:white;cursor:pointer}
+button:disabled{opacity:.5}p{line-height:1.5;color:#b0bed0}small{overflow-wrap:anywhere}#status{color:#f5f7fb}
+</style>
+<main><h1>Conectar ao Owlbear</h1><small id="domain"></small>
+<p>Ao continuar, você conecta a extensão à sua conta. As ferramentas respeitam as permissões das suas campanhas e o acesso deixa de valer quando sua sessão da conta for encerrada.</p>
+<p id="status" role="status">Verificando seu login…</p><button id="retry" hidden>Tentar novamente</button></main>
+<script>
 const allowedOrigins=new Set(["https://dnd-manager-owlbear-annwanns-projects.vercel.app","https://dnd-manager-seven.vercel.app"]);
-const qs=new URLSearchParams(location.search), origin=qs.get("origin"),nonce=qs.get("nonce");
-const status=document.getElementById("status"),button=document.getElementById("approve");
-if(!allowedOrigins.has(origin) || !nonce || !/^[0-9a-f-]{36}$/.test(nonce) || !window.opener){button.disabled=true;status.textContent="Solicitação inválida."}
-button.addEventListener("click",async()=>{
- button.disabled=true;status.textContent="Verificando sua sessão...";
- try {
+const qs=new URLSearchParams(location.search),origin=qs.get("origin"),nonce=qs.get("nonce");
+const status=document.getElementById("status"),retry=document.getElementById("retry");
+document.getElementById("domain").textContent=location.host;
+async function connect(){
+ retry.hidden=true;status.textContent="Verificando seu login…";
+ if(!allowedOrigins.has(origin)||!nonce||!/^[0-9a-f-]{36}$/.test(nonce)||!window.opener){
+  status.textContent="Solicitação inválida. Abra esta conexão pelo botão no Owlbear.";return;
+ }
+ try{
   const response=await fetch("/api/owlbear?op=authorize",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({extensionOrigin:origin})});
-  if(!response.ok)throw new Error(response.status===401?"Faça login no D&D Manager nesta aba e tente novamente.":"Autorização falhou (HTTP "+response.status+").");
+  if(response.status===401){
+   location.replace("/auth?owlbearConnect="+encodeURIComponent(location.pathname+location.search));return;
+  }
+  if(!response.ok)throw Error("Não foi possível autorizar a conexão (HTTP "+response.status+").");
   const data=await response.json();
+  if(typeof data.token!=="string"||!data.token)throw Error("A autorização não retornou uma credencial válida.");
   window.opener.postMessage({type:"dnd-manager:owlbear-grant",nonce,token:data.token},origin);
-  status.textContent="Autorizado. Você pode fechar esta janela.";window.close();
- }catch(e){status.textContent=String(e.message||e);button.disabled=false}
-});
-</script></html>
+  status.textContent="Conectado. Você já pode voltar ao Owlbear.";window.close();
+ }catch(error){status.textContent=String(error.message||error);retry.hidden=false}
+}
+retry.addEventListener("click",connect);
+void connect();
+</script>
+</html>

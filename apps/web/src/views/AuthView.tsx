@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react"
 import { authClient } from "../auth/auth-client"
 import { useLocation, useNavigate } from "react-router-dom"
 import { createLocalDevelopmentSession, LOCAL_AUTH_BYPASS } from "../auth/local-auth"
+import { owlbearLoginContinuation } from "../shared/owlbearLogin"
 
 type AuthMode = "sign-in" | "sign-up"
 
@@ -28,10 +29,15 @@ export function AuthView() {
       : "/user/characters"
 
   const oauthContinuation = new URLSearchParams(location.search).get("preparationOAuth")
+  const owlbearContinuation = owlbearLoginContinuation(new URLSearchParams(location.search).get("owlbearConnect"))
   const oauthPath = oauthContinuation?.split("?")[0] ?? ""
   const validOAuthContinuation = /^\/api\/campaigns\/[a-zA-Z0-9_-]+\/preparation\/oauth\/authorize$/.test(oauthPath)
 
   function completeSignIn() {
+    if (owlbearContinuation) {
+      window.location.replace(owlbearContinuation)
+      return
+    }
     if (validOAuthContinuation && oauthContinuation) {
       window.location.replace(oauthContinuation)
       return
@@ -115,6 +121,7 @@ export function AuthView() {
         <h1 className="text-xl font-semibold text-textH">
           {mode === "sign-in" ? "Entrar" : "Criar conta"}
         </h1>
+        {owlbearContinuation && <p className="mt-3 text-sm text-textMuted">Entre para conectar sua conta ao Owlbear. Após o login, o acesso será autorizado e você poderá voltar ao mapa.</p>}
 
         <form className="mt-5 grid gap-4" onSubmit={submit}>
           {mode === "sign-up" ? (

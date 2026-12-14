@@ -309,3 +309,28 @@ html:has(.owlbear-initiative-overlay) #root {
   border-radius: 4px;
   background: rgba(18,14,28,.85);
 }
+
+/* Compact, user-positioned map window. Its iframe only covers its own bounds. */
+.owlbear-initiative-compact .owlbear-initiative-bar {
+  height: calc(100vh - 12px);
+  min-height: 0;
+  overflow: auto;
+  padding: 5px 7px 13px;
+  box-sizing: border-box;
+}
+.owlbear-initiative-compact .owlbear-initiative-toolbar { flex-wrap: wrap; gap: 4px; }
+.owlbear-initiative-compact .owlbear-initiative-actions { margin-left: auto; }
+.owlbear-initiative-compact .owlbear-initiative-cards { gap: 6px; padding-bottom: 11px; }
+.owlbear-initiative-compact .owlbear-initiative-card { width: 42px; height: 45px; }
+.owlbear-initiative-compact .owlbear-initiative-card .owlbear-initiative-value {
+  width: 23px; height: 23px; bottom: -9px; font-size: 11px;
+}
+.owlbear-initiative-drag {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 0;
+  font-size: 11px; cursor: grab; touch-action: none; user-select: none;
+}
+.owlbear-initiative-drag:active { cursor: grabbing; }
+.owlbear-initiative-resize {
+  position: absolute; bottom: 2px; right: 3px; padding: 2px;
+  color: #d1bee9; cursor: nwse-resize; touch-action: none;
+}

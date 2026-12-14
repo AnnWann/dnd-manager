@@ -1,3 +1,4 @@
+import { stampCreatureTokenIdentity } from "./tokenCharacterLink"
 import type { Item } from "@owlbear-rodeo/sdk"
 import type { CompendiumCreature } from "../../web/src/models/creatures/CompendiumCreature"
 import { initiativeEntryDisplayName, type InitiativeEntry, type InitiativeSession } from "../../web/src/models/initiative/Initiative"
@@ -5,7 +6,7 @@ import { creatureTokenCells, loadCreatureImage, tokenBatchPositions } from "./cr
 import { findOwlbearInitiativeCreature } from "./owlbearSpellCatalog"
 import type { Services } from "./spawnCreatureTokens"
 import {
-  readTokenCharacterLink, readTokenCreatureLink,
+  readTokenCharacterLink, readTokenCreatureLink, readOwnedTokenCreatureLink,
   TOKEN_CHARACTER_METADATA, TOKEN_COMPENDIUM_CREATURE_METADATA, TOKEN_CREATURE_METADATA,
 } from "./tokenCharacterLink"
 
@@ -25,7 +26,7 @@ function identity(entry: InitiativeEntry): string {
 function hasToken(items: readonly Item[], sessionId: string, turns: readonly InitiativeEntry[]): boolean {
   const ids = new Set(turns.map(entry => entry.id))
   return items.some(item => {
-    const creature = readTokenCreatureLink(item.metadata)
+    const creature = readOwnedTokenCreatureLink(item, items)
     if (creature?.sessionId === sessionId && ids.has(creature.entryId)) return true
     const character = readTokenCharacterLink(item.metadata)
     return turns[0].sourceType === "character" && Boolean(turns[0].sourceId)
@@ -110,7 +111,7 @@ export async function importInitiativeTokens(
       .metadata(metadata).build()]
   })
   assertCurrent()
-  if (tokens.length) await obr.scene.items.addItems(tokens)
+  if (tokens.length) await obr.scene.items.addItems(tokens.map(stampCreatureTokenIdentity))
   // Do not mutate a different scene if it changed during the SDK request.
   assertCurrent()
   result.created = tokens.length
