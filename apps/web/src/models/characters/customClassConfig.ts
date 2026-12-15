@@ -37,6 +37,8 @@ export type CustomSpellSlotPoolConfig = {
 }
 export type CustomClassRuntimeConfig = {
   name: string
+  /** Optional for compatibility with configurations saved before subclass editing. */
+  subclassName?: string
   hitDie: "d4" | "d6" | "d8" | "d10" | "d12"
   savingThrows: Attribute[]
   skillChoices: number
@@ -128,7 +130,11 @@ export function getCustomClassConfigFromEntry(
   const raw = entry.levelChoices?.[CUSTOM_CLASS_CONFIG_KEY]?.[0]
   if (raw) {
     try {
-      return normalizeCustomClassConfig(JSON.parse(raw))
+      const config = JSON.parse(raw) as Partial<CustomClassRuntimeConfig> | null
+      return normalizeCustomClassConfig({
+        ...config,
+        subclassName: config?.subclassName ?? entry.subclass?.name,
+      })
     } catch {
       // Cai para a configuração inferida.
     }
@@ -136,6 +142,7 @@ export function getCustomClassConfigFromEntry(
   return normalizeCustomClassConfig({
     ...DEFAULT_CUSTOM_CLASS_CONFIG,
     name: entry.levelChoices?.[CUSTOM_CLASS_CHOICE_KEY]?.[0] || DEFAULT_CUSTOM_CLASS_CONFIG.name,
+    subclassName: entry.subclass?.name,
     casterType: entry.spellcastingProgression ?? "none",
     castingAttribute: entry.castingAttribute ?? "int",
     knownSpellMode: entry.knownSpells?.mode ?? "limited",
@@ -170,6 +177,20 @@ export function updateCustomClassConfig(
   classes[index] = {
     ...entry,
     className: entry.className,
+    subclass: normalized.subclassName === undefined
+      ? entry.subclass
+      : normalized.subclassName
+        ? {
+            id: entry.subclass?.id || normalized.subclassName
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLocaleLowerCase("en-US")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-+|-+$/g, "") || `${String(entry.className)}-subclass`,
+            name: normalized.subclassName,
+            source: entry.subclass?.source || "Manual",
+          }
+        : undefined,
     castingAttribute: normalized.casterType === "none" ? undefined : normalized.castingAttribute,
     spellcastingProgression:
       normalized.casterType === "none" || normalized.slotProgressionMode === "table"
@@ -342,6 +363,7 @@ export function normalizeCustomClassConfig(
   return {
     ...config,
     name: String(config.name || DEFAULT_CUSTOM_CLASS_CONFIG.name).trim() || DEFAULT_CUSTOM_CLASS_CONFIG.name,
+    subclassName: typeof config.subclassName === "string" ? config.subclassName.trim() : undefined,
     hitDie: config.hitDie ?? "d8",
     savingThrows,
     skillChoices: Math.max(0, Math.min(18, Math.trunc(Number(config.skillChoices) || 0))),

@@ -54,6 +54,7 @@ export function applySessionAbilityState(
       return {
         ...entry,
         ...source,
+        subclass: source.subclass,
         levelChoices: {
           ...(entry.levelChoices ?? {}),
           ...(source.levelChoices ?? {}),

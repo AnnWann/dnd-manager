@@ -1,6 +1,6 @@
 type Option<T extends string> = { value: T; label: string }
 export type CustomClassBasicValues<THitDie extends string, TCaster extends string, TAttribute extends string, TMode extends string> = {
-  name: string; hitDie: THitDie; skillChoices: number; casterType: TCaster; castingAttribute: TAttribute; knownSpellMode: TMode
+  name: string; subclassName?: string; hitDie: THitDie; skillChoices: number; casterType: TCaster; castingAttribute: TAttribute; knownSpellMode: TMode
 }
 export function CustomClassBasicFields<THitDie extends string, TCaster extends string, TAttribute extends string, TMode extends string>({
   value, hitDice, casterTypes, attributes, spellModes, noneCasterValue, disabled, onChange,
@@ -19,6 +19,11 @@ export function CustomClassBasicFields<THitDie extends string, TCaster extends s
     <label className="grid gap-1.5 sm:col-span-2 lg:col-span-1">
       <span className="text-xs font-medium text-textH">Nome da classe</span>
       <input className={classes} disabled={disabled} value={value.name} onChange={event => onChange({name: event.target.value})} />
+    </label>
+    <label className="grid gap-1.5">
+      <span className="text-xs font-medium text-textH">Subclasse (opcional)</span>
+      <input className={classes} disabled={disabled} maxLength={120} value={value.subclassName ?? ""}
+        placeholder="Nome da subclasse" onChange={event => onChange({subclassName: event.target.value})} />
     </label>
     <label className="grid gap-1.5">
       <span className="text-xs font-medium text-textH">Dado de vida</span>

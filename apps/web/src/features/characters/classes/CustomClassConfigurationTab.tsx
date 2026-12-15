@@ -96,6 +96,12 @@ export function CustomClassConfigurationTab({ character, updateCharacter }: Prop
           </label>
 
           <label className="grid gap-1.5">
+            <span className="text-xs font-medium text-textH">Subclasse (opcional)</span>
+            <Input value={draft.subclassName ?? ""} maxLength={120} placeholder="Nome da subclasse"
+              onChange={(event) => patch({ subclassName: event.target.value })} />
+          </label>
+
+          <label className="grid gap-1.5">
             <span className="text-xs font-medium text-textH">Dado de vida</span>
             <Select
               value={draft.hitDie}
