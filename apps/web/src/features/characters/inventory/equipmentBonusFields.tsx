@@ -149,9 +149,9 @@ export function BonusesFields({
   onlyOnUseHp?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingDamageId, setEditingDamageId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const entries = flattenBonuses(bonuses)
-  const editingDamage = listDamageBonusEntries(bonuses).find(entry => entry.id === editingDamageId)
+  const editingEntry = entries.find(entry => entry.id === editingId)
 
   return (
     <section className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-3">
@@ -163,7 +163,7 @@ export function BonusesFields({
           </div>
         </div>
 
-        <Button size="sm" variant="secondary" onClick={() => { setEditingDamageId(null); setDialogOpen(true) }}>
+        <Button size="sm" variant="secondary" onClick={() => { setEditingId(null); setDialogOpen(true) }}>
           <Plus className="h-4 w-4" />
           Bônus
         </Button>
@@ -181,7 +181,7 @@ export function BonusesFields({
               className="flex items-center gap-2 rounded-full border border-border bg-bg py-1 pl-3 pr-1 text-xs text-textH"
             >
               <span>{entry.label}</span>
-              {entry.damageBonus ? <button type="button" aria-label={`Editar ${entry.label}`} onClick={() => { setEditingDamageId(entry.id); setDialogOpen(true) }} className="flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:bg-accentBg hover:text-accent"><Pencil className="h-3.5 w-3.5" /></button> : null}
+              <button type="button" aria-label={`Editar ${entry.label}`} onClick={() => { setEditingId(entry.id); setDialogOpen(true) }} className="flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:bg-accentBg hover:text-accent"><Pencil className="h-3.5 w-3.5" /></button>
               <button
                 type="button"
                 aria-label={`Remover ${entry.label}`}
@@ -201,17 +201,17 @@ export function BonusesFields({
         onChange={attackRiders => onChange({ ...bonuses, attackRiders })}
       /> : null}
       <AddBonusDialog
-        key={editingDamageId ?? "new"}
-        initialDamageBonus={editingDamage?.bonus}
+        key={`${editingId ?? "new"}:${dialogOpen}`}
+        initialEntry={editingEntry?.initialEntry}
         open={dialogOpen}
         character={character}
         owningWeapon={owningWeapon}
         allowOnUseHp={allowOnUseHp}
         onlyOnUseHp={onlyOnUseHp}
-        onClose={() => { setDialogOpen(false); setEditingDamageId(null) }}
+        onClose={() => { setDialogOpen(false); setEditingId(null) }}
         onAdd={(entry) => {
-          if (editingDamage && entry.target === "damageBonus") {
-            onChange(editingDamage.update(bonuses, entry.bonus))
+          if (editingEntry) {
+            onChange(editingEntry.update(bonuses, entry))
           } else if (entry.target === "damageAffinity") {
             onChange({
               ...bonuses,
@@ -253,7 +253,7 @@ export function BonusesFields({
             })
           }
           setDialogOpen(false)
-          setEditingDamageId(null)
+          setEditingId(null)
         }}
       />
     </section>
@@ -261,7 +261,8 @@ export function BonusesFields({
 }
 
 type FlatBonusEntry = {
-  damageBonus?: Bonus
+  initialEntry: AddBonusEntry
+  update: (bonuses: BonusCollection, entry: AddBonusEntry) => BonusCollection
   id: string
   label: string
   remove: (bonuses: BonusCollection) => BonusCollection
@@ -271,7 +272,8 @@ export function flattenBonuses(
   bonuses: BonusCollection,
 ): FlatBonusEntry[] {
   const entries: FlatBonusEntry[] = listDamageBonusEntries(bonuses).map(entry => ({
-    id: entry.id, damageBonus: entry.bonus, remove: entry.remove,
+    id: entry.id, initialEntry: { target: "damageBonus", attribute: "str", bonus: entry.bonus }, remove: entry.remove,
+    update: (current, next) => next.target === "damageBonus" ? entry.update(current, next.bonus) : current,
     label: `Dano · ${damageBonusFilterLabel(entry.bonus.damageFilter)}: ${formatBonus(entry.bonus)}`,
   }))
   ;(bonuses.onUseHp ?? []).forEach((effect, index) => {
@@ -279,6 +281,11 @@ export function flattenBonuses(
     const detail = effect.kind === "damage" ? ` (${damageTypeLabel(effect.damageType ?? "fire")})` : ""
     entries.push({
       id: `onUseHp-${index}`,
+      initialEntry: { target: "onUseHp", effect },
+      update: (current, next) => next.target === "onUseHp" ? {
+        ...current,
+        onUseHp: (current.onUseHp ?? []).map((saved, i) => i === index ? { ...saved, ...next.effect } : saved),
+      } : current,
       label: `${effect.kind === "heal" ? "Cura" : "Dano"} ao usar${detail}: ${value}`,
       remove: (current) => ({
         ...current,
@@ -299,6 +306,11 @@ export function flattenBonuses(
             : "qualquer origem"
         entries.push({
           id: `damageAffinity-${index}`,
+          initialEntry: { target: "damageAffinity", affinity },
+          update: (current, next) => next.target === "damageAffinity" ? {
+            ...current,
+            damageAffinities: (current.damageAffinities ?? []).map((saved, i) => i === index ? { ...saved, ...next.affinity } : saved),
+          } : current,
           label: `${damageAffinityLabel(affinity.kind)} a ${damageTypeLabel(affinity.damageType)} — ${qualifier}`,
           remove: (current) => ({
             ...current,
@@ -318,6 +330,11 @@ export function flattenBonuses(
       values.forEach((entry, index) => {
         entries.push({
           id: `${target}-${index}`,
+          initialEntry: { target, attribute: entry.attribute, bonus: entry.bonus },
+          update: (current, next) => next.target === target ? {
+            ...current,
+            [target]: (current[target] ?? []).map((saved, i) => i === index ? { ...saved, attribute: next.attribute, bonus: next.bonus } : saved),
+          } : current,
           label: `${option.label} ${attributeShort(entry.attribute)}: ${formatBonus(entry.bonus)}`,
           remove: (current) => ({
             ...current,
@@ -338,6 +355,11 @@ export function flattenBonuses(
           : " — todas as perícias"
         entries.push({
           id: `${target}-${index}`,
+          initialEntry: { target, attribute: "str", scopeSkill: entry.skill, bonus: entry.bonus },
+          update: (current, next) => next.target === target ? {
+            ...current,
+            skillCheckBonus: (current.skillCheckBonus ?? []).map((saved, i) => i === index ? { ...saved, skill: next.scopeSkill, bonus: next.bonus } : saved),
+          } : current,
           label: `${option.label}${scope}: ${formatBonus(entry.bonus)}`,
           remove: (current) => ({
             ...current,
@@ -358,6 +380,13 @@ export function flattenBonuses(
           : " — todos os atributos"
         entries.push({
           id: `${target}-${index}`,
+          initialEntry: { target, attribute: "str", scopeAttribute: entry.attribute, scopeWeaponId: entry.weaponId, bonus: entry.bonus },
+          update: (current, next) => next.target === target ? {
+            ...current,
+            [target]: (current[target] ?? []).map((saved, i) => i === index ? {
+              ...saved, attribute: next.scopeAttribute, weaponId: next.scopeWeaponId, bonus: next.bonus,
+            } : saved),
+          } : current,
           label: `${option.label}${scope}${entry.weaponId ? ` — arma ${entry.weaponId}` : ""}: ${formatBonus(entry.bonus)}`,
           remove: (current) => ({
             ...current,
@@ -374,6 +403,11 @@ export function flattenBonuses(
     values.forEach((bonus, index) => {
       entries.push({
         id: `${target}-${index}`,
+        initialEntry: { target, attribute: "str", bonus },
+        update: (current, next) => next.target === target ? {
+          ...current,
+          [target]: (current[target] ?? []).map((saved, i) => i === index ? next.bonus : saved),
+        } : current,
         label: `${option.label}: ${formatBonus(bonus)}`,
         remove: (current) => ({
           ...current,
@@ -417,7 +451,7 @@ type AddBonusEntry =
 
 function AddBonusDialog({
   open,
-  initialDamageBonus,
+  initialEntry,
   character,
   owningWeapon,
   allowOnUseHp = false,
@@ -425,7 +459,7 @@ function AddBonusDialog({
   onClose,
   onAdd,
 }: {
-  initialDamageBonus?: Bonus
+  initialEntry?: AddBonusEntry
   open: boolean
   character?: CharacterTemplate
   owningWeapon?: { id: string; name: string }
@@ -435,24 +469,33 @@ function AddBonusDialog({
   onAdd: (entry: AddBonusEntry) => void
 }) {
   const manualInputs = useAbilityFormulaInputs()
-  const [target, setTarget] = useState<BonusDialogTarget>(initialDamageBonus ? "damageBonus" : onlyOnUseHp ? "onUseDamage" : "armorClass")
-  const [attribute, setAttribute] = useState<Attribute>("str")
-  const [scopeAttribute, setScopeAttribute] = useState<"all" | Attribute>("all")
-  const [scopeSkill, setScopeSkill] = useState<"all" | Skill>("all")
-  const [scopeWeaponId, setScopeWeaponId] = useState("all")
-  const [damageFilter, setDamageFilter] = useState<DamageBonusFilter>(initialDamageBonus?.damageFilter ?? (owningWeapon ? { scope: "weapon" } : { scope: "all" }))
-  const [type, setType] = useState<Bonus["type"]>(initialDamageBonus?.type ?? "add")
-  const [value, setValue] = useState(initialDamageBonus?.value ?? 1)
-  const [useFormula, setUseFormula] = useState(Boolean(initialDamageBonus?.formula?.trim()))
-  const [formula, setFormula] = useState(initialDamageBonus?.formula ?? "")
-  const [damageType, setDamageType] = useState<DamageType>("fire")
-  const [useDice, setUseDice] = useState(false)
-  const [dice, setDice] = useState("1d6")
-  const [ignoreResistance, setIgnoreResistance] = useState(false)
-  const [magical, setMagical] = useState(false)
-  const [bypassTemporaryHp, setBypassTemporaryHp] = useState(false)
-  const [affinityKind, setAffinityKind] = useState<DamageAffinityKind>("resistance")
-  const [affinityQualifier, setAffinityQualifier] = useState<DamageAffinityQualifier>("any")
+  const initialHp = initialEntry?.target === "onUseHp" ? initialEntry.effect : undefined
+  const initialAffinity = initialEntry?.target === "damageAffinity" ? initialEntry.affinity : undefined
+  const initialBonus = initialEntry && initialEntry.target !== "damageAffinity"
+    ? initialEntry.target === "onUseHp" ? initialEntry.effect.bonus : initialEntry.bonus
+    : undefined
+  const initialNumeric = initialEntry && initialEntry.target !== "damageAffinity" && initialEntry.target !== "onUseHp" ? initialEntry : undefined
+  const [target, setTarget] = useState<BonusDialogTarget>(
+    initialEntry?.target === "onUseHp" ? initialEntry.effect.kind === "heal" ? "onUseHeal" : "onUseDamage"
+      : initialEntry?.target ?? (onlyOnUseHp ? "onUseDamage" : "armorClass"),
+  )
+  const [attribute, setAttribute] = useState<Attribute>(initialNumeric?.attribute ?? "str")
+  const [scopeAttribute, setScopeAttribute] = useState<"all" | Attribute>(initialNumeric?.scopeAttribute ?? "all")
+  const [scopeSkill, setScopeSkill] = useState<"all" | Skill>(initialNumeric?.scopeSkill ?? "all")
+  const [scopeWeaponId, setScopeWeaponId] = useState(initialNumeric?.scopeWeaponId ?? "all")
+  const [damageFilter, setDamageFilter] = useState<DamageBonusFilter>(initialBonus?.damageFilter ?? (owningWeapon ? { scope: "weapon" } : { scope: "all" }))
+  const [type, setType] = useState<Bonus["type"]>(initialBonus?.type ?? "add")
+  const [value, setValue] = useState(initialBonus?.value ?? 1)
+  const [useFormula, setUseFormula] = useState(Boolean(initialBonus?.formula?.trim()))
+  const [formula, setFormula] = useState(initialBonus?.formula ?? "")
+  const [damageType, setDamageType] = useState<DamageType>(initialHp?.damageType ?? initialAffinity?.damageType ?? "fire")
+  const [useDice, setUseDice] = useState(Boolean(initialHp?.bonus.roll))
+  const [dice, setDice] = useState(initialHp?.bonus.roll?.dice ?? "1d6")
+  const [ignoreResistance, setIgnoreResistance] = useState(Boolean(initialHp?.ignoreResistance))
+  const [magical, setMagical] = useState(Boolean(initialHp?.magical))
+  const [bypassTemporaryHp, setBypassTemporaryHp] = useState(Boolean(initialHp?.bypassTemporaryHp))
+  const [affinityKind, setAffinityKind] = useState<DamageAffinityKind>(initialAffinity?.kind ?? "resistance")
+  const [affinityQualifier, setAffinityQualifier] = useState<DamageAffinityQualifier>(initialAffinity?.qualifier ?? "any")
 
   if (!open) return null
 
@@ -502,7 +545,7 @@ function AddBonusDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h2 className="text-base font-semibold text-textH">{initialDamageBonus ? "Editar bônus de dano" : "Adicionar bônus"}</h2>
+            <h2 className="text-base font-semibold text-textH">{initialEntry ? "Editar bônus" : "Adicionar bônus"}</h2>
             <p className="mt-1 text-xs text-textMuted">
               Escolha o valor afetado e como o modificador será aplicado.
             </p>
@@ -520,12 +563,12 @@ function AddBonusDialog({
         <div className="grid gap-3 py-4">
           <label className="grid gap-1">
             <span className="text-xs font-medium text-textH">Afeta</span>
-            <Select aria-label="Afeta" disabled={Boolean(initialDamageBonus)} value={target} onChange={(event) => setTarget(event.target.value as BonusDialogTarget)}>
-              {!onlyOnUseHp ? TARGET_OPTIONS.map((option) => (
+            <Select aria-label="Afeta" disabled={Boolean(initialEntry)} value={target} onChange={(event) => setTarget(event.target.value as BonusDialogTarget)}>
+              {(!onlyOnUseHp || initialNumeric || initialAffinity) ? TARGET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               )) : null}
-              {allowOnUseHp ? <option value="onUseDamage">Dano (ao usar a habilidade)</option> : null}
-              {allowOnUseHp ? <option value="onUseHeal">Cura (ao usar a habilidade)</option> : null}
+              {(allowOnUseHp || initialHp) ? <option value="onUseDamage">Dano (ao usar a habilidade)</option> : null}
+              {(allowOnUseHp || initialHp) ? <option value="onUseHeal">Cura (ao usar a habilidade)</option> : null}
             </Select>
           </label>
 
@@ -680,6 +723,9 @@ function AddBonusDialog({
                     {(character.get("equipment").weapons ?? []).map((weapon) => (
                       <option key={weapon.id} value={weapon.id}>{weapon.name}</option>
                     ))}
+                    {scopeWeaponId !== "all" && !(character.get("equipment").weapons ?? []).some(weapon => weapon.id === scopeWeaponId) ? (
+                      <option value={scopeWeaponId}>Arma selecionada (fora do equipamento)</option>
+                    ) : null}
                   </Select>
                 </label>
               ) : null}
@@ -776,12 +822,14 @@ function AddBonusDialog({
                 onAdd({
                   target: "onUseHp",
                   effect: {
+                    ...initialHp,
                     kind: target === "onUseHeal" ? "heal" : "damage",
                     bonus: {
+                      ...initialBonus,
                       type: "add",
                       value: Math.max(0, value),
                       formula: !useDice && useFormula ? formula.trim() : undefined,
-                      roll: useDice ? { mode: "automatic", dice: dice.trim() } : undefined,
+                      roll: useDice ? { ...initialBonus?.roll, mode: initialBonus?.roll?.mode ?? "automatic", dice: dice.trim() } : undefined,
                     },
                     damageType: target === "onUseDamage" ? damageType : undefined,
                     magical: target === "onUseDamage" ? magical : undefined,
@@ -799,16 +847,16 @@ function AddBonusDialog({
                 scopeSkill: scopeSkill === "all" ? undefined : scopeSkill,
                 scopeWeaponId: scopeWeaponId === "all" ? undefined : scopeWeaponId,
                 bonus: {
-                  ...initialDamageBonus,
+                  ...initialBonus,
                   ...(target === "damageBonus" ? { damageFilter } : {}),
                   type,
-                  value: target === "damageBonus" ? value : Math.abs(value),
+                  value: initialEntry ? value : target === "damageBonus" ? value : Math.abs(value),
                   formula: useFormula ? formula.trim() : undefined,
                 },
               })
             }}
           >
-            {initialDamageBonus ? "Salvar bônus" : "Adicionar"}
+            {initialEntry ? "Salvar bônus" : "Adicionar"}
           </Button>
         </div>
       </div>
