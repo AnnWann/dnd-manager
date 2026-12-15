@@ -168,6 +168,7 @@ function isValidConfigPayload(config: CustomClassRuntimeConfig): boolean {
   }
   if (!serialized || serialized.length > MAX_CONFIG_BYTES) return false;
   if (typeof config.name !== "string" || !config.name.trim() || config.name.trim().length > 120) return false;
+  if (config.subclassName !== undefined && (typeof config.subclassName !== "string" || config.subclassName.trim().length > 120)) return false;
   if (!["d4", "d6", "d8", "d10", "d12"].includes(config.hitDie)) return false;
   if (!Array.isArray(config.savingThrows) || config.savingThrows.length > 6) return false;
   if (!Number.isFinite(config.skillChoices) || config.skillChoices < 0 || config.skillChoices > 18) return false;
