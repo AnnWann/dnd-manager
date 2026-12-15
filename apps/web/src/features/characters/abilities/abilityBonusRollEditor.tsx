@@ -1,3 +1,4 @@
+import { damageBonusFilterLabel } from "../../../models/bonuses/DamageBonus"
 import { FormulaVariablePicker } from "../../customSystems/FormulaVariablePicker"
 import { listCharacterFormulaVariables } from "../../../lib/customSystems/CharacterFormulaVariables"
 import { useAbilityFormulaInputs } from "./AbilityFormulaInputContext"
@@ -30,7 +31,7 @@ const DIRECT_KEYS: Array<{ key: NormalBonusKey; label: string }> = [
   { key: "abilityCheckBonus", label: "Testes de habilidade — todos" },
   { key: "savingThrowBonus", label: "Testes de resistência — global" },
   { key: "saveDcBonus", label: "CD — global" },
-  { key: "damageBonus", label: "Dano — global" },
+  { key: "damageBonus", label: "Dano" },
   { key: "speed", label: "Velocidade" },
 ]
 
@@ -178,7 +179,7 @@ function collectEntries(bonuses: BonusCollection): Entry[] {
     ;(bonuses[key] ?? []).forEach((bonus, index) => {
       result.push({
         id: `${key}:${index}`,
-        label,
+        label: key === "damageBonus" ? `Dano · ${damageBonusFilterLabel(bonus.damageFilter)}` : label,
         bonus,
         update: (current, next) => ({
           ...current,

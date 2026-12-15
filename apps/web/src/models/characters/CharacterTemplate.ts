@@ -1,3 +1,4 @@
+import type { DamageBonusContext } from "../bonuses/Bonus"
 import { normalizeCharacterMacros } from "./characterMacros"
 import { migrateCharacterProgressionData } from "../../data/classProgression/migration"
 import type { Ability, Usage } from "../abilities/Ability"
@@ -486,7 +487,7 @@ export class CharacterTemplate {
   getEffectiveAbilityCheckBonus(attribute: Attribute, baseValue?: number): number {return getEffectiveAbilityCheckBonus(this, attribute, baseValue)}
   getEffectiveSkillCheckBonus(skill: Skill, attribute: Attribute, baseValue: number): number {return getEffectiveSkillCheckBonus(this, skill, attribute, baseValue)}
   getEffectiveSpellAttackBonus(attribute: Attribute, baseValue: number): number {return getEffectiveSpellAttackBonus(this, attribute, baseValue)}
-  getEffectiveSpellDamageBonus(attribute: Attribute, baseValue: number): number {return getEffectiveSpellDamageBonus(this, attribute, baseValue)}
+  getEffectiveSpellDamageBonus(attribute: Attribute, baseValue: number, context?: Partial<Omit<DamageBonusContext, "source" | "attribute">>): number {return getEffectiveSpellDamageBonus(this, attribute, baseValue, context)}
   getEffectiveSaveDc(baseValue: number): number {return getEffectiveSaveDc(this, baseValue)}
   getEffectiveSpellSaveDc(attribute: Attribute, baseValue: number): number {return getEffectiveSpellSaveDc(this, attribute, baseValue)}
   getEffectiveAbilitySaveDc(attribute: Attribute, baseValue: number): number {return getEffectiveAbilitySaveDc(this, attribute, baseValue)}

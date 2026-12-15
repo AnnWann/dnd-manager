@@ -252,12 +252,12 @@ function mergeSpells(existing: readonly Spell[], incoming: readonly Spell[]): Sp
   return Array.from(byIndex.values())
 }
 
-export function useMagicContext(): MagicContextValue {
+export function useOptionalMagicContext(): MagicContextValue | null {
   const context = useContext(MagicContext)
   const editor = useOptionalCreationEditor()
 
   return useMemo(() => {
-    if (!context) throw new Error("useMagicContext must be used inside MagicProvider")
+    if (!context) return null
     if (!editor?.draft) return context
 
     const savedSpells = editor.draft.spells.map(normalizeSpellText)
@@ -306,4 +306,10 @@ export function useMagicContext(): MagicContextValue {
       },
     }
   }, [context, editor])
+}
+
+export function useMagicContext(): MagicContextValue {
+  const context = useOptionalMagicContext()
+  if (!context) throw new Error("useMagicContext must be used inside MagicProvider")
+  return context
 }

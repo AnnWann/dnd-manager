@@ -1,3 +1,4 @@
+import { damageBonusFilterLabel } from "../../../models/bonuses/DamageBonus"
 import { EquipmentDetailsTile } from "./EquipmentDetailsTile"
 import { useState, type ReactNode } from "react"
 
@@ -215,7 +216,7 @@ export function EquipmentBonusList({
     if (!Array.isArray(values)) continue
 
     for (const bonus of values) {
-      rows.push(`${formatBonusName(key)}: ${formatBonusValue(bonus)}`)
+      rows.push(`${formatBonusName(key)}${key === "damageBonus" ? ` · ${damageBonusFilterLabel(bonus.damageFilter)}` : ""}: ${formatBonusValue(bonus)}`)
     }
   }
 

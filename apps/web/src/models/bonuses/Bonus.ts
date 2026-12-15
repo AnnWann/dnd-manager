@@ -25,7 +25,33 @@ export type BonusRollResolution = {
   total: number
 }
 
+export type DamageBonusScope = "all" | "attack" | "weapon" | "weaponOrUnarmed" | "unarmed" | "spell" | "ability"
+export type DamageBonusDelivery = "attack" | "save" | "check" | "automatic"
+
+/** All supplied restrictions must match the damage being resolved. */
+export type DamageBonusFilter = {
+  scope: DamageBonusScope
+  attribute?: Attribute
+  weaponId?: string
+  spellId?: string
+  abilityId?: string
+  delivery?: DamageBonusDelivery
+}
+
+export type DamageBonusContext = {
+  source: "weapon" | "unarmed" | "spell" | "ability"
+  delivery: DamageBonusDelivery
+  attribute?: Attribute
+  weaponId?: string
+  spellId?: string
+  abilityId?: string
+  originalAbilityId?: string
+  healing?: boolean
+}
+
 export type Bonus = {
+  /** Only meaningful in damageBonus; absent preserves the legacy global bonus. */
+  damageFilter?: DamageBonusFilter
   /** Frozen manual values for this activation. Original formulas remain reusable. */
   activationInputs?: Record<string, number>
   type: "add" | "sub" | "flat"

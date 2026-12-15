@@ -52,7 +52,7 @@ import { getUnarmedAttackProfile } from "../../../../web/src/models/characters/u
 import type { Ability } from "../../../../web/src/models/abilities/Ability";
 import type { AbilityRollDefinition } from "../../../../web/src/models/abilities/AbilityRoll";
 import { validateAbilityRoll, resolveAbilityDamageFormula } from "../../../../web/src/models/abilities/AbilityRoll";
-import { applyBonuses, getCharacterBonuses, getEquippedItems, getScopedCharacterBonuses, getStatAdjustment } from "../../../../web/src/models/characters/characterStats";
+import { applyBonuses, getEffectiveDamageBonus, getCharacterBonuses, getEquippedItems, getScopedCharacterBonuses, getStatAdjustment } from "../../../../web/src/models/characters/characterStats";
 import { getCustomNativeStatOverrideWithResolver } from "../../../../web/src/lib/customSystems/CustomNativeStatOverrides";
 import { getActiveAttackRiders, getCharacterWeaponAttackAttribute, getWeaponRiderTransformation, parseAttackRiderDice } from "../../../../web/src/models/combat/AttackRider";
 import { rollAttackRiderDamages } from "./attackRiderDice";
@@ -2004,7 +2004,7 @@ function resolveServerCreatureRoll(
           };
         }
         damages.push({
-          ...rollActionDamage(parsed.dice, parsed.modifier, false),
+          ...rollActionDamage(parsed.dice, parsed.modifier + (part.optional || part.damageType === "healing" ? 0 : getCreatureFeatureEffectiveDamageBonus(creature, feature, conditions, entry)), false),
           label: part.label?.trim() || "Dano",
           damageType: part.damageType,
         });
@@ -2656,9 +2656,13 @@ function resolveConfiguredAbilityRoll(
     const componentAttribute = component.attribute ?? attribute;
     const rawBonus = dice.flat + (component.addAttributeModifier
       ? character.getEffectiveAttributeModifier(componentAttribute) : 0);
-    const damageBonus = roll.kind === "attack" && roll.attackType === "spell"
-      ? character.getEffectiveSpellDamageBonus(componentAttribute, rawBonus)
-      : rawBonus;
+    const damageBonus = getEffectiveDamageBonus(character, rawBonus, {
+      source: roll.attackType === "spell" ? "spell"
+        : roll.kind === "attack" ? roll.attackType === "unarmed" ? "unarmed" : roll.attackType === "other" ? "ability" : "weapon" : "ability",
+      delivery: roll.kind === "attack" ? "attack" : roll.kind === "targetSave" || roll.kind === "savingThrow" ? "save" : roll.kind === "abilityCheck" ? "check" : "automatic",
+      attribute: componentAttribute, abilityId: ability.id, originalAbilityId: ability.originalAbilityId,
+      healing: component.damageType === "healing",
+    });
     damages.push({
       ...rollActionDamage([{ quantity: dice.quantity, sides: dice.sides }], damageBonus, critical),
       label: component.label?.trim() || (component.damageType === "healing" ? "Cura" : "Dano"),

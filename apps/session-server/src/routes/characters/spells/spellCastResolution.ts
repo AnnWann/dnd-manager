@@ -1,5 +1,6 @@
 import { getSpellInformation } from "../../../../../web/src/models/magic/spells/spellInformation";
 import type { CharacterTemplate } from "../../../../../web/src/models/characters/CharacterTemplate";
+import type { DamageBonusDelivery } from "../../../../../web/src/models/bonuses/Bonus";
 import type { DamageType } from "../../../../../web/src/models/combat/Damage";
 import { getActiveAttackRiders } from "../../../../../web/src/models/combat/AttackRider";
 import { rollAttackRiderDamages } from "../../session/attackRiderDice";
@@ -57,7 +58,7 @@ export function resolveSpellCastAction(args: {
   const components = (resolution.damage ?? []).map(component => selectedDamageType ? { ...component, damageType: selectedDamageType } : component);
   const characterLevel = (character.get("sheet").classes ?? [])
     .reduce((total, entry) => total + Math.max(0, Math.trunc(entry.level)), 0);
-  const context = { castLevel, characterLevel };
+  const context = { castLevel, characterLevel, spellId: spell.index, delivery: (resolution.roll.type === "none" ? "automatic" : resolution.roll.type) as DamageBonusDelivery };
 
   const base = {
     id: crypto.randomUUID(),
@@ -198,7 +199,7 @@ export function resolveSpellCastAction(args: {
 function resolveDamageComponents(
   character: CharacterTemplate,
   components: NonNullable<ReturnType<typeof getEffectiveSpellResolution>["damage"]>,
-  context: { castLevel: number; characterLevel: number },
+  context: { castLevel: number; characterLevel: number; spellId: string; delivery: DamageBonusDelivery },
   attribute: SpellSource["attribute"],
   critical: boolean,
   allowedApplications: ReadonlySet<string>,
@@ -233,6 +234,7 @@ function resolveDamageComponents(
       const modifier = character.getEffectiveSpellDamageBonus(
         attribute,
         flat + castingModifier,
+        { spellId: context.spellId, delivery: context.delivery, healing: component.damageType === "healing" },
       );
       const diceTotal = groups.reduce(
         (sum, group) => sum + group.rolls.reduce((groupSum, value) => groupSum + value, 0),

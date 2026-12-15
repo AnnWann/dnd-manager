@@ -1,4 +1,4 @@
-import { applyBonuses, getCharacterBonuses, getScopedCharacterBonuses } from "../characters/characterStats"
+import { applyBonuses, getEffectiveDamageBonus, getCharacterBonuses, getScopedCharacterBonuses } from "../characters/characterStats"
 import { CharacterTemplate } from "../characters/CharacterTemplate"
 import type { CharacterCondition } from "../characters/CharacterCondition"
 import { withCharacterConditions } from "../characters/characterConditionStorage"
@@ -237,14 +237,15 @@ export function getCreatureFeatureEffectiveDamageBonus(
   entry?: InitiativeEntry,
 ): number {
   const mechanics = feature.mechanics
-  if (!mechanics || mechanics.kind !== "attack") return 0
+  if (!mechanics) return 0
   const character = createCreatureCombatCharacter(creature, conditions, entry)
-  const attribute = mechanics.attribute ?? defaultAttackAttribute(mechanics.attackType, mechanics.rangeType)
-  const scopedKey = mechanics.attackType === "spell" ? "spellDamageBonus" : mechanics.attackType === "weapon" ? "weaponDamageBonus" : undefined
-  return applyBonuses(0, [
-    ...getCharacterBonuses(character, "damageBonus"),
-    ...(scopedKey ? getScopedCharacterBonuses(character, scopedKey, attribute) : []),
-  ])
+  return getEffectiveDamageBonus(character, 0, {
+    source: mechanics.kind === "attack" ? mechanics.attackType === "spell" ? "spell" : mechanics.attackType === "weapon" ? "weapon" : "ability" : "ability",
+    delivery: mechanics.kind === "attack" ? "attack" : mechanics.kind === "save" ? "save" : mechanics.kind === "damage" ? "automatic" : "check",
+    attribute: mechanics.kind === "attack" ? mechanics.attribute ?? defaultAttackAttribute(mechanics.attackType, mechanics.rangeType)
+      : mechanics.kind === "contest" ? mechanics.actorAttribute : undefined,
+    abilityId: feature.id,
+  })
 }
 
 export function initiativeConditionToCharacterCondition(

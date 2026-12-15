@@ -3,7 +3,8 @@ import { abilityModifier, proficiencyBonus } from "../../../../../packages/game-
 import type { Ability } from "../abilities/Ability"
 import { isAbilityBenefitsActive } from "../abilities/abilityActivation"
 import { meetsUnlockRequirements } from "../magic/spells/grantedSpellUnlocks"
-import type { Bonus, NormalBonusKey, ScopedBonusKey } from "../bonuses/Bonus"
+import { matchesDamageBonus } from "../bonuses/DamageBonus"
+import type { Bonus, DamageBonusContext, NormalBonusKey, ScopedBonusKey } from "../bonuses/Bonus"
 import { evaluateCharacterSheetFormula } from "../../lib/customSystems/CharacterSheetFormula"
 import type { Armor } from "../items/equipment/Armor"
 import type { Equipment } from "../items/equipment/EquipmentSlot"
@@ -246,15 +247,38 @@ export function getEffectiveSpellAttackBonus(
   ])
 }
 
+/** Shared by sheet previews and authoritative spell/weapon/ability rolls. */
+export function getCharacterDamageBonuses(character: CharacterTemplate, context: DamageBonusContext): Bonus[] {
+  if (context.healing) return []
+  const legacyKey = context.source === "spell" ? "spellDamageBonus"
+    : context.source === "weapon" || context.source === "unarmed" ? "weaponDamageBonus" : undefined
+  return [
+    ...getEquippedItems(character).flatMap(item => (item.bonuses?.damageBonus ?? [])
+      .filter(bonus => {
+        // New weapon-scoped enchantments follow their owning weapon after cloning/import.
+        // Legacy unfiltered global bonuses keep their original behavior.
+        const boundToOwner = item.equipSlot === "weapon" && (bonus.damageFilter?.scope === "weapon" || bonus.damageFilter?.scope === "weaponOrUnarmed")
+        return (!boundToOwner || item.id === context.weaponId) && matchesDamageBonus(bonus.damageFilter, context)
+      }).map(bonus => resolveBonus(character, bonus))),
+    ...getActiveAbilities(character).flatMap(ability => ability.bonuses?.damageBonus ?? [])
+      .filter(bonus => matchesDamageBonus(bonus.damageFilter, context)).map(bonus => resolveBonus(character, bonus)),
+    ...getCharacterConditions(character).filter(isConditionActive).flatMap(condition => condition.bonuses?.damageBonus ?? [])
+      .filter(bonus => matchesDamageBonus(bonus.damageFilter, context)).map(bonus => resolveBonus(character, bonus)),
+    ...(legacyKey && context.attribute ? getScopedCharacterBonuses(character, legacyKey, context.attribute, context.weaponId) : []),
+  ]
+}
+
+export function getEffectiveDamageBonus(character: CharacterTemplate, baseValue: number, context: DamageBonusContext): number {
+  return applyBonuses(baseValue, getCharacterDamageBonuses(character, context))
+}
+
 export function getEffectiveSpellDamageBonus(
   character: CharacterTemplate,
   attribute: Attribute,
   baseValue: number,
+  context: Partial<Omit<DamageBonusContext, "source" | "attribute">> = {},
 ): number {
-  return applyBonuses(baseValue, [
-    ...getCharacterBonuses(character, "damageBonus"),
-    ...getScopedCharacterBonuses(character, "spellDamageBonus", attribute),
-  ])
+  return getEffectiveDamageBonus(character, baseValue, { source: "spell", delivery: "automatic", ...context, attribute })
 }
 
 export function getEffectiveSaveDc(
@@ -550,13 +574,10 @@ export function getEffectiveWeaponDamageBonus(
       : undefined
 
   return applyBonuses(effectiveBase, [
-    ...getCharacterBonuses(character, "damageBonus"),
-    ...getScopedCharacterBonuses(
-      character,
-      "weaponDamageBonus",
-      modifierAttribute,
-      weapon.id,
-    ),
+    ...getCharacterDamageBonuses(character, {
+      source: weapon.id === "unarmed-strike" ? "unarmed" : "weapon",
+      delivery: "attack", attribute: modifierAttribute, weaponId: weapon.id,
+    }),
     ...(weaponDamageBonus ? [weaponDamageBonus] : []),
   ])
 }

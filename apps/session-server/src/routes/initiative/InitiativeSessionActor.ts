@@ -1,3 +1,5 @@
+import { isDamageBonusFilter } from "../../../../web/src/models/bonuses/DamageBonus";
+import type { Bonus } from "../../../../web/src/models/bonuses/Bonus";
 import { rollCreatureHitPoints } from "../../../../web/src/models/creatures/CreatureHitDice";
 import { creatureDefeatXp } from "../../../../web/src/models/creatures/CreatureChallenge";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
@@ -1191,9 +1193,10 @@ function normalizeInitiativeConditionBonuses(
     const value = record[key];
     if (value === undefined) continue;
     if (!Array.isArray(value) || value.length > 50 || !value.every(validBonus)) return null;
-    // Only retain the validated, finite, numeric bonus shape.
-    Object.assign(result, { [key]: value.map((bonus: {type: "add"|"sub"|"flat"; value: number}) =>
-      ({ type: bonus.type, value: bonus.value })) });
+    if (key === "damageBonus" && value.some(bonus => bonus.damageFilter !== undefined && !isDamageBonusFilter(bonus.damageFilter))) return null;
+    // Preserve validated damage restrictions; never broaden a filtered bonus to global.
+    Object.assign(result, { [key]: value.map((bonus: Bonus) =>
+      ({ type: bonus.type, value: bonus.value, ...(key === "damageBonus" && bonus.damageFilter ? { damageFilter: structuredClone(bonus.damageFilter) } : {}) })) });
   }
   if (record.savingThrowAttributeBonus !== undefined) {
     const values = record.savingThrowAttributeBonus;
