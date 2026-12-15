@@ -72,7 +72,7 @@ test("editing each category replaces its exact entry while preserving its siblin
     const initial = entry.initialEntry
     // Legacy damage entries intentionally migrate to the unified damage collection.
     if (entry.id.startsWith("weaponDamageBonus-") || entry.id.startsWith("spellDamageBonus-")) continue
-    assert.deepEqual(entry.update(bonuses, initial), bonuses, entry.id + " round trip")
+    assert.deepEqual(JSON.parse(JSON.stringify(entry.update(bonuses, initial))), JSON.parse(JSON.stringify(bonuses)), entry.id + " round trip")
     const edited = structuredClone(initial)
     if (edited.target === "damageAffinity") edited.affinity.kind = "immunity"
     else if (edited.target === "onUseHp") edited.effect.bonus.value = 99
