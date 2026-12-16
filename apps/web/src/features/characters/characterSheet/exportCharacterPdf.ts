@@ -1,3 +1,4 @@
+import { addPdfTemplatePages } from "./addPdfTemplatePages"
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { CharacterTemplate } from '../../../models/characters/CharacterTemplate'
 import type { CustomSystemDefinition } from '../../../models/customSystems/CustomSystemDefinition'
@@ -11,10 +12,11 @@ function text(value: unknown): string {
   return String(value ?? '').replace(/[\u2010-\u2015]/g, '-').replace(/[^\x20-\x7e\xa0-\xff\n]/g, '?')
 }
 
-export async function exportCharacterPdf(character: CharacterTemplate, definitions: CustomSystemDefinition[], getSpell: (id: string) => Spell | undefined) {
+export async function exportCharacterPdf(character: CharacterTemplate, definitions: CustomSystemDefinition[], getSpell: (id: string) => Spell | undefined, templateBytes: ArrayBuffer) {
   const pdf = await PDFDocument.create()
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
+  await addPdfTemplatePages(pdf, templateBytes, character, getSpell, font)
   const form = pdf.getForm()
   let page: PDFPage
   let y = 0
@@ -56,7 +58,7 @@ export async function exportCharacterPdf(character: CharacterTemplate, definitio
     if (current) lines.push(current)
     lines.forEach((part, index) => line(index ? '' : label, part))
   }
-  title(`Ficha de ${character.get('name')}`)
+  title(`Ficha complementar: ${character.get('name')}`)
   const sheet = character.get('sheet')
   line('Nome', character.get('name'))
   line('Classe e nível', (sheet.classes ?? []).map(c => `${c.className} ${c.level}${c.subclass?.name ? ` (${c.subclass.name})` : ''}`).join(', '))
