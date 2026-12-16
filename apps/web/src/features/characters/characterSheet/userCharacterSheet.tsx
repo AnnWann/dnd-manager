@@ -1,3 +1,4 @@
+import { ExportCharacterPdfButton } from "./ExportCharacterPdfButton"
 import { Input } from "../../../components/ui/Input"
 import type { CharacterTemplate } from "../../../models/characters/CharacterTemplate"
 import { setMaxHp } from "../../../models/characters/characterHp"
@@ -27,6 +28,7 @@ export function UserCharacterSheet({ character, updateCharacter }: Props) {
 
   return (
     <div className="grid gap-4">
+      <ExportCharacterPdfButton character={character} />
       <UserCharacterIdentity
         character={character}
         updateCharacter={updateCharacter}

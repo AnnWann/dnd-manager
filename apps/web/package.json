@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.6.25",
+    "@dnd-manager/game-core": "0.1.0",
+    "@dnd-manager/game-ui": "0.1.0",
     "@google-cloud/translate": "^9.4.2",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^7.9.1",
@@ -20,11 +22,10 @@
     "better-auth": "^1.6.25",
     "jszip": "^3.10.1",
     "lucide-react": "^1.17.0",
+    "pdf-lib": "^1.17.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router-dom": "^7.17.0",
-    "@dnd-manager/game-ui": "0.1.0",
-    "@dnd-manager/game-core": "0.1.0"
+    "react-router-dom": "^7.17.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
