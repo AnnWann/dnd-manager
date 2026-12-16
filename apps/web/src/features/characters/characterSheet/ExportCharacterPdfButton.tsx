@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { getOfficialSpellsByIndexes } from '../../../api/spell-compendium'
 import { Button } from '../../../components/ui/Button'
 import { useMagicContext } from '../../../contexts/magicContext'
@@ -20,9 +20,10 @@ export function ExportCharacterPdfButton({ character, loadCharacter, loadSpells,
   const definitions = useCustomSystemDefinitions()
   const runtime = useOptionalSessionRuntime()
   const { getSpellByIndex } = useMagicContext()
+  const fileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  async function exportPdf() {
+  async function exportPdf(file: File) {
     setError('')
     setLoading(true)
     try {
@@ -34,14 +35,16 @@ export function ExportCharacterPdfButton({ character, loadCharacter, loadSpells,
         loadSpells ? loadSpells() : Promise.resolve([]),
       ])
       const byIndex = new Map([...official, ...additional].map(spell => [spell.index, spell]))
-      await exportCharacterPdf(selected, runtime?.runtimeConfigSnapshot?.config.customSystems ?? definitions, id => getSpellByIndex(id) ?? byIndex.get(id))
+      await exportCharacterPdf(selected, runtime?.runtimeConfigSnapshot?.config.customSystems ?? definitions, id => getSpellByIndex(id) ?? byIndex.get(id), await file.arrayBuffer())
     } catch (err) {
       console.error('Falha ao exportar ficha:', err)
-      setError('Não foi possível exportar a ficha em PDF.')
+      setError(err instanceof Error ? err.message : 'Não foi possível exportar a ficha em PDF.')
     } finally { setLoading(false) }
   }
   return <>
-    <Button size="sm" variant="secondary" disabled={disabled || loading || (!character && !loadCharacter)} onClick={() => void exportPdf()}><Download className="h-4 w-4" />{loading ? 'Gerando PDF...' : 'Exportar PDF'}</Button>
+    <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void exportPdf(file) }} />
+    <Button size="sm" variant="secondary" title="Selecione a ficha automática da Biblioteca Élfica em PDF para usar como modelo" disabled={disabled || loading || (!character && !loadCharacter)} onClick={() => fileRef.current?.click()}><Download className="h-4 w-4" />{loading ? 'Gerando PDF...' : 'Exportar PDF'}</Button>
+    <span className="text-xs text-textMuted">Selecione a ficha automática em PDF baixada do Drive.</span>
     {error && <span role="alert" className="text-sm text-danger">{error}</span>}
   </>
 }
