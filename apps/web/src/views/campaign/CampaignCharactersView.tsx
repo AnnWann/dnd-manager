@@ -1,3 +1,4 @@
+import { ExportCharacterPdfButton } from "../../features/characters/characterSheet/ExportCharacterPdfButton"
 import {
   Archive,
   Download,
@@ -436,6 +437,7 @@ export function CampaignCharactersView() {
               <Download className="h-4 w-4" />
               Exportar JSON
             </Button>
+            <ExportCharacterPdfButton character={selectedCharacter} disabled={working} />
             <Button
               size="sm"
               variant="secondary"

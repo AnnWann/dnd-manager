@@ -1,4 +1,3 @@
-import { ExportCharacterPdfButton } from "./ExportCharacterPdfButton"
 import { GroupHitDice } from "./character_info/components/hitdice/groupHitDice"
 import { ManualAttributeConfiguration } from "./ManualAttributeConfiguration"
 import { CharacterSheetLayout } from "../../../../../../packages/game-ui/src/CharacterSheetLayout"
@@ -97,8 +96,6 @@ export function CharacterSheetTab({
   }
 
   return (
-    <>
-      <ExportCharacterPdfButton character={character} />
     <CharacterSheetLayout
       mode={viewMode}
       onModeChange={setViewMode}
@@ -158,7 +155,6 @@ export function CharacterSheetTab({
         </>
       }
     />
-    </>
   )
 }
 
