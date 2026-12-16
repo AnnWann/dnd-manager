@@ -83,6 +83,7 @@ export function parseRuleSheet(value: unknown): RuleSheet {
     if (b.type === "container") {
       if (
         !["group", "section", "carousel", "tabs"].includes(String(b.layout)) ||
+        (b.flow !== undefined && !["grid", "row"].includes(String(b.flow))) ||
         !Array.isArray(b.children) ||
         b.children.length > 200
       )
@@ -125,6 +126,8 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       if (
         !text(b.text) ||
         !optionalText(b.fieldId) ||
+        !optionalText(b.prefix) ||
+        !optionalText(b.suffix) ||
         (b.textStyle !== undefined &&
           !["body", "heading", "label"].includes(String(b.textStyle)))
       )
@@ -132,10 +135,70 @@ export function parseRuleSheet(value: unknown): RuleSheet {
     } else if (b.type === "resource") {
       if (
         !text(b.resourceId) ||
+        !optionalText(b.currentFieldId) ||
+        !optionalText(b.maximumFieldId) ||
         !["number", "bar", "both", "summary"].includes(String(b.display))
       )
         fail();
     } else if (b.type === "button") {
+      if (b.menu !== undefined) {
+        if (
+          !object(b.menu) ||
+          !text(b.menu.title) ||
+          !text(b.menu.submitLabel) ||
+          !Array.isArray(b.menu.inputs) ||
+          b.menu.inputs.length > 10 ||
+          b.prompt !== undefined
+        )
+          fail();
+        const ids = new Set(),
+          fields = new Set();
+        for (const input of (b.menu as Record<string, unknown>)
+          .inputs as unknown[]) {
+          if (
+            !object(input) ||
+            !text(input.id) ||
+            !input.id ||
+            ids.has(input.id) ||
+            !text(input.fieldId) ||
+            fields.has(input.fieldId) ||
+            !text(input.label) ||
+            !["number", "select"].includes(String(input.type))
+          )
+            fail();
+          const item = input as Record<string, unknown>;
+          ids.add(item.id);
+          fields.add(item.fieldId);
+          for (const key of ["min", "max"])
+            if (
+              item[key] !== undefined &&
+              (typeof item[key] !== "number" || !Number.isFinite(item[key]))
+            )
+              fail();
+          if (
+            item.min !== undefined &&
+            item.max !== undefined &&
+            Number(item.min) > Number(item.max)
+          )
+            fail();
+          if (item.options !== undefined) {
+            if (!Array.isArray(item.options) || item.options.length > 50)
+              fail();
+            const values = new Set();
+            for (const option of item.options as unknown[]) {
+              if (
+                !object(option) ||
+                !text(option.label) ||
+                typeof option.value !== "number" ||
+                !Number.isFinite(option.value) ||
+                values.has(option.value)
+              )
+                fail();
+              values.add((option as Record<string, unknown>).value);
+            }
+          }
+        }
+      }
       if (b.prompt !== undefined) {
         if (
           !object(b.prompt) ||
@@ -160,13 +223,22 @@ export function parseRuleSheet(value: unknown): RuleSheet {
       for (const effect of b.effects as unknown[]) {
         if (!object(effect)) fail();
         const e = effect as Record<string, unknown>;
+        if (!optionalText(e.minimum) || !optionalText(e.maximum)) fail();
+        if (
+          e.when !== undefined &&
+          (!object(e.when) ||
+            !text(e.when.fieldId) ||
+            typeof e.when.equals !== "number" ||
+            !Number.isFinite(e.when.equals))
+        )
+          fail();
         if (e.type === "roll") {
           if (!text(e.rollId)) fail();
         } else if (e.type === "field" || e.type === "resource") {
           if (
             !text(e.type === "field" ? e.fieldId : e.resourceId) ||
             !text(e.value) ||
-            !["add", "subtract", "set"].includes(String(e.operation))
+            !["add", "subtract", "set", "atLeast"].includes(String(e.operation))
           )
             fail();
         } else fail();
@@ -315,16 +387,38 @@ export function validateSheetBindings(definition: PackageDefinition): string[] {
       continue;
     }
     if (block.type === "resource") {
-      resource(block.resourceId);
+      if (
+        block.currentFieldId !== undefined ||
+        block.maximumFieldId !== undefined
+      ) {
+        field(block.currentFieldId, false, true);
+        field(block.maximumFieldId, false, true);
+        if (!block.currentFieldId || !block.maximumFieldId)
+          issues.push(`${block.title}: vincule os valores atual e máximo.`);
+      } else resource(block.resourceId);
       continue;
     }
     if (block.type === "button") {
+      for (const input of block.menu?.inputs ?? []) {
+        field(input.fieldId, true, true);
+        if (!input.fieldId || !input.label.trim())
+          issues.push(`${block.title}: configure o campo e o rótulo do menu.`);
+        if (input.type === "select" && !input.options?.length)
+          issues.push(
+            `${block.title}: adicione opções à lista ${input.label}.`,
+          );
+      }
       if (block.prompt) {
         field(block.prompt.fieldId, true, true);
         if (!block.prompt.fieldId)
           issues.push(`${block.title}: configure o campo da quantidade.`);
       }
       for (const e of block.effects) {
+        if (e.when) {
+          field(e.when.fieldId, true, true);
+          if (!e.when.fieldId)
+            issues.push(`${block.title}: escolha o valor da condição.`);
+        }
         if (e.type === "roll") roll(e.rollId);
         else if (e.type === "resource") resource(e.resourceId);
         else field(e.fieldId, true, true);

@@ -9,6 +9,8 @@ import type {
   RuleRoll,
   SheetButtonEffect,
   RuleCollectionItem,
+  SheetBlock,
+  SheetButtonValues,
 } from "./model.ts";
 import { validateSheetBindings } from "./sheetValidation.ts";
 import { flattenSheetBlocks } from "./sheetTree.ts";
@@ -151,6 +153,12 @@ export function executeSheetButton(
   }[] = [];
   let diceUsed = 0;
   for (const e of effects) {
+    if (
+      e.when &&
+      evaluateRuleFormula(`field.${e.when.fieldId}`, definition, next) !==
+        e.when.equals
+    )
+      continue;
     if (e.type === "roll") {
       const roll = definition.rolls.find((r) => r.id === e.rollId);
       if (!roll) throw new Error("Escolha a rolagem do botão.");
@@ -173,12 +181,23 @@ export function executeSheetButton(
       e.type === "resource"
         ? (next.resources[e.resourceId] ?? 0)
         : Number(next.fields[e.fieldId] ?? 0);
-    const value =
+    let value =
       e.operation === "set"
         ? amount
-        : e.operation === "add"
-          ? current + amount
-          : current - amount;
+        : e.operation === "atLeast"
+          ? Math.max(current, amount)
+          : e.operation === "add"
+            ? current + amount
+            : current - amount;
+    const minimum = e.minimum?.trim()
+      ? evaluateRuleFormula(e.minimum, definition, next)
+      : -Infinity;
+    const maximum = e.maximum?.trim()
+      ? evaluateRuleFormula(e.maximum, definition, next)
+      : Infinity;
+    if (minimum > maximum)
+      throw new Error("O limite mínimo da ação é maior que o máximo.");
+    value = Math.max(minimum, Math.min(maximum, value));
     if (!Number.isFinite(value))
       throw new Error("O botão calculou um valor inválido.");
     if (e.type === "resource") {
@@ -191,6 +210,66 @@ export function executeSheetButton(
       "Informe exatamente os dados exigidos pelas ações do botão.",
     );
   return { state: next, rolls };
+}
+
+/** Menu input and all effects commit together; canceling or failure changes nothing. */
+export function executeSheetInteraction(
+  block: Extract<SheetBlock, { type: "button" }>,
+  definition: PackageDefinition,
+  state: TestState,
+  values: SheetButtonValues = {},
+  physicalResults?: number[],
+) {
+  let next = structuredClone(state);
+  const inputs =
+    block.menu?.inputs ??
+    (block.prompt
+      ? [{ ...block.prompt, id: "prompt", type: "number" as const }]
+      : []);
+  for (const input of inputs) {
+    const value = values[input.fieldId];
+    if (typeof value !== "number" || !Number.isFinite(value))
+      throw new Error(`Informe um número válido em ${input.label}.`);
+    if (input.type === "select") {
+      if (!input.options?.some((option) => option.value === value))
+        throw new Error(`Escolha uma opção válida em ${input.label}.`);
+    } else if (value < (input.min ?? 0) || value > (input.max ?? 100000))
+      throw new Error(
+        `${input.label}: use um valor entre ${input.min ?? 0} e ${input.max ?? 100000}.`,
+      );
+    next = setTestField(input.fieldId, value, definition, next);
+  }
+  return executeSheetButton(block.effects, definition, next, physicalResults);
+}
+
+/** The field-backed view never creates or maintains a second resource balance. */
+export function getSheetResourceValues(
+  block: Extract<SheetBlock, { type: "resource" }>,
+  definition: PackageDefinition,
+  state: TestState,
+) {
+  if (
+    block.currentFieldId !== undefined ||
+    block.maximumFieldId !== undefined
+  ) {
+    if (!block.currentFieldId || !block.maximumFieldId)
+      throw new Error("Vincule os valores atual e máximo no painel.");
+    const current = evaluateRuleFormula(
+      `field.${block.currentFieldId}`,
+      definition,
+      state,
+    );
+    const maximum = evaluateRuleFormula(
+      `field.${block.maximumFieldId}`,
+      definition,
+      state,
+    );
+    if (maximum < 0)
+      throw new Error("O valor máximo da barra deve ser positivo ou zero.");
+    return { current, maximum };
+  }
+  const maximum = getResourceMaximum(block.resourceId, definition, state);
+  return { current: state.resources[block.resourceId] ?? maximum, maximum };
 }
 
 /** Reuses the existing expression parser, without character or campaign context. */
@@ -471,6 +550,10 @@ export function validatePackage(definition: PackageDefinition): string[] {
       if (effect.type !== "roll") {
         try {
           evaluateRuleFormula(effect.value, definition, state);
+          if (effect.minimum?.trim())
+            evaluateRuleFormula(effect.minimum, definition, state);
+          if (effect.maximum?.trim())
+            evaluateRuleFormula(effect.maximum, definition, state);
         } catch (error) {
           issues.push(`${block.title}: ${errorMessage(error)}`);
         }

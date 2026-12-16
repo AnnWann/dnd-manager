@@ -152,6 +152,7 @@ export type SheetBlock = SheetBlockBase &
     | {
         type: "container";
         layout: "group" | "section" | "carousel" | "tabs";
+        flow?: "grid" | "row";
         children: SheetBlock[];
       }
     | {
@@ -159,17 +160,23 @@ export type SheetBlock = SheetBlockBase &
         text: string;
         textStyle?: "body" | "heading" | "label";
         fieldId?: string;
+        prefix?: string;
+        suffix?: string;
       }
     | {
         type: "resource";
         resourceId: string;
         display: "number" | "bar" | "both" | "summary";
+        /** A visual resource can read existing values without owning another copy. */
+        currentFieldId?: string;
+        maximumFieldId?: string;
       }
     | {
         type: "button";
         variant?: "primary" | "secondary" | "ghost";
         effects: SheetButtonEffect[];
         prompt?: { fieldId: string; label: string; min?: number; max?: number };
+        menu?: { title: string; submitLabel: string; inputs: SheetMenuInput[] };
       }
     | {
         type: "fields";
@@ -198,20 +205,35 @@ export type SheetBlock = SheetBlockBase &
     | { type: "attacks"; items: SheetAttack[] }
     | { type: "resources"; resourceIds: string[]; hideEmpty?: boolean }
   );
-export type SheetButtonEffect =
+export type SheetMenuInput = {
+  id: string;
+  fieldId: string;
+  label: string;
+  type: "number" | "select";
+  min?: number;
+  max?: number;
+  options?: { label: string; value: number }[];
+};
+export type SheetButtonValues = Record<string, number>;
+export type SheetButtonEffect = {
+  when?: { fieldId: string; equals: number };
+  minimum?: string;
+  maximum?: string;
+} & (
   | {
       type: "resource";
       resourceId: string;
-      operation: "add" | "subtract" | "set";
+      operation: "add" | "subtract" | "set" | "atLeast";
       value: string;
     }
   | {
       type: "field";
       fieldId: string;
-      operation: "add" | "subtract" | "set";
+      operation: "add" | "subtract" | "set" | "atLeast";
       value: string;
     }
-  | { type: "roll"; rollId: string };
+  | { type: "roll"; rollId: string }
+);
 export type RuleSheet = {
   version: 1;
   nameFieldId?: string;

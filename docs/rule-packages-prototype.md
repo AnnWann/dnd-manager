@@ -86,6 +86,58 @@ demonstrates the UI and is not an exhaustive content catalog. Collections' actio
 the entity's existing package fields/resources; row formulas and cross-entity transfers
 are not implemented. Existing browser drafts are not overwritten by template changes.
 
+## Montar somente o bloco de vida, a partir de uma página em branco
+
+1. Adicione um **Grupo** e dê o nome `Vida`. Ele só organiza os filhos.
+2. Dentro dele, adicione três **Textos**, nomeando-os `Vida atual`, `Vida máxima`
+   e `Vida temporária`. Em cada texto, clique em **Criar número para este texto**.
+   Defina os valores iniciais no mesmo painel (por exemplo 20, 30 e 0). **Antes do
+   valor** e **Depois do valor** permitem acrescentar rótulos e unidades.
+   Para os três ocuparem a mesma linha, selecione o grupo `Vida`, abra
+   **Organizar componentes em uma linha**, marque apenas esses textos e clique em
+   **Colocar selecionados em linha**. A linha divide a largura igualmente, sem
+   quebrar em telas pequenas; a barra e os botões continuam fora dela. Também é
+   possível adicionar uma **Linha** vazia pela paleta e arrastar os textos para dentro.
+3. Adicione um **Recurso**. Em **Origem do recurso**, escolha **Dois valores da
+   ficha**. Vincule o atual a `Vida atual` e o máximo a `Vida máxima`. Escolha
+   **Barra** em **Mostrar recurso como**. Essa visualização lê os mesmos valores
+   dos textos; não mantém outro saldo de vida.
+4. Adicione dois **Botões**, nomeando-os `Curar` e `Dar dano` antes de configurar
+   seus menus. Marque **Abrir menu antes de executar**. **Adicionar quantidade**
+   cria uma entrada numérica; **Adicionar lista de opções** cria uma seleção
+   editável. Em cura, use opções `Normal` (0) e `Temporária` (1); no dano, cadastre
+   os tipos que seu sistema usa. Os códigos só identificam opções nas regras.
+5. Em **Adicionar ação**, escolha o destino numérico, a operação e a quantidade.
+   **Quando executar** permite condicionar uma ação à opção escolhida.
+   **Usar entrada do menu** liga a quantidade sem precisar digitar sua referência.
+   Limites mínimo e máximo aceitam valores fixos ou fórmulas com outros campos.
+6. Use **Testar no quadro**. O menu só aplica entradas e regras ao confirmar.
+   Cancelar não altera a entidade. O teste é descartável; sair dele restaura os
+   valores iniciais do modelo.
+
+**Largura (%)** e **Altura mínima (px)** ficam visíveis ao selecionar um componente.
+A largura individual encaixa em 12 partes da área do pai (33,33% = 4 partes) e pode
+ser digitada ou ajustada na horizontal pela alça. Uma linha igualitária controla a
+largura dos filhos automaticamente: ajuste a largura da linha inteira ou mude seu
+tipo para **Grupo: grade com larguras individuais** para redimensionar cada filho.
+
+As referências abaixo resultam dos nomes sugeridos, em um pacote novo. Consulte
+**Referência para fórmulas** se seus valores tiverem outros identificadores.
+
+| Botão / condição | Destino | Operação | Quantidade | Limites |
+| --- | --- | --- | --- | --- |
+| Curar / Tipo = Normal | Vida atual | Adicionar | `field.curar_quantidade` | mínimo `0`, máximo `field.vida_maxima` |
+| Curar / Tipo = Temporária | Vida temporária | Manter o maior (sem somar) | `field.curar_quantidade` | mínimo `0` |
+| Dar dano / Sempre, ação 1 | Vida atual | Subtrair | `max(0, field.dar_dano_quantidade - field.vida_temporaria)` | mínimo `0` |
+| Dar dano / Sempre, ação 2 | Vida temporária | Subtrair | `field.dar_dano_quantidade` | mínimo `0` |
+
+A ordem importa: o desconto na vida lê os temporários antes que a segunda ação os
+reduza. Para uma resistência específica, acrescente antes dessas ações uma regra
+condicionada ao tipo de dano, alterando a quantidade para
+`floor(field.dar_dano_quantidade / 2)`. Imunidade pode definir a quantidade como
+`0`; vulnerabilidade pode multiplicá-la por `2`. Essas são regras editáveis do
+pacote, sem comportamento implícito pelos nomes dos campos ou opções.
+
 ## Verification
 
 Run `npm run test:rule-packages` for expression evaluation, success pools, physical

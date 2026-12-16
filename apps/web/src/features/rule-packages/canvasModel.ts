@@ -4,12 +4,21 @@ import {
   type RuleField,
   type RuleRoll,
   type SheetBlock,
+  type SheetMenuInput,
 } from "./model.ts";
-import { flattenSheetBlocks, insertSheetBlock } from "./sheetTree.ts";
+import {
+  flattenSheetBlocks,
+  insertSheetBlock,
+  mapSheetBlocks,
+} from "./sheetTree.ts";
 import { parseRuleSheet } from "./sheetValidation.ts";
 import { addCollectionPreset } from "./collectionPresets.ts";
 
 export const COMPONENTS = {
+  row: {
+    label: "Linha",
+    description: "Componentes lado a lado, com larguras iguais",
+  },
   group: { label: "Grupo", description: "Organiza componentes em uma grade" },
   section: { label: "Seção", description: "Um grupo com título e borda" },
   carousel: {
@@ -43,6 +52,160 @@ export const COMPONENTS = {
 } as const;
 export type ComponentKind = keyof typeof COMPONENTS;
 
+export function wrapChildrenInRow(
+  d: PackageDefinition,
+  parentId: string,
+  childIds: string[],
+) {
+  const parent = flattenSheetBlocks(d.sheet?.blocks ?? []).find(
+    (b) => b.id === parentId,
+  );
+  if (parent?.type !== "container")
+    throw new Error("Selecione o grupo que contém os componentes.");
+  const selected = new Set(childIds);
+  const children = parent.children.filter((b) => selected.has(b.id));
+  if (children.length < 2 || children.length !== selected.size)
+    throw new Error("Escolha pelo menos dois componentes deste grupo.");
+  const row: SheetBlock = {
+    id: newRuleId(),
+    type: "container",
+    layout: "group",
+    flow: "row",
+    title: "Linha",
+    width: "full",
+    children,
+  };
+  const first = children[0].id;
+  const next = {
+    ...d,
+    sheet: {
+      ...d.sheet!,
+      blocks: mapSheetBlocks(d.sheet!.blocks, (b) =>
+        b.id === parentId
+          ? {
+              ...parent,
+              children: parent.children.flatMap((child) =>
+                child.id === first
+                  ? [row]
+                  : selected.has(child.id)
+                    ? []
+                    : [child],
+              ),
+            }
+          : b,
+      ),
+    },
+  };
+  parseRuleSheet(next.sheet);
+  return next;
+}
+
+function newFieldId(d: PackageDefinition, label: string) {
+  let base =
+    label
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 60) || "valor";
+  if (/^[0-9]/.test(base)) base = `valor_${base}`;
+  let id = base,
+    suffix = 2;
+  while (d.fields.some((f) => f.id === id)) id = `${base}_${suffix++}`;
+  return id;
+}
+
+/** A displayed number and its backing value are created together, without an input component. */
+export function bindNewTextValue(
+  definition: PackageDefinition,
+  blockId: string,
+) {
+  const block = flattenSheetBlocks(definition.sheet?.blocks ?? []).find(
+    (b) => b.id === blockId,
+  );
+  if (block?.type !== "text")
+    throw new Error("Selecione um componente de texto.");
+  if (definition.fields.length >= 200)
+    throw new Error("Limite de valores atingido.");
+  const id = newFieldId(definition, block.title);
+  return {
+    ...definition,
+    fields: [
+      ...definition.fields,
+      {
+        id,
+        name: block.title,
+        type: "number" as const,
+        initial: 0,
+        formula: "",
+        section: "Ficha",
+      },
+    ],
+    sheet: {
+      ...definition.sheet!,
+      blocks: mapSheetBlocks(definition.sheet!.blocks, (b) =>
+        b.id === blockId ? { ...block, fieldId: id } : b,
+      ),
+    },
+  };
+}
+
+export function addButtonMenuInput(
+  definition: PackageDefinition,
+  blockId: string,
+  type: SheetMenuInput["type"],
+) {
+  const block = flattenSheetBlocks(definition.sheet?.blocks ?? []).find(
+    (b) => b.id === blockId,
+  );
+  if (block?.type !== "button" || !block.menu)
+    throw new Error("Abra o menu deste botão primeiro.");
+  if (definition.fields.length >= 200 || block.menu.inputs.length >= 10)
+    throw new Error("Limite de campos do menu atingido.");
+  const label = type === "number" ? "Quantidade" : "Tipo";
+  const id = newFieldId(definition, `${block.title} ${label}`);
+  const input: SheetMenuInput = {
+    id: newRuleId(),
+    fieldId: id,
+    label,
+    type,
+    ...(type === "select"
+      ? {
+          options: [
+            { label: "Opção 1", value: 0 },
+            { label: "Opção 2", value: 1 },
+          ],
+        }
+      : { min: 0, max: 100000 }),
+  };
+  return {
+    ...definition,
+    fields: [
+      ...definition.fields,
+      {
+        id,
+        name: `${block.title}: ${label}`,
+        type: "number" as const,
+        initial: type === "number" ? 1 : 0,
+        formula: "",
+        section: "Entradas dos botões",
+      },
+    ],
+    sheet: {
+      ...definition.sheet!,
+      blocks: mapSheetBlocks(definition.sheet!.blocks, (b) =>
+        b.id === blockId
+          ? {
+              ...block,
+              menu: { ...block.menu!, inputs: [...block.menu!.inputs, input] },
+            }
+          : b,
+      ),
+    },
+  };
+}
+
 /** Structural components have no mechanics. Value components create their own data. */
 export function addCanvasComponent(
   definition: PackageDefinition,
@@ -73,6 +236,7 @@ export function addCanvasComponent(
   }
   let block: SheetBlock;
   if (
+    kind === "row" ||
     kind === "group" ||
     kind === "section" ||
     kind === "carousel" ||
@@ -82,7 +246,8 @@ export function addCanvasComponent(
       ...base,
       width: "full",
       type: "container",
-      layout: kind,
+      layout: kind === "row" ? "group" : kind,
+      ...(kind === "row" ? { flow: "row" as const } : {}),
       children: [],
       columns: 2,
     };
@@ -155,15 +320,26 @@ export function componentSources(d: PackageDefinition, block: SheetBlock) {
       if (/fieldId$/i.test(key)) fields.add(value);
       if (/rollId$/i.test(key)) rolls.add(value);
       if (key === "resourceId") resources.add(value);
-      if (key === "value") expressions.push(value);
+      if (["value", "minimum", "maximum"].includes(key))
+        expressions.push(value);
     } else if (Array.isArray(value))
       value.forEach((v) =>
         key === "resourceIds" && typeof v === "string"
           ? resources.add(v)
           : visit(v),
       );
-    else if (value && typeof value === "object")
-      Object.entries(value).forEach(([k, v]) => visit(v, k));
+    else if (value && typeof value === "object") {
+      const node = value as Record<string, unknown>;
+      Object.entries(node).forEach(([k, v]) => {
+        if (
+          node.type === "resource" &&
+          node.currentFieldId !== undefined &&
+          k === "resourceId"
+        )
+          return;
+        visit(v, k);
+      });
+    }
   }
   visit(block);
   const scan = (expression: string) => {
