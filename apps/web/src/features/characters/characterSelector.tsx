@@ -1,3 +1,4 @@
+import { ExportCharacterPdfButton } from "./characterSheet/ExportCharacterPdfButton"
 import { useMemo, useRef, useState } from "react"
 import { Download, Upload } from "lucide-react"
 
@@ -226,6 +227,7 @@ export function CharacterSelector({
               <Download className="h-4 w-4" />
               Exportar JSON
             </Button>
+            <ExportCharacterPdfButton character={selectedCharacter} />
 
             <Button
               size="sm"

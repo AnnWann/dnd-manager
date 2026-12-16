@@ -1,3 +1,5 @@
+import { ExportCharacterPdfButton } from "../../features/characters/characterSheet/ExportCharacterPdfButton"
+import { characterTemplateFromSummary } from "../../api/user-characters"
 import { Download, Upload } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -225,6 +227,7 @@ export function UserCharactersTab() {
               <Download className="h-4 w-4" />
               Exportar JSON
             </Button>
+            <ExportCharacterPdfButton disabled={!selectedCharacterId || working} loadCharacter={async () => characterTemplateFromSummary(await getMyCharacter(selectedCharacterId))} loadSpells={async () => (await getAccessibleHomebrewSpells()).map(record => record.data)} />
             <Button
               size="sm"
               variant="secondary"
