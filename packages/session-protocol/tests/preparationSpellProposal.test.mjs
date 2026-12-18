@@ -73,6 +73,12 @@ const db={
    assert.ok(!state.assets.some(a=>key(a)===key(data)),"Never overwrite existing entries")
    state.assets.push(copy(data));return copy(data)
   },
+  updateMany:async({where,data})=>{
+   if(failSpellWrite&&where.type==="SPELL")throw Error("Write failed")
+   const asset=state.assets.find(a=>key(a)===key(where))
+   if(!asset)return {count:0}
+   Object.assign(asset,copy(data));return {count:1}
+  },
  },
  $transaction:async fn=>{
   const before=copy(state)
@@ -117,6 +123,8 @@ test("MCP discovery exposes spell creation only to integrations with proposal pe
  assert.ok(tool)
  assert.equal(tool.annotations.readOnlyHint,false)
  assert.equal(tool.inputSchema.properties.changes.items.properties.fields.properties.slotLevel.maximum,9)
+ assert.equal(tool.inputSchema.properties.changes.items.properties.spellIndex.type,"string")
+ assert.equal(tool.inputSchema.properties.changes.items.properties.fields.required,undefined,"partial edits do not require resending name, level or school")
  writeEnabled=false
  assert.ok(!(await rpc("tools/list")).result.tools.some(t=>t.name==="submit_spell_proposal"))
  const denied=await rpc("tools/call",{name:"submit_spell_proposal",arguments:{title:"x",description:"",baseRevision:4,changes:[{id:"x",fields:fields()}]}})
@@ -230,4 +238,108 @@ test("the shared JSON importer preserves attack and healing mechanics, defaults 
  assert.deepEqual(minimal.effects,[])
  assert.equal(minimal.targeting.hasAttackRoll,false)
  assert.equal(m.newSpell().homebrew,true)
+})
+
+test("MCP editing keeps the spell index and unchanged mechanics while exposing before and after",async()=>{
+ setup()
+ const asset=state.assets.find(a=>a.sourceId==="existing")
+ asset.data.appearance={icon:"moon",iconColor:"#ffffff"}
+ asset.data.classes=["fighter","wizard"]
+ asset.data.effects=[{id:"retained-effect",custom:true}]
+ const before=copy(asset.data)
+ const response=await rpc("tools/call",{name:"submit_spell_proposal",arguments:{title:"Editar magia",description:"Ajustar texto",baseRevision:4,changes:[{
+  id:"edit",spellIndex:"existing",fields:{description:"Nova descrição",index:"different",homebrew:false,rebalanced:true},
+ }]}})
+ assert.equal(response.result.isError,false)
+ const proposal=state.proposals[0],change=proposal.changes[0]
+ assert.deepEqual(change.beforeSpell,before)
+ assert.deepEqual(change.spell,{...before,description:"Nova descrição"})
+ assert.deepEqual(asset.data,before,"no changes before approval")
+ const reviewed=await m.reviewPreparationProposal("campaign","dm",proposal.id,["edit"])
+ assert.equal(reviewed.publishedEntries[0].entryId,"existing")
+ const saved=(await m.getPreparationCatalogueEntry("campaign","dm","spell","existing")).entry.details
+ assert.deepEqual(saved,{...before,description:"Nova descrição"})
+ assert.equal(state.assets.filter(a=>a.type==="SPELL").length,1,"edit does not create a second spell")
+})
+
+test("nested edits preserve omitted fields and synchronize attack/save previews with the new resolution",async()=>{
+ setup()
+ const before=copy(state.assets.find(a=>a.sourceId==="existing").data)
+ const proposal=await submit([{id:"edit",spellIndex:"existing",fields:{
+  castingTime:{type:"bonusAction"},range:{distance:30},
+  resolution:{roll:{type:"attack"},damage:[{dice:{quantity:2,sides:"d8"},damageType:"cold"}]},
+ }}])
+ const spell=proposal.changes[0].spell
+ assert.deepEqual(spell.castingTime,{value:1,type:"bonusAction",reactionWhen:undefined,special:undefined})
+ assert.deepEqual(spell.range,{...before.range,distance:30})
+ assert.equal(spell.targeting.hasAttackRoll,true)
+ assert.equal(spell.targeting.hasSavingThrow,false)
+ assert.equal(spell.targeting.savingThrowAttribute,undefined)
+ assert.deepEqual(spell.rollMode,["attack"])
+ assert.deepEqual(spell.damageDice,{quantity:2,sides:"d8"})
+ assert.equal(spell.resolution.damage.length,1)
+ assert.equal(spell.resolution.damage[0].damageType,"cold")
+ await m.reviewPreparationProposal("campaign","dm",proposal.id,["edit"])
+ assert.equal(state.assets.find(a=>a.sourceId==="existing").data.range.distance,30)
+})
+
+test("legacy spell edits keep original dice on text patches and migrate the edited index without duplicates",async()=>{
+ setup(false)
+ const legacy=state.legacy[0]
+ delete legacy.resolution
+ legacy.damageDice={quantity:4,sides:"d10"}
+ const before=copy(legacy)
+ const proposal=await submit([{id:"edit",spellIndex:"existing",fields:{name:"Magia renomeada"}}])
+ assert.deepEqual(proposal.changes[0].spell,{...before,name:"Magia renomeada"})
+ await m.reviewPreparationProposal("campaign","dm",proposal.id,["edit"])
+ const spells=(await m.searchPreparationCatalogue("campaign","dm","spell","",0)).entries
+ assert.deepEqual(spells,[{id:"existing",name:"Magia renomeada"}])
+ assert.deepEqual(state.assets.find(a=>a.sourceId==="existing").data.damageDice,{quantity:4,sides:"d10"})
+})
+
+test("creation and editing can share a proposal and be independently approved or rejected",async()=>{
+ setup()
+ const before=copy(state.assets.find(a=>a.sourceId==="existing").data)
+ const proposal=await submit([{id:"edit",spellIndex:"existing",fields:{description:"Changed"}},{id:"create",fields:fields()}])
+ const reviewed=await m.reviewPreparationProposal("campaign","dm",proposal.id,["create"])
+ assert.equal(reviewed.status,"PARTIAL")
+ assert.deepEqual(state.assets.find(a=>a.sourceId==="existing").data,before)
+ assert.equal(state.assets.filter(a=>a.type==="SPELL").length,2)
+ assert.deepEqual(reviewed.publishedEntries.map(e=>e.changeId),["create"])
+})
+
+test("edits reject missing, foreign, duplicate or identity-only targets without submitting a proposal",async()=>{
+ setup()
+ for(const changes of [
+  [{id:"edit",spellIndex:"not-in-this-campaign",fields:{description:"x"}}],
+  [{id:"edit",spellIndex:123,fields:{description:"x"}}],
+  [{id:"edit",spellIndex:"existing",fields:{}}],
+  [{id:"edit",spellIndex:"existing",fields:{index:"changed",homebrew:false}}],
+  [{id:"one",spellIndex:"existing",fields:{name:"One"}},{id:"two",spellIndex:"existing",fields:{name:"Two"}}],
+ ])await assert.rejects(submit(changes),e=>e.code==="INVALID_SPELL_PROPOSAL")
+ assert.equal(state.proposals.length,0)
+})
+
+test("failed or stale spell edits roll back the review and keep the original catalogue",async()=>{
+ setup()
+ const proposal=await submit([{id:"edit",spellIndex:"existing",fields:{description:"Changed"}}])
+ failSpellWrite=true
+ const before=copy(state)
+ await assert.rejects(m.reviewPreparationProposal("campaign","dm",proposal.id,["edit"]),/Write failed/)
+ assert.deepEqual(state,before)
+ failSpellWrite=false;state.revision=5
+ const changed=copy(state)
+ await assert.rejects(m.reviewPreparationProposal("campaign","dm",proposal.id,["edit"]),e=>e.code==="CREATION_REVISION_CONFLICT")
+ assert.deepEqual(state,changed)
+})
+
+test("edits to published official spells retain their ID and become campaign rebalances",async()=>{
+ setup()
+ const existing=state.assets.find(a=>a.sourceId==="existing").data
+ existing.homebrew=false
+ const proposal=await submit([{id:"edit",spellIndex:"existing",fields:{description:"Rebalanceada"}}])
+ assert.equal(proposal.changes[0].spell.index,"existing")
+ assert.equal(proposal.changes[0].spell.homebrew,false)
+ assert.equal(proposal.changes[0].spell.rebalanced,true)
+ assert.equal(proposal.changes[0].beforeSpell.rebalanced,undefined)
 })

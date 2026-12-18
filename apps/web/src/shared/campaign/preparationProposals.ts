@@ -3,7 +3,7 @@ import type {Spell} from "../../models/magic/spells/Spell.js"
 import {parsePreparationInput,type PreparationInput} from "./preparation.js"
 export type ProposedChange={id:string;entryId?:string;baseRevision?:number;before?:PreparationInput;input:PreparationInput}
 export type CreatureProposalChange={id:string;creature:CompendiumCreature;beforeCreature?:CompendiumCreature;baseRevision:number}
-export type SpellProposalChange={id:string;spell:Spell;baseRevision:number}
+export type SpellProposalChange={id:string;spell:Spell;beforeSpell?:Spell;baseRevision:number}
 export type PreparationProposal={id:string;title:string;description:string;agentName:string;status:"PENDING"|"APPROVED"|"PARTIAL"|"REJECTED";changes:(ProposedChange|CreatureProposalChange|SpellProposalChange)[];approvedChangeIds:string[];publishedEntries:{changeId:string;entryId:string;revision:number}[];createdAt:string;reviewedAt?:string|null}
 export function parseProposalChanges(raw:unknown):ProposedChange[]|null{
  if(!Array.isArray(raw)||raw.length<1||raw.length>30)return null
