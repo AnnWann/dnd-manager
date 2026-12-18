@@ -9,14 +9,18 @@
 
 Os escopos são `preparation:read` e `preparation:propose`. O segundo permite enviar propostas à fila de revisão. A publicação continua dependendo da aprovação do mestre.
 
-## Criar magias homebrew pela IA
+## Criar e editar magias pela IA
 
-A integração com escrita habilitada oferece `submit_spell_proposal`. A ferramenta cria magias novas no compêndio da campanha, usando o mesmo importador JSON do editor de magias. Não é necessário criar a magia manualmente antes.
+A integração com escrita habilitada oferece `submit_spell_proposal`. A ferramenta cria magias novas ou propõe edições às magias publicadas no compêndio da campanha, usando o mesmo importador JSON do editor de magias. Não é necessário criar a magia manualmente antes.
 
 1. Consulte `search_campaign_catalogue` com `kind: "spell"` para obter a revisão atual.
 2. Envie `submit_spell_proposal` com `title`, `description`, `baseRevision` e `changes`. Cada alteração tem um `id` único na proposta e `fields` com os dados da magia. `name`, `slotLevel` (0–9) e `school` são obrigatórios. O schema da ferramenta descreve conjuração, alcance e área em metros, duração, componentes, classes e mecânicas opcionais de ataque, resistência, dano/cura e escalonamento. O servidor gera `index` e `homebrew`; campos recebidos não podem sobrescrever outra magia.
 3. Na Central do Mestre, abra **Propostas de agentes · revisão e publicação**, confira as magias e publique as selecionadas. A proposta pendente ainda não adiciona magias ao compêndio ou às fichas.
 4. Consulte `list_my_proposals` para obter os índices publicados em `publishedEntries[].entryId`. Use esses índices para consultar o compêndio ou atribuir as magias às fichas pelos fluxos existentes.
+
+Para **editar**, consulte primeiro `get_campaign_catalogue_entry` com `kind: "spell"` e o índice existente. Em cada alteração, informe `spellIndex` com esse índice e `fields` somente com os campos alterados, por exemplo `{ "id": "ajustar-dano", "spellIndex": "indice-existente", "fields": { "description": "Novo texto" } }`. Objetos aninhados preservam campos omitidos; arrays são substituídos integralmente. Sem `spellIndex`, a alteração continua sendo uma criação e exige `name`, `slotLevel` e `school`.
+
+A revisão mostra **Antes** e **Proposto**. Aprovar uma edição atualiza a mesma magia, preservando o índice e as referências das fichas; magias oficiais já publicadas passam a ser rebalanceamentos da campanha. Magias fora do compêndio publicado, índices de outra campanha e duas edições à mesma magia na mesma proposta são rejeitados. Criações e edições podem ser combinadas na mesma proposta e aprovadas individualmente.
 
 Se a revisão do compêndio mudar antes da aprovação, envie uma proposta com a revisão atual. Rejeitar uma proposta não cria nenhuma magia. A publicação preserva as magias já existentes, inclusive campanhas que ainda usam as aprovações homebrew antigas.
 
