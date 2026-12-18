@@ -1,4 +1,6 @@
 import {submitCreatureProposal,uploadCreatureImage} from "../../../server/preparationCreatureProposals.js"
+import {submitSpellProposal} from "../../../server/preparationSpellProposals.js"
+import {spellProposalTool} from "../../../server/preparationSpellTool.js"
 import {preparationOAuthEndpoints,preparationScopes} from "../../../server/preparationOAuth.js"
 import {searchPreparationCatalogue,getPreparationCatalogueEntry} from "../../../server/preparationCatalogue.js"
 import {listRuns,getRun} from "../../../server/preparationRuns.js"
@@ -24,6 +26,7 @@ const readTools=[
 {name:"preparation_history",description:"Read version history for one preparation record.",inputSchema:schema({id:string},["id"])}]
 const uploadTool="upload_campaign_creature_image"
 const writeTools=[
+spellProposalTool,
 {name:"submit_creature_proposal",description:"Propose new or updated creatures for master approval. Get baseRevision from the published catalogue. Omit creatureId to create. Fields is a creature sheet or a patch; use an empty object and imageUrl to update only the portrait. Existing IDs and character control are preserved.",inputSchema:schema({title:string,description:string,baseRevision:{type:"integer",minimum:0},changes:{type:"array",minItems:1,maxItems:30,items:schema({id:string,creatureId:string,fields:{type:"object",additionalProperties:true},imageUrl:{type:"string",format:"uri"}},["id","fields"])}},["title","description","baseRevision","changes"])},
 {name:uploadTool,description:"Upload a PNG, JPEG or WebP image (up to 2 MiB) from base64 bytes or a signed raw file download URL from the Drive connector (sourceUrl, up to 10 MiB) to the public media store. Provide exactly one source. Returns the permanent URL for a creature proposal. Only upload images meant for the public media store.",inputSchema:schema({filename:string,base64:string,sourceUrl:string},["filename"])},
 {name:"submit_preparation_proposal",description:"Submit up to 30 proposed creates or updates for master approval. No records are published. Updates require the current entryId and baseRevision; references must already exist in the campaign.",inputSchema:schema({title:string,description:string,changes:{type:"array",minItems:1,maxItems:30,items:schema({id:string,entryId:string,baseRevision:{type:"integer",minimum:1},input:inputSchema},["id","input"])}},["title","description","changes"])}]
@@ -73,6 +76,10 @@ export async function POST(request:Request,context?:Context){
    if(name==="submit_creature_proposal"){
     const proposal=await submitCreatureProposal(campaignId,userId,agent,args.title,args.description,args.baseRevision,args.changes)
     return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status}))
+   }
+   if(name==="submit_spell_proposal"){
+    const proposal=await submitSpellProposal(campaignId,userId,agent,args.title,args.description,args.baseRevision,args.changes)
+    return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status,publication:"requires_master_approval"}))
    }
    if(name==="submit_preparation_proposal"){const proposal=await submitPreparationProposal(campaignId,userId,agent,args.title,args.description,args.changes);return rpc(id,content({id:proposal.id,title:proposal.title,status:proposal.status}))}
    return fail(id,-32602,"Tool unavailable")
