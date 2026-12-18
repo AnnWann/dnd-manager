@@ -1,10 +1,10 @@
-import type { Spell, SpellDamageComponent, SpellNumericScaling, SpellResolution } from "./Spell"
-import type { MagicCircleLevel } from "./spellDefinitions"
-import type { DieSides } from "../../dice/Die"
-import type { Attribute } from "../../sheet/Attribute"
-import type { ClassName } from "../../sheet/Class"
-import { SPELL_CLASS_OPTIONS } from "../../../contexts/consts"
-import { DAMAGE_TYPE_OPTIONS } from "../../combat/Damage"
+import type { Spell, SpellDamageComponent, SpellNumericScaling, SpellResolution } from "./Spell.js"
+import type { MagicCircleLevel } from "./spellDefinitions.js"
+import type { DieSides } from "../../dice/Die.js"
+import type { Attribute } from "../../sheet/Attribute.js"
+import type { ClassName } from "../../sheet/Class.js"
+import { SPELL_CLASS_OPTIONS } from "../../../contexts/consts.js"
+import { DAMAGE_TYPE_OPTIONS } from "../../combat/Damage.js"
 
 export function newSpell(): Spell {
   return {
