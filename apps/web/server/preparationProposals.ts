@@ -3,7 +3,8 @@ import {ApiError} from "./api.js"
 import {requirePreparationAccess,savePreparationInTransaction,validatePreparationCreatureLinks} from "./preparation.js"
 import {parsePreparationInput,preparationTargets} from "../src/shared/campaign/preparation.js"
 import {publishCreatureChanges} from "./preparationCreatureProposals.js"
-import {parseProposalChanges,type CreatureProposalChange,type ProposedChange} from "../src/shared/campaign/preparationProposals.js"
+import {publishSpellChanges} from "./preparationSpellProposals.js"
+import {parseProposalChanges,type CreatureProposalChange,type SpellProposalChange,type ProposedChange} from "../src/shared/campaign/preparationProposals.js"
 export async function listPreparationProposals(campaignId:string,userId:string,agentId?:string){
  await requirePreparationAccess(campaignId,userId)
  return prisma.campaignPreparationProposal.findMany({where:{campaignId,...(agentId?{agentId}:{})},orderBy:{createdAt:"desc"},take:100})
@@ -38,8 +39,11 @@ export async function reviewPreparationProposal(campaignId:string,userId:string,
   const creatureChanges=Array.isArray(proposal.changes)&&proposal.changes.length>0
     &&proposal.changes.every(change=>change&&typeof change==="object"&&"creature" in change)
     ?proposal.changes as unknown as CreatureProposalChange[]:undefined
-  const changes=creatureChanges?[]:parseProposalChanges(proposal.changes)
-  const total=creatureChanges??changes
+  const spellChanges=Array.isArray(proposal.changes)&&proposal.changes.length>0
+    &&proposal.changes.every(change=>change&&typeof change==="object"&&"spell" in change)
+    ?proposal.changes as unknown as SpellProposalChange[]:undefined
+  const changes=creatureChanges||spellChanges?[]:parseProposalChanges(proposal.changes)
+  const total=creatureChanges??spellChanges??changes
   if(!changes||!total||approved.some(x=>!total.some(c=>c.id===x)))throw new ApiError(400,"INVALID_REVIEW","Alterações inválidas.")
   const accepted=changes.filter(c=>approved.includes(c.id))
   const linked=accepted.filter(change=>change.input.data.creatureId)
@@ -57,6 +61,11 @@ export async function reviewPreparationProposal(campaignId:string,userId:string,
   const claimed=await tx.campaignPreparationProposal.updateMany({where:{id,campaignId,status:"PENDING"},data:{status,reviewedAt:new Date(),reviewedById:userId,approvedChangeIds:approved}})
   if(!claimed.count)throw new ApiError(409,"PROPOSAL_CLOSED","Proposta já revisada.")
   const selectedCreatures=creatureChanges?.filter(change=>approved.includes(change.id))
+  const selectedSpells=spellChanges?.filter(change=>approved.includes(change.id))
+  if(selectedSpells?.length){
+   const publishedEntries=await publishSpellChanges(tx,campaignId,userId,selectedSpells)
+   return tx.campaignPreparationProposal.update({where:{id},data:{publishedEntries}})
+  }
   if(selectedCreatures?.length){
    const publishedEntries=await publishCreatureChanges(tx,campaignId,userId,selectedCreatures)
    return tx.campaignPreparationProposal.update({where:{id},data:{publishedEntries}})
