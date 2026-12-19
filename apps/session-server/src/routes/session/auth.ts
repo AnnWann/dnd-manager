@@ -14,6 +14,7 @@ export interface SessionConnectionClaims {
   ownedCharacterIds?: string[];
   canReadAnyCharacter?: boolean;
   canWriteAnyCharacter?: boolean;
+  purpose?: "mcp-read";
 }
 
 export interface SessionServerEnv {
@@ -59,7 +60,8 @@ export async function authenticateSessionConnection(
     };
   }
 
-  const token = new URL(request.url).searchParams.get("token")?.trim();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
+    || new URL(request.url).searchParams.get("token")?.trim();
   if (!token) {
     return {
       ok: false,
@@ -89,6 +91,7 @@ export async function authenticateSessionConnection(
       ownedCharacterIds: claims.ownedCharacterIds,
       canReadAnyCharacter: claims.canReadAnyCharacter,
       canWriteAnyCharacter: claims.canWriteAnyCharacter,
+      purpose: claims.purpose,
     },
   };
 }

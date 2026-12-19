@@ -1,0 +1,9 @@
+const id = {type: "string", minLength: 1, maxLength: 256}
+const schema = (properties: Record<string, unknown> = {}) => ({type: "object", properties, additionalProperties: false})
+export const sessionReadTools = [
+  {name: "get_character_sheet", description: "Read the live character sheet from the Session Server, including biography, attributes, abilities, spells, equipment, inventory and current resources. Omit characterId to list session characters and obtain their IDs. includeInactive includes removed session characters. Returns initialization flags, per-domain revisions and readAt; never substitutes a stale database sheet. Master access only.", inputSchema: schema({characterId: id, includeInactive: {type: "boolean"}})},
+  {name: "get_party_inventory", description: "Read all live shared and master-only inventories, depots, items, currency and supplies from the Session Server. Includes authoritative supply consumption. Does not initialize, reconcile or change any inventory. Master access only.", inputSchema: schema()},
+  {name: "get_initiative", description: "Read live combat order, active participant, round, HP, conditions and hidden participants from the Session Server. Includes session pause state and character HP/condition projections. Does not advance combat or run timers. Master access only.", inputSchema: schema()},
+  {name: "get_missions", description: "Read live campaign missions, objectives, progress, notes and status from the Session Server. Does not create or update missions. Master access only.", inputSchema: schema()},
+  {name: "get_companions", description: "Read live familiar, mount and companion sheets, equipment, abilities, spell resources, HP and conditions from the Session Server. Includes master-only companions. Optional creatureId filters to one existing companion. Uninitialized resources are marked explicitly rather than assumed full. Master access only.", inputSchema: schema({creatureId: id})},
+]
