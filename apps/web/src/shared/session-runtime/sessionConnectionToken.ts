@@ -16,6 +16,8 @@ export type SessionConnectionTokenClaims = {
   canReadAnyCharacter?: boolean
   /** Allows this connection to mutate authoritative state for any session character. */
   canWriteAnyCharacter?: boolean
+  /** Server-to-server credential restricted to the read-only campaign endpoint. */
+  purpose?: "mcp-read"
 }
 
 const TOKEN_VERSION = 1
@@ -168,6 +170,8 @@ function isValidClaims(
   if (value.canReadAnyCharacter !== undefined && typeof value.canReadAnyCharacter !== "boolean") return false
   if (value.canWriteAnyCharacter !== undefined && typeof value.canWriteAnyCharacter !== "boolean") return false
   if (value.canWriteAnyCharacter === true && value.canReadAnyCharacter !== true) return false
+  if (value.purpose !== undefined && value.purpose !== "mcp-read") return false
+  if (value.purpose === "mcp-read" && (value.role !== "MASTER" || value.canWriteAnyCharacter === true)) return false
 
   const issuedAt = value.issuedAt
   const expiresAt = value.expiresAt

@@ -9,6 +9,30 @@
 
 Os escopos são `preparation:read` e `preparation:propose`. O segundo permite enviar propostas à fila de revisão. A publicação continua dependendo da aprovação do mestre.
 
+## Consultar o estado atual da campanha
+
+A integração oferece cinco consultas somente de leitura, inclusive para conexões com escrita desabilitada. Cada chamada verifica novamente o acesso do proprietário/mestre à campanha e consulta diretamente o Session Server.
+
+| Ferramenta | Parâmetros | Resultado |
+| --- | --- | --- |
+| `get_character_sheet` | `characterId` opcional; `includeInactive` opcional | Sem ID, lista os personagens da sessão e seus IDs. Com ID, retorna a ficha completa, história/perfil, atributos, habilidades, magias, equipamentos, inventário e recursos, projetando PV, condições e alterações atuais dos domínios da sessão. |
+| `get_party_inventory` | Nenhum | Inventários/depósitos compartilhados e exclusivos do mestre, itens, moedas, suprimentos, itens no chão e decisões de loot pendentes. Inclui o consumo de suprimentos calculado sem persistir reconciliações. |
+| `get_initiative` | Nenhum | Ordem, participante ativo, rodada, PV, condições, participantes ocultos e pausa da sessão. Os personagens vinculados recebem a projeção dos PV e condições atuais. |
+| `get_missions` | Nenhum | Missões, objetivos, progresso, notas e status atuais. |
+| `get_companions` | `creatureId` opcional | Familiares, montarias e acompanhantes atribuídos, suas fichas, equipamentos, habilidades, PV, condições, contadores e recursos de magia. Inclui acompanhantes exclusivos do mestre e entradas correspondentes da iniciativa. |
+
+As respostas incluem `source: "session-server"`, `sessionId`, `readAt`, indicadores `initialized` e as revisões dos estados consultados. Uma sessão ainda não inicializada retorna esse fato explicitamente. Acompanhantes sem recursos persistidos retornam `runtime: null`, sem supor PV ou cargas cheios. Magias referenciadas são resolvidas com as definições oficiais ou com o rebalanceamento/homebrew da configuração atual da sessão; referências não resolvidas são listadas em `unresolvedSpellIndexes`.
+
+As leituras não inicializam a sessão, não abrem WebSockets, não avançam combate, não executam temporizadores e não alteram inventário, recursos, condições ou missões. Uma única leitura de armazenamento por consulta obtém os domínios necessários. A credencial entre o site e o Worker dura até 60 segundos e é restrita à finalidade `mcp-read`; ela não pode abrir uma conexão normal nem publicar rolagens.
+
+### Disponibilização
+
+1. Publique primeiro o **Session Server** atualizado. O endpoint `/health` passa a anunciar a capacidade `campaign.mcp.read`.
+2. Publique o **site/API Vercel** atualizado. São reutilizados `SESSION_SERVER_URL` (ou `VITE_SESSION_SERVER_URL`) e `SESSION_CONNECTION_SECRET`, já usados pela conexão existente. Não há novas permissões OAuth nem migração de banco.
+3. Atualize a lista de ferramentas da integração no ChatGPT, ou reconecte a integração se a lista estiver em cache.
+
+Se o Worker ainda não tiver o endpoint de consulta, a ferramenta retorna `SESSION_READ_UPGRADE_REQUIRED`. Configuração ausente ou falha de conexão também gera erro explícito; nenhuma ficha histórica do banco é usada silenciosamente como se fosse o estado atual da sessão.
+
 ## Criar e editar magias pela IA
 
 A integração com escrita habilitada oferece `submit_spell_proposal`. A ferramenta cria magias novas ou propõe edições às magias publicadas no compêndio da campanha, usando o mesmo importador JSON do editor de magias. Não é necessário criar a magia manualmente antes.
