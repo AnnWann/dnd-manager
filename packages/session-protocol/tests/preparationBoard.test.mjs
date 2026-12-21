@@ -8,6 +8,7 @@ const { outputFiles } = await build({
   stdin: {resolveDir:root, contents:`
     export * from "./apps/web/src/shared/campaign/preparationRuns"
     export * from "./apps/web/src/views/user/preparationGraph"
+    export * from "./apps/web/src/views/user/campaignCommunities"
     export {createRun,updateRun} from "./apps/web/server/preparationRuns"
     export {createRelatedPreparation} from "./apps/web/server/preparation"
   `}, bundle:true, platform:"node", format:"esm", write:false,
@@ -109,4 +110,29 @@ test("library overview includes isolated and connected entries beyond the old bo
   assert.deepEqual(nodes.find(n=>n.id==="2"),saved)
   assert.deepEqual(new Set(nodes.map(n=>n.id)),new Set(ids))
   assert.equal(new Set(nodes.map(n=>n.x+","+n.y)).size,508)
+})
+
+test("overview groups by actual relationships, accounts for every external edge and includes isolated records",()=>{
+  const ids=["a","b","c","x","y","z","solo"]
+  const edges=[["a","b"],["b","c"],["c","a"],["x","y"],["y","z"],["z","x"],["c","x"]]
+    .map(([from,to],i)=>({from,to,label:"vínculo",notes:"",relationIndex:i===6?undefined:0}))
+  const {groups,owner,links}=model.campaignCommunities(ids,edges)
+  assert.deepEqual(groups.map(g=>g.members.length).sort(),[1,3,3])
+  assert.deepEqual(groups.find(g=>g.isolated).members,["solo"])
+  assert.equal(owner.size,ids.length)
+  assert.equal(links.length,1)
+  assert.equal(links[0].weight,1)
+  for(const width of [320,1100]){
+    const {points,height}=model.mapPositions(groups.map(g=>g.id),links,width,190)
+    for(const p of points.values())assert.ok(p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height)
+  }
+})
+
+test("authored title groups do not add fictional relations to the map",()=>{
+  const ids=["a","b","c","solo"]
+  const titles=new Map([["a","Mirabar · Mina"],["b","Mirabar · Forja"],["c","Mirabar · Portão"]])
+  const modelWithTitles=model.campaignCommunities(ids,[],titles)
+  assert.equal(modelWithTitles.groups.find(g=>g.title==="Mirabar").members.length,3)
+  assert.deepEqual(modelWithTitles.links,[])
+  assert.deepEqual(modelWithTitles.groups.find(g=>g.isolated).members,["solo"])
 })
