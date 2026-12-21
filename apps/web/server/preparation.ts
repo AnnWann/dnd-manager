@@ -25,6 +25,25 @@ export async function savePreparation(campaignId:string,userId:string,raw:unknow
  }
  return prisma.$transaction(tx=>savePreparationInTransaction(tx,campaignId,userId,input,id,revision))
 }
+export async function createRelatedPreparation(campaignId:string,userId:string,body:Record<string,unknown>){
+ await requirePreparationAccess(campaignId,userId)
+ const {sourceId,revision,label,title,kind}=body
+ if(typeof sourceId!=="string"||typeof revision!=="number"||typeof label!=="string"||!label.trim()||label.length>120)
+   throw new ApiError(400,"INVALID_RELATION","Informe o registro e a relação.")
+ const input=parsePreparationInput({kind,title,body:"",archived:false,data:{tags:[],links:[]}})
+ if(!input)throw new ApiError(400,"INVALID_PREPARATION","Registro inválido.")
+ return prisma.$transaction(async tx=>{
+   const previous=await tx.campaignPreparationEntry.findFirst({where:{campaignId,id:sourceId,archived:false,revision}})
+   const source=previous&&parsePreparationInput(previous)
+   if(!source)throw new ApiError(409,"REVISION_CONFLICT","Atualize o registro de origem antes de continuar.")
+   const relations=source.data.relations??[]
+   if(relations.length>=100)throw new ApiError(400,"RELATION_LIMIT","Limite de relações atingido.")
+   const entry=await savePreparationInTransaction(tx,campaignId,userId,input)
+   source.data.relations=[...relations,{targetId:entry.id,label:label.trim(),notes:""}]
+   const updated=await savePreparationInTransaction(tx,campaignId,userId,source,sourceId,revision)
+   return {entry,source:updated}
+ })
+}
 function locationParent(data:Prisma.JsonValue):string|undefined{
  return data&&typeof data==="object"&&!Array.isArray(data)&&typeof data.parentLocationId==="string"?data.parentLocationId:undefined
 }

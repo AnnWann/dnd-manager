@@ -1,6 +1,6 @@
 import { requireSession } from "../../../server/session.js"
 import { ApiError,handleApiError,jsonResponse,readJsonObject } from "../../../server/api.js"
-import { listPreparation,savePreparation,setPreparationArchived,preparationHistory,rollPreparationTable } from "../../../server/preparation.js"
+import { listPreparation,savePreparation,createRelatedPreparation,setPreparationArchived,preparationHistory,rollPreparationTable } from "../../../server/preparation.js"
 import { publicTableRollDestination, publishPreparationTableRoll } from "../../../server/preparationPublicRoll.js"
 type Context={params?:Promise<{campaignId?:string}>}
 async function contextFor(request:Request,context?:Context){
@@ -15,6 +15,7 @@ export async function POST(request:Request,context?:Context){
  try {
    const {campaignId,userId,userName}=await contextFor(request,context)
    const body=await readJsonObject(request)
+   if(body.action==="createRelated")return jsonResponse(await createRelatedPreparation(campaignId,userId,body),201)
    if(body.action==="rollTable"){
      if(typeof body.id!=="string")throw new ApiError(400,"ID_REQUIRED","Informe a tabela.")
      if(body.visibility!==undefined && body.visibility!=="public" && body.visibility!=="private")throw new ApiError(400,"INVALID_VISIBILITY","Visibilidade inválida.")

@@ -17,8 +17,13 @@ export async function getRun(campaignId:string,userId:string,id:string){
  if(!run)throw new ApiError(404,"RUN_NOT_FOUND","Condução não encontrada.")
  return run
 }
-export async function createRun(campaignId:string,userId:string,planId:string){
+export async function createRun(campaignId:string,userId:string,planId:string|null){
  await requirePreparationAccess(campaignId,userId)
+ if(planId===null){
+   const snapshot:RunSnapshot={title:"Sessão dinâmica",plan:{summary:"",blocks:[]}}
+   const progress:RunProgress={statuses:{},events:[],summary:"",board:[]}
+   return prisma.campaignPreparationRun.create({data:{campaignId,planId:null,planRevision:0,snapshot,progress,createdById:userId,updatedById:userId}})
+ }
  const entry=await prisma.campaignPreparationEntry.findFirst({where:{campaignId,id:planId,kind:"session",archived:false}})
  const input=entry&&parsePreparationInput(entry)
  if(!entry||!input?.data.sessionPlan)throw new ApiError(400,"PLAN_REQUIRED","Roteiro indisponível.")
@@ -131,6 +136,10 @@ export async function updateRun(campaignId:string,userId:string,id:string,revisi
  if(!operation)throw new ApiError(400,"INVALID_OPERATION","Operação inválida.")
  let next:RunProgress
  try{next=applyRunOperation(snapshot,progress,operation,userId,new Date().toISOString(),randomUUID())}catch(e){throw new ApiError(400,"INVALID_PROGRESS",e instanceof Error?e.message:"Progresso inválido.")}
+ if(operation.type==="placeNode"&&!progress.board?.some(node=>node.id===operation.node.id)){
+   const entry=await prisma.campaignPreparationEntry.findFirst({where:{campaignId,id:operation.node.id,archived:false},select:{id:true}})
+   if(!entry)throw new ApiError(404,"ENTRY_NOT_FOUND","Registro indisponível.")
+ }
  const finished=operation.type==="finish"
  return prisma.$transaction(async tx=>{
   const claimed=await tx.campaignPreparationRun.updateMany({where:{campaignId,id,revision,status:"ACTIVE"},data:{progress:next,revision:{increment:1},updatedById:userId,...(finished?{status:"FINISHED",finishedAt:new Date()}:{})}})

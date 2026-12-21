@@ -1,3 +1,6 @@
+import { PreparationBoard } from "./PreparationBoard"
+import { PreparationNpcSheet } from "./PreparationNpcSheet"
+import { SessionPlanRead } from "./PreparationSessionPlan"
 import { useInitiativeSession } from "../../hooks/useInitiativeSession"
 import { advanceInitiativeTurn, initiativeEntryDisplayName, startInitiativeCombat } from "../../models/initiative/Initiative"
 import { CampaignClock } from "../../features/session/CampaignClock"
@@ -32,6 +35,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
  const preparationPath=(location.pathname.startsWith("/session/")?"/session/":"/user/campaigns/")+encodeURIComponent(campaignId)+"/preparation"
  const sessionBase="/session/"+encodeURIComponent(campaignId)
  const base="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
+ const [showBoard,setShowBoard]=useState<boolean>()
  const [run,setRun]=useState<PreparationRun>()
  const [entries,setEntries]=useState<PreparationEntry[]>([])
  const [notes,setNotes]=useState<Record<string,string>>({})
@@ -169,6 +173,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
     <p className="mt-1 text-sm text-textMuted">{closed?"Condução encerrada":"Escudo do Mestre"}</p>
    </div>
    <div className="flex flex-wrap gap-2">
+    {run&&<button type="button" className={control} aria-pressed={showBoard??!run.planId} onClick={()=>setShowBoard(!(showBoard??!run.planId))}>{(showBoard??!run.planId)?"Recolher quadro":"Abrir quadro de nós"}</button>}
     {run&&<a href="#preparation-run-tools" className={control+" border-accentBorder bg-accentBg text-accent"} onClick={()=>setTool("initiative")}><Swords size={16}/> Abrir iniciativa</a>}
     <Link to={preparationPath+"?view=library"} className={control}><BookOpen size={16}/> Biblioteca</Link>
     <button type="button" disabled={busy} className={control} onClick={()=>{if(!run||summary===run.progress.summary||window.confirm("Descartar resumo não salvo?"))void reload()}}><RefreshCw size={16}/> Atualizar</button>
@@ -178,8 +183,16 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
   {error&&<p role="alert" className="rounded-xl border border-border bg-bg-subtle p-3 text-sm text-danger">{error}</p>}
   {!run&&busy&&<p role="status" className="text-sm text-textMuted">Carregando condução…</p>}
   {run&&<>
-   <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(155px,210px)_minmax(0,1fr)] lg:grid-cols-[minmax(155px,1fr)_minmax(0,3fr)_minmax(225px,1.45fr)]">
-    <aside className={panel+" grid gap-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"} aria-label="Navegação da sessão">
+   {(showBoard??!run.planId)&&<PreparationBoard campaignId={campaignId} entries={entries} nodes={run.progress.board??[]}
+     onEntries={updates=>setEntries(old=>[...updates,...old.filter(e=>!updates.some(u=>u.id===e.id))])}
+     onOpen={openRecord} disabled={busy} readOnly={closed} onOperation={operate}
+     renderActions={entry=><>
+       {entry.kind==="npc"&&entry.data.creatureId&&<button className={control} onClick={()=>openRecord(entry.id)}>Consultar ficha</button>}
+       {entry.data.table&&!closed&&!worldTableIds.includes(entry.id)&&<button className={control} disabled={busy} onClick={()=>void rollTable(entry.id)}>Rolar no diário</button>}
+       {entry.data.encounter&&!closed&&<EncounterRead campaignId={campaignId} entry={entry} newTab/>}
+     </>}/>}
+   <div className={!run.planId&&!activeMap?"grid gap-4":"grid min-w-0 items-start gap-4 md:grid-cols-[minmax(155px,210px)_minmax(0,1fr)] lg:grid-cols-[minmax(155px,1fr)_minmax(0,3fr)_minmax(225px,1.45fr)]"}>
+    <aside hidden={!run.planId&&!activeMap} className={panel+" grid gap-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"} aria-label="Navegação da sessão">
      {shownScenes.length>0&&<nav className="grid gap-3" aria-label="Cenas do roteiro">
       <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold text-textH"><ScrollText size={17} className="text-accent"/> Roteiro</h2><span className="text-xs text-textMuted">{done}/{shownScenes.length} tratados</span></div>
       <div className="grid gap-2">
@@ -194,7 +207,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
      <div ref={setRoomNavigation} hidden={!activeMap}/>
     </aside>
 
-    <section className={panel+" order-first grid content-start gap-4 md:order-none"} aria-label="Cena em jogo">
+    <section hidden={!run.planId&&!activeMap} className={panel+" order-first grid content-start gap-4 md:order-none"} aria-label="Cena em jogo">
      {chosen&&(!exploring||!activeMap)&&<section aria-labelledby="current-scene" className="grid gap-3 rounded-xl border border-border bg-bg-subtle p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
        <p className="flex items-center gap-2 text-sm font-medium text-accent"><MapPin size={15}/> {closed?"Cena consultada":"Cena em foco"}</p>
@@ -286,7 +299,7 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
     </aside>
    </div>
    <dialog ref={dialog} onClose={()=>setLookup(undefined)} onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close()}}
-     aria-labelledby="preparation-reference-title" className="m-auto max-h-[85vh] w-[min(92vw,700px)] overflow-auto rounded-2xl border border-border bg-bg p-0 text-text backdrop:bg-black/70">
+     aria-labelledby="preparation-reference-title" className="my-auto ml-auto mr-0 max-h-[95dvh] w-[min(96vw,700px)] overflow-auto rounded-2xl border border-border bg-bg p-0 text-text backdrop:bg-black/70">
      {error&&<p role="alert" className="px-5 pt-4 text-sm text-danger">{error}</p>}
      {preview&&<section className="grid gap-4 p-5 sm:p-6">
        <header className="flex items-start justify-between gap-3">
@@ -295,7 +308,12 @@ function RunWorkspace({campaignId,runId}:{campaignId:string;runId:string}){
            <button type="button" className={control} aria-label={pins.includes(preview.id)?"Desafixar registro":"Fixar registro no escudo"} aria-pressed={pins.includes(preview.id)} onClick={()=>togglePin(preview.id)}><Pin size={16}/></button>
            <button type="button" className={control} aria-label="Fechar referência" onClick={()=>dialog.current?.close()}><X size={16}/></button>
          </div>
-       </header><WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&dungeonView(preview)} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}window.dispatchEvent(new CustomEvent("preparation-calendar-updated",{detail:campaignId}))}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
+       </header>
+       {preview.data.creatureId&&<PreparationNpcSheet campaignId={campaignId} creatureId={preview.data.creatureId} inline/>}
+       {preview.data.sessionPlan&&<SessionPlanRead entry={preview} entries={entries} campaignId={campaignId} onNavigate={openRecord}/>}
+       {preview.data.tags.length>0&&<p className="text-xs text-textMuted">{preview.data.tags.join(" · ")}</p>}
+       {preview.data.links.map(id=>{const target=liveEntries.find(e=>e.id===id);return target&&recordButton(target)})}
+       <WorldFieldsRead entry={preview} entries={entries} onNavigate={openRecord}/><MarkdownText text={preview.body}/>{preview.data.dungeon&&dungeonView(preview)} {preview.data.calendar&&<CalendarRead entry={preview} entries={entries} onNavigate={openRecord} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"calendarProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Tempo registrado. Atualize a enciclopédia.")}window.dispatchEvent(new CustomEvent("preparation-calendar-updated",{detail:campaignId}))}}}/>}{preview.data.plot&&<PlotRead entry={preview} entries={entries} disabled={disabled} onProgress={closed?undefined:async change=>{if(await operate({type:"plotProgress",entryId:preview.id,entryRevision:preview.revision,...change,...(chosen?{blockId:chosen.id}:{})})){try{const r=await apiClient.get<{entries:PreparationEntry[]}>(base);setEntries(r.data.entries)}catch{setError("Progresso registrado. Atualize a enciclopédia.")}}}}/>}{!closed&&preview.data.encounter&&<>
       <EncounterRead campaignId={campaignId} entry={preview} newTab/>
       <p className="text-xs text-textMuted">Para lançar no mapa e na iniciativa juntos, abra Compêndio → Encontros preparados na extensão Owlbear da sala vinculada.</p>
      </>}{preview.data.table&&<section className="grid gap-2" aria-label="Resultados possíveis">
