@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Outlet, useLocation, useParams } from "react-router-dom"
 
-import { getCreationSnapshot } from "../../api/creation"
+import { getCreationRevision, getCreationSnapshot } from "../../api/creation"
 import { authClient } from "../../auth/auth-client"
 import { getLocalUser } from "../../auth/local-auth"
 import { useCharacterContext } from "../../contexts/characterContext"
@@ -75,23 +75,33 @@ function MasterRuntimeConfigPublisher({ campaignId }: { campaignId: string }) {
   // authoritative session configuration.
   const referencedSpellIndexes = collectSessionReferencedSpellIndexes(visibleCharacters)
   const spellReferenceKey = sessionSpellReferenceKey(referencedSpellIndexes)
+  const runtimeConfig = useRef(runtime?.runtimeConfigSnapshot)
+  runtimeConfig.current = runtime?.runtimeConfigSnapshot
 
   useEffect(() => {
     if (runtime?.role !== "MASTER" || runtime.status !== "connected") return
     let cancelled = false
 
-    // A MASTER is the publisher of the authoritative runtime configuration.
-    // Do not seed the session server from an arbitrarily old SPA cache.
-    void getCreationSnapshot(campaignId, { force: true })
-      .then((snapshot) =>
-        buildSessionRuntimeConfigSnapshot({
-          creationRevision: snapshot.revision,
-          creation: snapshot.data,
-          referencedSpellIndexes,
-        }),
-      )
+    async function publishIfNeeded() {
+      const revision = await getCreationRevision(campaignId)
+      if (cancelled) return
+      const current = runtimeConfig.current
+      if (current?.creationRevision === revision) {
+        const availableSpells = new Set(current.config.spells.map(spell => spell.index.trim()))
+        if (referencedSpellIndexes.every(index => availableSpells.has(index))) return
+      }
+      const snapshot = await getCreationSnapshot(campaignId, { force: true })
+      if (cancelled) return
+      return buildSessionRuntimeConfigSnapshot({
+        creationRevision: snapshot.revision,
+        creation: snapshot.data,
+        referencedSpellIndexes,
+      })
+    }
+
+    void publishIfNeeded()
       .then((snapshot) => {
-        if (!cancelled) runtime.publishRuntimeConfig(snapshot)
+        if (!cancelled && snapshot) runtime.publishRuntimeConfig(snapshot)
       })
       .catch((error) => {
         if (!cancelled) {

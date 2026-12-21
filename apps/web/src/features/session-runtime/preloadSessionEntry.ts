@@ -1,12 +1,10 @@
 import { getCampaignSessionCharacters } from "../../api/campaign-session"
-import { getCreationSnapshot } from "../../api/creation"
 import { getSessionHomebrew } from "../../api/session-homebrew"
 import { getSessionContentRequests } from "../../api/session-requests"
 import { getSessionCreationSettings } from "../../api/session-settings"
 import type { UserCampaign } from "../../api/user-campaigns"
 import {
   resolveEffectiveCampaignCapabilities,
-  type CampaignCapability,
 } from "../../shared/campaign/campaignRoles"
 
 /**
@@ -22,7 +20,7 @@ export async function preloadSessionEntry(
 ): Promise<void> {
   const [sessionData] = await Promise.all([
     getCampaignSessionCharacters(campaign.id, viewerId, { force: true }),
-    getSessionHomebrew(campaign.id, { force: true }),
+    getSessionHomebrew(campaign.id, { force: true, bootstrapOnly: true }),
   ])
 
   const capabilities = new Set<CampaignCapability>(
@@ -33,22 +31,12 @@ export async function preloadSessionEntry(
     ),
   )
 
-  const needsCreationDocument = [
-    "creation.settings.manage",
-    "creation.items.manage",
-    "creation.creatures.manage",
-    "creation.systems.manage",
-    "creation.magic.manage",
-  ].some((capability) => capabilities.has(capability as CampaignCapability))
   const needsRequests = capabilities.has("creation.requests.manage")
   const needsSettings =
     capabilities.has("creation.settings.manage")
     || capabilities.has("creation.permissions.read")
 
   await Promise.all([
-    ...(needsCreationDocument
-      ? [getCreationSnapshot(campaign.id, { force: true })]
-      : []),
     ...(needsRequests
       ? [getSessionContentRequests(campaign.id, "PENDING", { force: true })]
       : []),

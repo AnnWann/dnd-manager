@@ -72,7 +72,7 @@ export function SessionAuthoritativeBootstrap({ campaignId }: { campaignId: stri
     let cancelled = false
     setLegacyImportState("checking")
 
-    void getSessionHomebrew(campaignId)
+    void getSessionHomebrew(campaignId, { bootstrapOnly: true })
       .then((catalog) => {
         if (cancelled) return
         const isLegacyImport = catalog.assets.some(

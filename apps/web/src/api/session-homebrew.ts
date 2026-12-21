@@ -77,12 +77,14 @@ export function primeSessionHomebrew(
 
 export function invalidateSessionHomebrew(campaignId: string): void {
   homebrewCache.delete(campaignId)
+  homebrewCache.delete(`${campaignId}:bootstrap`)
   homebrewRequests.delete(campaignId)
+  homebrewRequests.delete(`${campaignId}:bootstrap`)
 }
 
 export async function getSessionHomebrew(
   campaignId: string,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; bootstrapOnly?: boolean } = {},
 ): Promise<SessionHomebrewCatalog> {
   if (LOCAL_AUTH_BYPASS) {
     const [campaigns, records] = await Promise.all([
@@ -138,30 +140,32 @@ export async function getSessionHomebrew(
     }
   }
 
+  const cacheKey = options.bootstrapOnly ? `${campaignId}:bootstrap` : campaignId
   if (!options.force) {
-    const cached = homebrewCache.get(campaignId)
+    const cached = homebrewCache.get(cacheKey)
     if (cached) return structuredClone(cached)
-    const pending = homebrewRequests.get(campaignId)
+    const pending = homebrewRequests.get(cacheKey)
     if (pending) return pending.then((catalog) => structuredClone(catalog))
   }
 
-  const request = apiClient
+  const request: Promise<SessionHomebrewCatalog> = apiClient
     .get<SessionHomebrewCatalog>(
       `/campaigns/${encodeURIComponent(campaignId)}/homebrew`,
+      { params: options.bootstrapOnly ? { bootstrapOnly: "1" } : undefined },
     )
     .then((response) => {
       const catalog = {
         ...response.data,
         assets: response.data.assets ?? [],
       }
-      primeSessionHomebrew(campaignId, catalog)
+      if (homebrewRequests.get(cacheKey) === request) primeSessionHomebrew(cacheKey, catalog)
       return structuredClone(catalog)
     })
     .finally(() => {
-      homebrewRequests.delete(campaignId)
+      if (homebrewRequests.get(cacheKey) === request) homebrewRequests.delete(cacheKey)
     })
 
-  homebrewRequests.set(campaignId, request)
+  homebrewRequests.set(cacheKey, request)
   return request
 }
 

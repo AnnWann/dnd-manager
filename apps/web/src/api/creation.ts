@@ -25,6 +25,15 @@ export function invalidateCreationSnapshot(campaignId: string): void {
   creationSnapshotRequests.delete(campaignId)
 }
 
+export async function getCreationRevision(campaignId: string): Promise<number> {
+  if (LOCAL_AUTH_BYPASS) return 1
+  const response = await apiClient.get<{ revision: number }>(
+    `/campaigns/${encodeURIComponent(campaignId)}/creation`,
+    { params: { revisionOnly: "1" } },
+  )
+  return response.data.revision
+}
+
 export async function getCreationSnapshot(
   campaignId: string,
   options: { force?: boolean } = {},
@@ -70,20 +79,28 @@ export async function getCreationSnapshot(
     const cached = creationSnapshotCache.get(campaignId)
     if (cached) return structuredClone(cached)
 
-    const pending = creationSnapshotRequests.get(campaignId)
-    if (pending) return pending.promise.then((snapshot) => structuredClone(snapshot))
   }
 
-  const promise = apiClient
+  const pending = creationSnapshotRequests.get(campaignId)
+  if (pending) return pending.promise.then((snapshot) => structuredClone(snapshot))
+
+  const promise: Promise<CreationSnapshot> = apiClient
     .get<CreationSnapshot>(
       `/campaigns/${encodeURIComponent(campaignId)}/creation`,
     )
     .then((response) => {
-      primeCreationSnapshot(campaignId, response.data)
+      if (creationSnapshotRequests.get(campaignId)?.promise === promise) {
+        const current = creationSnapshotCache.get(campaignId)
+        if (!current || current.revision <= response.data.revision) {
+          primeCreationSnapshot(campaignId, response.data)
+        }
+      }
       return structuredClone(response.data)
     })
     .finally(() => {
-      creationSnapshotRequests.delete(campaignId)
+      if (creationSnapshotRequests.get(campaignId)?.promise === promise) {
+        creationSnapshotRequests.delete(campaignId)
+      }
     })
 
   creationSnapshotRequests.set(campaignId, { promise })

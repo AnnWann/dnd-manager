@@ -70,7 +70,11 @@ export async function submitSpellProposal(
  if(typeof title!=="string"||!title.trim()||title.length>200||typeof description!=="string"||description.length>10000
   ||!Number.isSafeInteger(baseRevision)||!Array.isArray(raw)||!raw.length||raw.length>30)invalid()
  if(JSON.stringify(raw).length>140000)invalid("A proposta de magias excede o limite de tamanho.")
- const snapshot=await readPublishedCreation(campaignId,userId)
+ const targetIds=raw.flatMap(value=>{
+  const target=record(value)?.spellIndex
+  return typeof target==="string"?[target]:[]
+ })
+ const snapshot=await readPublishedCreation(campaignId,userId,{domain:"spell",ids:targetIds})
  if(snapshot.revision!==baseRevision)conflict()
  const existing=new Map(snapshot.data.spells.map(spell=>[spell.index,spell]))
  const ids=new Set<string>(),targets=new Set<string>()
@@ -114,7 +118,7 @@ export async function publishSpellChanges(
 ){
  await requireSpellAccess(campaignId,userId)
  const baseRevision=changes[0].baseRevision
- const snapshot=await readPublishedCreation(campaignId,userId)
+ const snapshot=await readPublishedCreation(campaignId,userId,{domain:"spell"})
  if(snapshot.revision!==baseRevision||changes.some(change=>change.baseRevision!==baseRevision))conflict()
  const updated=await tx.campaign.updateMany({
   where:{id:campaignId,creationRevision:baseRevision},data:{creationRevision:{increment:1}},
