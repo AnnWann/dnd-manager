@@ -43,7 +43,11 @@ export async function submitCreatureProposal(
  await requireCreatureAccess(campaignId,userId)
  if(typeof title!=="string"||!title.trim()||title.length>200||typeof description!=="string"||description.length>10000
   ||!Number.isSafeInteger(baseRevision)||!Array.isArray(raw)||!raw.length||raw.length>30)invalid()
- const snapshot=await readPublishedCreation(campaignId,userId)
+ const targetIds=raw.flatMap(value=>{
+  const target=record(value)?.creatureId
+  return typeof target==="string"?[target]:[]
+ })
+ const snapshot=await readPublishedCreation(campaignId,userId,{domain:"creature",ids:targetIds})
  if(snapshot.revision!==baseRevision)conflict()
  const existing=new Map(snapshot.data.creatureCompendium.map(creature=>[creature.id,creature]))
  const ids=new Set<string>(),targets=new Set<string>()

@@ -22,7 +22,11 @@ const built=await build({
    prisma:"export const prisma=globalThis.__spellProposalDb",
    auth:"export const requireSession=async()=>({user:{id:'dm'}})",
    enums:"export const CampaignRole={MASTER:'MASTER',ASSISTANT:'ASSISTANT',MODERATOR:'MODERATOR',PLAYER:'PLAYER'}; export const CampaignMemberStatus={ACTIVE:'ACTIVE'}",
-   creation:"export const readPublishedCreation=async(campaignId)=>globalThis.__spellProposalSnapshot(campaignId)",
+   creation:`export const readPublishedCreation=async(campaignId)=>globalThis.__spellProposalSnapshot(campaignId)
+     export const readPublishedCreationCatalogueLabels=async(campaignId)=>{
+       const snapshot=await readPublishedCreation(campaignId)
+       return {revision:snapshot.revision,rows:snapshot.data.spells.map(spell=>({id:spell.index,name:spell.displayName??spell.name}))}
+     }`,
    blob:"export const put=async()=>{throw Error('Unexpected upload')}",
   }[path]}))
  }}],

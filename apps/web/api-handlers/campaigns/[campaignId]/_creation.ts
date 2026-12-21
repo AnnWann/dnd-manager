@@ -82,6 +82,10 @@ export async function GET(
     const campaignId = await resolveCampaignId(request, context)
     const access = await requireCreationDocumentAccess(campaignId, session.user.id)
     const domains = resolveCreationDomainAccess(access)
+    if (new URL(request.url).searchParams.get("revisionOnly") === "1") {
+      const campaign = await readCreationCampaign(campaignId)
+      return jsonResponse({ revision: Math.max(1, campaign.creationRevision) })
+    }
     return jsonResponse(
       projectCreationSnapshot(await buildCreationSnapshot(campaignId), domains),
     )
@@ -508,7 +512,14 @@ function projectCreationSnapshot(
   }
 }
 
-async function buildCreationSnapshot(campaignId: string): Promise<CreationSnapshot> {
+type CreationCatalogueDomain = "creature" | "item" | "spell" | "system"
+
+type CreationCatalogueSelection = {
+  domain: CreationCatalogueDomain
+  ids?: readonly string[]
+}
+
+async function readCreationCampaign(campaignId: string) {
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
     select: {
@@ -522,8 +533,20 @@ async function buildCreationSnapshot(campaignId: string): Promise<CreationSnapsh
     throw new ApiError(404, "CAMPAIGN_NOT_FOUND", "Campanha não encontrada.")
   }
 
+  return campaign
+}
+
+async function buildCreationSnapshot(
+  campaignId: string,
+  selection?: CreationCatalogueSelection,
+): Promise<CreationSnapshot> {
+  const campaign = await readCreationCampaign(campaignId)
+  const ids = selection?.ids
+  const assetTypes = selection
+    ? { creature: ["CREATURE"], item: [], spell: ["SPELL"], system: ["SYSTEM"] }[selection.domain]
+    : ["SPELL", "CREATURE", "SYSTEM"]
   const [characterLinks, spellLinks, itemRows, assets] = await Promise.all([
-    prisma.campaignCharacter.findMany({
+    selection ? [] : prisma.campaignCharacter.findMany({
       where: { campaignId },
       select: {
         visibility: true,
@@ -538,11 +561,15 @@ async function buildCreationSnapshot(campaignId: string): Promise<CreationSnapsh
       },
       orderBy: { addedAt: "asc" },
     }),
-    prisma.campaignHomebrewSpell.findMany({
+    (selection && selection.domain !== "spell") || ids?.length === 0
+      ? [] : prisma.campaignHomebrewSpell.findMany({
       where: {
         campaignId,
         status: CampaignSpellApprovalStatus.APPROVED,
-        spell: { status: HomebrewSpellStatus.ACTIVE },
+        spell: {
+          status: HomebrewSpellStatus.ACTIVE,
+          ...(ids ? { OR: ids.map(index => ({ data: { path: ["index"], equals: index } })) } : {}),
+        },
       },
       select: {
         spell: {
@@ -554,8 +581,9 @@ async function buildCreationSnapshot(campaignId: string): Promise<CreationSnapsh
       },
       orderBy: { submittedAt: "asc" },
     }),
-    prisma.campaignItemCompendium.findMany({
-      where: { campaignId },
+    (selection && selection.domain !== "item") || ids?.length === 0
+      ? [] : prisma.campaignItemCompendium.findMany({
+      where: { campaignId, ...(ids ? { templateId: { in: [...ids] } } : {}) },
       select: {
         templateId: true,
         item: true,
@@ -568,7 +596,10 @@ async function buildCreationSnapshot(campaignId: string): Promise<CreationSnapsh
     prisma.campaignHomebrewAsset.findMany({
       where: {
         campaignId,
-        type: { in: ["SPELL", "CREATURE", "SYSTEM", CREATION_META_TYPE] },
+        OR: [
+          { type: CREATION_META_TYPE, sourceId: CREATION_META_SOURCE },
+          { type: { in: assetTypes }, ...(ids ? { sourceId: { in: [...ids] } } : {}) },
+        ],
       },
       select: {
         type: true,
@@ -1293,7 +1324,77 @@ async function resolveCampaignId(
 }
 
 /** Shared, permission-projected read model for trusted server integrations. */
-export async function readPublishedCreation(campaignId:string,userId:string):Promise<CreationSnapshot>{
- const access=await requireCreationDocumentAccess(campaignId,userId)
- return projectCreationSnapshot(await buildCreationSnapshot(campaignId),resolveCreationDomainAccess(access))
+export async function readPublishedCreation(
+  campaignId: string,
+  userId: string,
+  selection?: CreationCatalogueSelection,
+): Promise<CreationSnapshot> {
+  const access = await requireCreationDocumentAccess(campaignId, userId)
+  return projectCreationSnapshot(
+    await buildCreationSnapshot(campaignId, selection),
+    resolveCreationDomainAccess(access),
+  )
+}
+
+/** Catalogue search needs labels only. Item and asset rules stay in Postgres. */
+export async function readPublishedCreationCatalogueLabels(
+  campaignId: string,
+  userId: string,
+  domain: CreationCatalogueDomain,
+): Promise<{ revision: number; rows: { id: string; name: string }[] }> {
+  const access = resolveCreationDomainAccess(
+    await requireCreationDocumentAccess(campaignId, userId),
+  )
+  const campaign = await readCreationCampaign(campaignId)
+  const revision = Math.max(1, campaign.creationRevision)
+  const permitted = {
+    creature: access.creatures,
+    item: access.items,
+    spell: access.magic,
+    system: access.systems || access.settings,
+  }[domain]
+  if (!permitted) return { revision, rows: [] }
+
+  if (domain === "item") {
+    const rows = await prisma.$queryRaw<{ id: string; name: string }[]>`
+      SELECT "templateId" AS id, COALESCE(item->>'name', "templateId") AS name
+      FROM campaign_item_compendium WHERE "campaignId" = ${campaignId}
+    `
+    return { revision, rows }
+  }
+
+  const marker = await prisma.campaignHomebrewAsset.findFirst({
+    where: { campaignId, type: CREATION_META_TYPE, sourceId: CREATION_META_SOURCE },
+    select: { data: true },
+  })
+  const managed = asRecord(marker?.data)
+  const [type, idField, managedField] = {
+    creature: ["CREATURE", "id", "creatureCompendium"],
+    spell: ["SPELL", "index", "spells"],
+    system: ["SYSTEM", "id", "customSystems"],
+  }[domain]
+  if (managed?.[managedField] !== true) {
+    if (domain !== "spell") return { revision, rows: [] }
+    const snapshot = await buildCreationSnapshot(campaignId, { domain })
+    return {
+      revision: snapshot.revision,
+      rows: snapshot.data.spells.map(spell => ({
+        id: spell.index,
+        name: spell.displayName ?? spell.name,
+      })),
+    }
+  }
+
+  const rows = await prisma.$queryRaw<{ id: string; name: string }[]>`
+    SELECT COALESCE(data->>${idField}::text, "sourceId") AS id,
+           COALESCE(
+             CASE WHEN ${domain}::text = 'spell' THEN data->>'displayName' END,
+             data->>'name',
+             "sourceId"
+           ) AS name
+    FROM campaign_homebrew_asset
+    WHERE "campaignId" = ${campaignId} AND type::text = ${type}
+    ORDER BY "createdAt" ASC
+  `
+  return { revision, rows }
 }

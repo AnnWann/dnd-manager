@@ -171,7 +171,7 @@ export function CampaignLayout() {
 
     void Promise.all([
       getCampaignSessionCharacters(sessionId, authenticatedUserId),
-      getSessionHomebrew(sessionId),
+      getSessionHomebrew(sessionId, { bootstrapOnly: true }),
     ])
       .then(([data, homebrew]) => {
         if (cancelled) return

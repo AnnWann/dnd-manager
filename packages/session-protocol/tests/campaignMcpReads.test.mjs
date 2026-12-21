@@ -23,7 +23,7 @@ const built=await build({
    prisma:"export const prisma=globalThis.__campaignReadDb",
    auth:"export const requireSession=async()=>({user:{id:'dm'}})",
    enums:"export const CampaignRole={MASTER:'MASTER',PLAYER:'PLAYER'};export const CampaignMemberStatus={ACTIVE:'ACTIVE'}",
-   creation:"export const readPublishedCreation=async()=>{throw Error('Unexpected historical database fallback')}",
+   creation:"const failCreationRead=async()=>{throw Error('Unexpected historical database fallback')}; export const readPublishedCreation=failCreationRead; export const readPublishedCreationCatalogueLabels=failCreationRead",
    blob:"export const put=async()=>{throw Error('Unexpected upload')}",
   }[path]}))
  }}],

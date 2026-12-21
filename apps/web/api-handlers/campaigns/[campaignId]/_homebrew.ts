@@ -11,6 +11,10 @@ import {
   accessCanManageCreationSection,
   getCampaignAccess,
 } from "../../../server/campaign-capabilities.js"
+import {
+  LEGACY_SESSION_BOOTSTRAP_ASSET_SOURCE,
+  LEGACY_SESSION_BOOTSTRAP_ASSET_TYPE,
+} from "../../../src/shared/legacy/legacyCampaignBackup.js"
 import { prisma } from "../../../server/prisma.js"
 import { requireSession } from "../../../server/session.js"
 
@@ -66,6 +70,7 @@ export async function GET(
       "homebrew",
     )
 
+    const bootstrapOnly = new URL(request.url).searchParams.get("bootstrapOnly") === "1"
     const [links, assets] = await Promise.all([
       prisma.campaignHomebrewSpell.findMany({
         where: {
@@ -73,7 +78,9 @@ export async function GET(
           spell: {
             status: HomebrewSpellStatus.ACTIVE,
           },
-          ...(canManageContent
+          ...(bootstrapOnly
+            ? { status: CampaignSpellApprovalStatus.APPROVED }
+            : canManageContent
             ? {}
             : {
                 OR: [
@@ -133,6 +140,12 @@ export async function GET(
         FROM "campaign_homebrew_asset" AS asset
         JOIN "user" AS added_by ON added_by."id" = asset."addedById"
         WHERE asset."campaignId" = ${campaignId}
+          AND (
+            NOT ${bootstrapOnly}
+            OR asset."type" = 'SPELL'
+            OR (asset."type"::text = ${LEGACY_SESSION_BOOTSTRAP_ASSET_TYPE}
+                AND asset."sourceId" = ${LEGACY_SESSION_BOOTSTRAP_ASSET_SOURCE})
+          )
         ORDER BY asset."updatedAt" DESC
       `,
     ])
