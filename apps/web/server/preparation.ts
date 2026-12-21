@@ -13,6 +13,15 @@ export async function listPreparation(campaignId:string,userId:string){
  await requirePreparationAccess(campaignId,userId)
  return prisma.campaignPreparationEntry.findMany({where:{campaignId},orderBy:{updatedAt:"desc"},take:500})
 }
+export async function libraryPage(campaignId:string,userId:string,after:string|null){
+ await requirePreparationAccess(campaignId,userId)
+ const size=150
+ const rows=await prisma.campaignPreparationEntry.findMany({
+   where:{campaignId,...(after?{id:{gt:after}}:{})},orderBy:{id:"asc"},take:size+1,
+ })
+ const entries=rows.slice(0,size)
+ return {entries,next:rows.length>size?entries[size-1].id:null}
+}
 export async function savePreparation(campaignId:string,userId:string,raw:unknown,id?:string,revision?:number){
  await requirePreparationAccess(campaignId,userId)
  const input=parsePreparationInput(raw)
