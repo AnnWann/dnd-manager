@@ -1,3 +1,4 @@
+import { CampaignRelationshipMap } from "./CampaignRelationshipMap"
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { BookOpen, ChevronRight, Crosshair, Grip, Maximize2, Minus, Network, Plus, X } from "lucide-react"
 import { apiClient } from "../../api/api-client"
@@ -34,6 +35,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,disabled=f
   const key="dnd-manager:library-board:"+campaignId
   const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
   const [local,setLocal]=useState(()=>remote ? [] : loadLayout(key))
+  const [overview,setOverview]=useState(remote===undefined)
   const [zoom,setZoom]=useState(1)
   const [picker,setPicker]=useState<Picker>()
   const [search,setSearch]=useState("")
@@ -83,7 +85,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,disabled=f
     const observer=new ResizeObserver(resize)
     observer.observe(box)
     return ()=>observer.disconnect()
-  },[remote,width,height])
+  },[remote,width,height,overview])
   const locked=disabled||readOnly||busy
   async function apply(op:BoardOperation) {
     if(onOperation)return onOperation(op)
@@ -208,6 +210,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,disabled=f
     &&(!picker?.exits||(adjacent.get(picker.source!.id)?.has(entry.id)&&!positions.has(entry.id)))
     &&entry.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
   const edgeCount=new Map<string,number>()
+  if(overview&&remote===undefined)return <CampaignRelationshipMap records={records} edges={edges} onOpen={onOpen} onArrange={()=>setOverview(false)}/>
   return <section aria-label="Quadro de relações" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-bg">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
       <h2 className="flex items-center gap-2 font-semibold text-textH"><Network size={17} className="text-accent"/>Quadro de relações</h2>
@@ -216,6 +219,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,disabled=f
         <button className={btn} title="Restaurar zoom" onClick={()=>{autoFit.current=false;setZoom(1)}}>{Math.round(zoom*100)}%</button>
         <button className={icon} aria-label="Aumentar zoom" disabled={zoom>=2} onClick={()=>{autoFit.current=false;setZoom(z=>Math.min(2,z*1.35))}}><Plus size={14}/></button>
         {remote===undefined&&<>
+          <button className={btn} onClick={()=>setOverview(true)}>Mapa da campanha</button>
           <button className={btn} onClick={()=>{autoFit.current=true;fit()}}>Enquadrar tudo</button>
           <button className={btn} onClick={()=>showPicker({locate:true})}>Localizar</button>
         </>}
