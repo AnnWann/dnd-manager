@@ -90,8 +90,12 @@ function MasterRuntimeConfigPublisher({ campaignId }: { campaignId: string }) {
         const availableSpells = new Set(current.config.spells.map(spell => spell.index.trim()))
         if (referencedSpellIndexes.every(index => availableSpells.has(index))) return
       }
-      const snapshot = await getCreationSnapshot(campaignId, { force: true })
+      let snapshot = await getCreationSnapshot(campaignId, { force: true })
       if (cancelled) return
+      if (snapshot.revision < revision) {
+        snapshot = await getCreationSnapshot(campaignId, { force: true })
+        if (cancelled || snapshot.revision < revision) return
+      }
       return buildSessionRuntimeConfigSnapshot({
         creationRevision: snapshot.revision,
         creation: snapshot.data,

@@ -131,6 +131,7 @@ export async function saveCreationSnapshot(
     },
   )
 
+  creationSnapshotRequests.delete(campaignId)
   primeCreationSnapshot(campaignId, response.data)
   if (options.notifyContentChanged !== false) notifySessionContentChanged()
   return response.data
