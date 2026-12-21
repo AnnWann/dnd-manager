@@ -5,6 +5,7 @@ import { getSessionCreationSettings } from "../../api/session-settings"
 import type { UserCampaign } from "../../api/user-campaigns"
 import {
   resolveEffectiveCampaignCapabilities,
+  type CampaignCapability,
 } from "../../shared/campaign/campaignRoles"
 
 /**
