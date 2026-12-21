@@ -138,7 +138,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
         const {data}=await apiClient.post<{entry:PreparationEntry;source?:PreparationEntry}>(url,payload)
         selected=data.entry
         onEntries(data.source?[selected,data.source]:[selected])
-      }else if(source&&!picker.exits&&!source.data.relations?.some(r=>r.targetId===selected.id&&r.label===label.trim())){
+      }else if(source&&!picker.exits&&!source.data.relations?.some(r=>r.targetId===target?.id&&r.label===label.trim())){
         const relations=[...(source.data.relations??[]),{targetId:selected.id,label,notes:""}]
         const {data}=await apiClient.patch<{entry:PreparationEntry}>(url,{id:source.id,revision:source.revision,input:{...source,data:{...source.data,relations}}})
         onEntries([data.entry])
