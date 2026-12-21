@@ -34,11 +34,11 @@ export function PreparationShieldHome({ campaignId }: { campaignId: string }) {
    return () => { current = false }
  }, [url])
 
- async function start(planId: string) {
+ async function start(planId?: string) {
    setStarting(true)
    setStartError("")
    try {
-     const { data } = await apiClient.post<{ run: PreparationRun }>(url + "/runs", { planId })
+     const { data } = await apiClient.post<{ run: PreparationRun }>(url + "/runs", planId ? { planId } : { mode: "dynamic" })
      navigate(runPath + encodeURIComponent(data.run.id))
    } catch {
      setStartError("Não foi possível iniciar a condução. Confira se ela foi criada antes de tentar de novo.")
@@ -66,11 +66,13 @@ export function PreparationShieldHome({ campaignId }: { campaignId: string }) {
      {state === "loading" && <p role="status" className="text-sm text-textMuted">Carregando roteiros e conduções…</p>}
      {startError && <p role="alert" className="text-sm text-danger">{startError}</p>}
      {state === "error" && <p role="alert" className="text-sm text-danger">Não foi possível consultar os roteiros e as conduções da campanha.</p>}
+     {state === "ready" && <button type="button" disabled={starting} onClick={() => void start()}
+       className="justify-self-start rounded-xl border border-accentBorder bg-accentBg px-4 py-2 text-accent">Iniciar sessão dinâmica</button>}
      {active.length > 0 && <div className="grid gap-2">
        <h3 className="font-medium text-textH">Conduções em andamento</h3>
        {active.map(run => <Link key={run.id} to={runPath + encodeURIComponent(run.id)} className="flex items-center gap-3 rounded-xl border border-border bg-bg-subtle p-3 text-sm hover:border-accentBorder">
          <Play size={16} className="shrink-0 text-accent" aria-hidden="true" />
-         <span className="min-w-0 flex-1 break-words font-medium text-textH">{plans.find(plan => plan.id === run.planId)?.title ?? "Condução da sessão"}</span>
+         <span className="min-w-0 flex-1 break-words font-medium text-textH">{plans.find(plan => plan.id === run.planId)?.title ?? (run.planId ? "Condução da sessão" : "Sessão dinâmica")}</span>
          <time className="text-xs text-textMuted" dateTime={run.createdAt}>{new Date(run.createdAt).toLocaleDateString("pt-BR")}</time>
        </Link>)}
      </div>}
@@ -82,7 +84,13 @@ export function PreparationShieldHome({ campaignId }: { campaignId: string }) {
          </button>
        </article>)}
      </div>}
-     {state === "ready" && !plans.length && !active.length && <p className="text-sm text-textMuted">Crie um registro do tipo Sessão na Biblioteca para preparar o roteiro e iniciar a condução.</p>}
+     {runs.some(run => run.status === "FINISHED" && !run.planId) && <details>
+       <summary className="cursor-pointer">Sessões dinâmicas encerradas</summary>
+       {runs.filter(run => run.status === "FINISHED" && !run.planId).map(run =>
+         <Link key={run.id} className="block p-2 text-accent" to={runPath + encodeURIComponent(run.id)}>
+           Sessão dinâmica · {new Date(run.createdAt).toLocaleString("pt-BR")}
+         </Link>)}
+     </details>}
    </section>
  </div>
 }

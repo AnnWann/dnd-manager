@@ -1,3 +1,5 @@
+import { PreparationBoard } from "./PreparationBoard"
+import { PreparationNpcSheet } from "./PreparationNpcSheet"
 import { PreparationShieldHome } from "./PreparationShieldHome"
 import { Archive, ArrowLeft, BookOpen, CalendarDays, ChevronRight, Compass, FileText, Flag, FolderOpen, Gem, LayoutGrid, MapPin, Pencil, Plus, RefreshCw, Search, Swords, Users, X } from "lucide-react"
 import { DungeonEditor, DungeonRead } from "./PreparationDungeon"
@@ -8,8 +10,6 @@ import { PreparationTableEditor, PreparationTableRead } from "./PreparationTable
 import { SessionPlanEditor, SessionPlanRead } from "./PreparationSessionPlan"
 import { EncounterEditor, EncounterRead } from "./PreparationEncounter"
 import { usePreparationCreatureCatalogue } from "./usePreparationCreatureCatalogue"
-import { CreatureQuickSheet, quickSheetFromCompendiumCreature } from "../../features/creatures/CreatureQuickSheet"
-import { Modal } from "../../components/ui/Modal"
 import { Select } from "../../components/ui/Select"
 import { WorldFieldsEditor, WorldFieldsRead } from "./PreparationWorldFields"
 import { PreparationProposals } from "./PreparationProposals"
@@ -57,6 +57,7 @@ function locationPath(id: string | undefined, locations: Map<string, Preparation
 
 function Workspace({campaignId}:{campaignId:string}){
  const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
+ const [mapView,setMapView]=useState(false)
  const [entries,setEntries]=useState<PreparationEntry[]>([])
  const [collapsed,setCollapsed]=useState<Set<string>>(()=>new Set())
  const [selected,setSelected]=useState<string>()
@@ -254,7 +255,7 @@ function Workspace({campaignId}:{campaignId:string}){
        <h1 className="text-3xl font-semibold tracking-tight text-textH sm:text-4xl">Biblioteca</h1>
        <p className="mt-1.5 text-sm text-textMuted">Preparação privada da campanha</p>
      </div>
-     <div className="flex flex-wrap gap-2"><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={()=>create()} disabled={saving}><Plus size={17} /> Novo registro</button></div>
+     <div className="flex flex-wrap gap-2"><button type="button" className={secondary} aria-pressed={mapView} disabled={!!draft||saving} onClick={()=>setMapView(v=>!v)}>{mapView?"Ver lista":"Mapa de relações"}</button><a href="#preparation-agents" className={secondary}>Agentes e propostas</a><button type="button" className={primary} onClick={()=>create()} disabled={saving}><Plus size={17} /> Novo registro</button></div>
    </header>
 
    {notice && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accentBorder bg-accentBg px-4 py-3 text-sm text-textH">
@@ -263,8 +264,12 @@ function Workspace({campaignId}:{campaignId:string}){
    </div>}
    {error && <div role="alert" className="rounded-xl border border-border bg-bg-subtle px-4 py-3 text-sm text-danger">{error}</div>}
 
-   <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(235px,295px)_minmax(0,1fr)]">
-     <aside aria-label="Explorar registros" className={`${mobileDetail ? "hidden lg:grid" : "grid"} min-w-0 gap-4`}>
+   <div className={"grid min-w-0 items-start gap-4 "+(mapView?(current||draft?"lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]":""):"lg:grid-cols-[minmax(235px,295px)_minmax(0,1fr)]")}>
+     {mapView&&!loading&&<div className={mobileDetail?"hidden lg:block":""}><PreparationBoard campaignId={campaignId} entries={entries}
+       initialId={current?.id??entries.find(entry=>!entry.archived)?.id} disabled={saving||!!draft}
+       onEntries={updates=>setEntries(old=>[...updates,...old.filter(e=>!updates.some(u=>u.id===e.id))])}
+       onOpen={navigate}/></div>}
+     {!mapView&&<aside aria-label="Explorar registros" className={`${mobileDetail ? "hidden lg:grid" : "grid"} min-w-0 gap-4`}>
        <div className="rounded-2xl border border-border bg-bg p-3">
          <div className="relative">
            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-textMuted" />
@@ -310,9 +315,9 @@ function Workspace({campaignId}:{campaignId:string}){
            {section.kinds.map(categoryButton)}
          </div>)}
        </nav>
-     </aside>
+     </aside>}
 
-     <div className={`${mobileDetail ? "grid" : "hidden lg:grid"} min-w-0 gap-3`}>
+     {(!mapView||current||draft)&&<div className={`${mobileDetail ? "grid" : "hidden lg:grid"} min-w-0 gap-3`}>
        <button type="button" className={`${secondary} justify-self-start lg:hidden`} onClick={() => setMobileDetail(false)}><ArrowLeft size={16} /> Voltar aos registros</button>
        <main className="grid min-w-0 min-h-[360px] content-start gap-5 rounded-2xl border border-border bg-bg p-4 sm:p-6 lg:p-8">{draft ? <>
          <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
@@ -344,7 +349,7 @@ function Workspace({campaignId}:{campaignId:string}){
            <button type="button" className={secondary} disabled={saving||loading} onClick={()=>void changeArchive(current)}><Archive size={15} /> {current.archived?"Restaurar":"Arquivar"}</button>
          </div>
        </div>
-       {current.kind==="npc"&&current.data.creatureId&&<NpcCreatureRead key={current.id} campaignId={campaignId} creatureId={current.data.creatureId}/>}
+       {current.kind==="npc"&&current.data.creatureId&&<PreparationNpcSheet key={current.id} campaignId={campaignId} creatureId={current.data.creatureId}/>}
        {currentPath.length>0&&<nav aria-label="Locais superiores" className="flex flex-wrap items-center gap-2 text-sm">
          {currentPath.map(location=><span key={location.id} className="inline-flex items-center gap-2">
            <button type="button" className="text-accent hover:underline" onClick={()=>navigate(location.id)}>{location.title}</button>
@@ -367,7 +372,7 @@ function Workspace({campaignId}:{campaignId:string}){
          <button type="button" className={secondary} onClick={()=>create()}><Plus size={16} /> Novo registro</button>
        </div>}
        </main>
-     </div>
+     </div>}
    </div>
 
    <section id="preparation-agents" aria-label="Ferramentas de agentes" className="grid scroll-mt-4 gap-2">
@@ -400,20 +405,5 @@ function NpcCreaturePicker({campaignId,title,value,onChange}:{
    </label>
    {suggestion&&<button type="button" className="justify-self-start text-sm text-accent hover:underline"
      onClick={()=>onChange(suggestion.id)}>Usar ficha de {suggestion.name}</button>}
- </section>
-}
-
-function NpcCreatureRead({campaignId,creatureId}:{campaignId:string;creatureId:string}){
- const {creatures,error,loading}=usePreparationCreatureCatalogue(campaignId)
- const [open,setOpen]=useState(false)
- const creature=creatures.find(item=>item.id===creatureId)
- return <section className="grid gap-1">
-   <h3 className="text-sm font-semibold text-textH">Ficha do compêndio</h3>
-   {creature?<button type="button" className="justify-self-start text-sm text-accent hover:underline"
-     onClick={()=>setOpen(true)}>Abrir ficha de {creature.name}</button>
-     : <p role="status" className="text-sm text-textMuted">{error||(loading?"Carregando ficha…":"Ficha vinculada indisponível.")}</p>}
-   {open&&creature&&<Modal title={`Ficha rápida — ${creature.name}`} onClose={()=>setOpen(false)} className="max-w-5xl">
-     <CreatureQuickSheet data={quickSheetFromCompendiumCreature(creature)} preferImage={Boolean(creature.sheetImageUrl)}/>
-   </Modal>}
  </section>
 }
