@@ -72,7 +72,14 @@ function Workspace({campaignId}:{campaignId:string}){
  const [mobileDetail,setMobileDetail]=useState(false)
  const [notice,setNotice]=useState<{title:string;archived:boolean;id:string;kind:PreparationKind}>()
  const selectedEntry=entries.find(entry=>entry.id===selected)
- async function reload(){setLoading(true);try{const r=await apiClient.get<{entries:PreparationEntry[]}>(url);setEntries(r.data.entries);setError("")}catch{setError("Não foi possível acessar a preparação. Verifique suas permissões.")}finally{setLoading(false)}}
+ async function reload(){setLoading(true);try{const all:PreparationEntry[]=[]
+   let after:string|null=null
+   do{
+     const {data:page}:{data:{entries:PreparationEntry[];next?:string|null}}=await apiClient.get(url,{params:{view:"library",after}})
+     all.push(...page.entries)
+     after=page.next??null
+   }while(after)
+   setEntries(all.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)));setError("")}catch{setError("Não foi possível acessar a preparação. Verifique suas permissões.")}finally{setLoading(false)}}
  useEffect(()=>{void reload()},[url])
  const results=entries.filter(e=>e.archived===archived&&(kind==="all"||e.kind===kind)&&[e.title,e.body,...e.data.tags,...Object.values(e.data.fields??{}),...(e.data.table?.rows??[]).map(r=>r.title+" "+r.body),e.data.sessionPlan?.summary??"",...(e.data.sessionPlan?.blocks??[]).map(b=>b.title+" "+b.body),...(e.data.relations??[]).map(r=>r.label+" "+r.notes)].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
  const locations = new Map(entries.filter(entry => entry.kind === "location").map(entry => [entry.id, entry]))
@@ -266,7 +273,7 @@ function Workspace({campaignId}:{campaignId:string}){
 
    <div className={"grid min-w-0 items-start gap-4 "+(mapView?(current||draft?"lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]":""):"lg:grid-cols-[minmax(235px,295px)_minmax(0,1fr)]")}>
      {mapView&&!loading&&<div className={mobileDetail?"hidden lg:block":""}><PreparationBoard campaignId={campaignId} entries={entries}
-       initialId={current?.id??entries.find(entry=>!entry.archived)?.id} disabled={saving||!!draft}
+       disabled={saving||!!draft}
        onEntries={updates=>setEntries(old=>[...updates,...old.filter(e=>!updates.some(u=>u.id===e.id))])}
        onOpen={navigate}/></div>}
      {!mapView&&<aside aria-label="Explorar registros" className={`${mobileDetail ? "hidden lg:grid" : "grid"} min-w-0 gap-4`}>

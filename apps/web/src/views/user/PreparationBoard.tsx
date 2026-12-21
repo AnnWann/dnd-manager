@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { BookOpen, ChevronRight, Crosshair, Grip, Maximize2, Minus, Network, Plus, X } from "lucide-react"
 import { apiClient } from "../../api/api-client"
 import { Modal } from "../../components/ui/Modal"
 import { Select } from "../../components/ui/Select"
 import { MarkdownText } from "../../components/ui/MarkdownText"
 import { PREPARATION_KINDS, PREPARATION_LABELS, type PreparationEntry, type PreparationKind } from "../../shared/campaign/preparation"
-import { isBoardNode, updateBoard, type BoardNode, type BoardOperation } from "../../shared/campaign/preparationRuns"
-import { graphEdges, nextBoardNode, type GraphEdge } from "./preparationGraph"
+import { isBoardNode, type BoardNode, type BoardOperation } from "../../shared/campaign/preparationRuns"
+import { graphEdges, libraryLayout, nextBoardNode, type GraphEdge } from "./preparationGraph"
 
 const btn = "inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-border px-2 text-sm text-textH hover:border-accentBorder hover:bg-accentBg disabled:opacity-40"
 const icon = btn + " w-8 shrink-0 px-0"
@@ -14,26 +14,26 @@ const tint: Partial<Record<PreparationKind,string>> = {npc:"#ca98ff",location:"#
 
 type Props = {
   campaignId:string; entries:PreparationEntry[]; onEntries:(updates:PreparationEntry[])=>void
-  onOpen:(id:string)=>void; initialId?:string; disabled?:boolean; readOnly?:boolean
+  onOpen:(id:string)=>void; disabled?:boolean; readOnly?:boolean
   nodes?:BoardNode[]; onOperation?:(op:BoardOperation)=>Promise<boolean>
   renderActions?:(entry:PreparationEntry)=>ReactNode
 }
-function loadLayout(key:string,initialId?:string):BoardNode[] {
+function loadLayout(key:string):BoardNode[] {
   try {
     const value:unknown=JSON.parse(localStorage.getItem(key)??"null")
-    if(Array.isArray(value))return value.filter(isBoardNode).slice(0,500)
+    if(Array.isArray(value))return value.filter(isBoardNode)
   } catch { /* Initialize a fresh layout if browser data is unavailable. */ }
-  return initialId?[nextBoardNode(initialId,[])]:[]
+  return []
 }
 
 type Point={x:number;y:number}
-type Picker={source?:PreparationEntry; exits?:boolean; drop?:Point; targetId?:string}
+type Picker={locate?:boolean;source?:PreparationEntry; exits?:boolean; drop?:Point; targetId?:string}
 type Gesture={node:BoardNode;startX:number;startY:number;resize:boolean}
 
-export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,disabled=false,readOnly=false,nodes:remote,onOperation,renderActions}:Props) {
+export function PreparationBoard({campaignId,entries,onEntries,onOpen,disabled=false,readOnly=false,nodes:remote,onOperation,renderActions}:Props) {
   const key="dnd-manager:library-board:"+campaignId
   const url="/campaigns/"+encodeURIComponent(campaignId)+"/preparation"
-  const [local,setLocal]=useState(()=>loadLayout(key,initialId))
+  const [local,setLocal]=useState(()=>remote ? [] : loadLayout(key))
   const [zoom,setZoom]=useState(1)
   const [picker,setPicker]=useState<Picker>()
   const [search,setSearch]=useState("")
@@ -51,9 +51,9 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
   const gesture=useRef<Gesture|null>(null)
   const pan=useRef<{x:number;y:number;left:number;top:number}|null>(null)
   const viewport=useRef<HTMLDivElement>(null)
-  const nodes=remote??local
   const records=useMemo(()=>new Map(entries.filter(e=>!e.archived).map(e=>[e.id,e])),[entries])
   const edges=useMemo(()=>graphEdges(entries),[entries])
+  const nodes=useMemo(()=>remote??libraryLayout([...records.keys()],edges,local),[remote,records,edges,local])
   const adjacent=useMemo(()=>{
     const result=new Map<string,Map<string,GraphEdge>>()
     function add(id:string,target:string,edge:GraphEdge){
@@ -66,23 +66,40 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
   },[edges])
   const visible=nodes.filter(n=>records.has(n.id)).map(n=>draft?.id===n.id?draft:n)
   const positions=new Map(visible.map(n=>[n.id,n]))
-  const width=Math.max(900,...visible.map(node=>node.x+node.width+90))
-  const height=Math.max(460,...visible.map(node=>node.y+node.height+90))
+  const width=Math.max(remote===undefined?1:900,...visible.map(node=>node.x+node.width+90))
+  const height=Math.max(remote===undefined?1:460,...visible.map(node=>node.y+node.height+90))
+  const autoFit=useRef(true)
+  function fit(){
+    const box=viewport.current
+    if(!box?.clientWidth||!box.clientHeight)return
+    setZoom(Math.min(1,box.clientWidth/width,box.clientHeight/height))
+    box.scrollTo(0,0)
+  }
+  useLayoutEffect(()=>{
+    const box=viewport.current
+    if(remote!==undefined||!box)return
+    const resize=()=>{if(autoFit.current)fit()}
+    resize()
+    const observer=new ResizeObserver(resize)
+    observer.observe(box)
+    return ()=>observer.disconnect()
+  },[remote,width,height])
   const locked=disabled||readOnly||busy
   async function apply(op:BoardOperation) {
     if(onOperation)return onOperation(op)
-    if(op.type==="placeNode"&&local.length>=500&&!local.some(node=>node.id===op.node.id)){
-      setError("Recolha um nó antes de adicionar outro ao quadro.");return false
-    }
-    const next=updateBoard(local,op)
+    if(op.type!=="placeNode")return false
+    const next=nodes.filter(node=>node.id!==op.node.id).concat(op.node)
     setLocal(next)
     try {localStorage.setItem(key,JSON.stringify(next))} catch {setError("Quadro alterado. O navegador não conseguiu guardar as posições.")}
     return true
   }
   function center(n:BoardNode){
     setHighlight(n.id)
+    const targetZoom=remote===undefined?Math.max(zoom,0.85):zoom
+    autoFit.current=false
+    setZoom(targetZoom)
     requestAnimationFrame(()=>{const box=viewport.current
-      box?.scrollTo({left:(n.x+n.width/2)*zoom-box.clientWidth/2,top:(n.y+n.height/2)*zoom-box.clientHeight/2,behavior:"smooth"})
+      box?.scrollTo({left:(n.x+n.width/2)*targetZoom-box.clientWidth/2,top:(n.y+n.height/2)*targetZoom-box.clientHeight/2,behavior:"smooth"})
     })
   }
   async function reveal(id:string,origin?:string,drop?:Point){
@@ -195,9 +212,13 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
       <h2 className="flex items-center gap-2 font-semibold text-textH"><Network size={17} className="text-accent"/>Quadro de relações</h2>
       <div className="flex items-center gap-1">
-        <button className={icon} aria-label="Diminuir zoom" disabled={zoom<=0.5} onClick={()=>setZoom(z=>Math.max(0.5,z-0.25))}><Minus size={14}/></button>
-        <button className={btn} title="Restaurar zoom" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
-        <button className={icon} aria-label="Aumentar zoom" disabled={zoom>=2} onClick={()=>setZoom(z=>Math.min(2,z+0.25))}><Plus size={14}/></button>
+        <button className={icon} aria-label="Diminuir zoom" disabled={zoom<=0.03} onClick={()=>{autoFit.current=false;setZoom(z=>Math.max(0.03,z/1.35))}}><Minus size={14}/></button>
+        <button className={btn} title="Restaurar zoom" onClick={()=>{autoFit.current=false;setZoom(1)}}>{Math.round(zoom*100)}%</button>
+        <button className={icon} aria-label="Aumentar zoom" disabled={zoom>=2} onClick={()=>{autoFit.current=false;setZoom(z=>Math.min(2,z*1.35))}}><Plus size={14}/></button>
+        {remote===undefined&&<>
+          <button className={btn} onClick={()=>{autoFit.current=true;fit()}}>Enquadrar tudo</button>
+          <button className={btn} onClick={()=>showPicker({locate:true})}>Localizar</button>
+        </>}
         {!readOnly&&<button className={btn+" bg-accentBg text-accent"} disabled={locked} onClick={()=>showPicker({})}><Plus size={15}/>Adicionar nó</button>}
       </div>
     </header>
@@ -249,7 +270,7 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
                     if(shift[e.key]){e.preventDefault();const [dx,dy]=shift[e.key];void apply({type:"placeNode",node:{...node,x:Math.max(0,Math.min(50000,node.x+dx)),y:Math.max(0,Math.min(50000,node.y+dy))}})}}}><Grip size={16}/></button>
                 <span className="flex-1 text-xs text-textMuted">{PREPARATION_LABELS[entry.kind]}</span>
                 {!readOnly&&<><button className="touch-none cursor-crosshair rounded p-1 text-accent" disabled={locked} title="Clique ou arraste para vincular" aria-label={"Vincular a "+entry.title} {...connectionHandle(entry)}><Plus size={16}/></button>
-                <button className="rounded p-1 text-textMuted" disabled={locked} title="Recolher nó do quadro" aria-label={"Recolher "+entry.title} onClick={()=>void apply({type:"hideNode",id:node.id})}><X size={14}/></button></>}
+                {remote!==undefined&&<button className="rounded p-1 text-textMuted" disabled={locked} title="Recolher nó do quadro" aria-label={"Recolher "+entry.title} onClick={()=>void apply({type:"hideNode",id:node.id})}><X size={14}/></button>}</>}
               </div>
               <button onClick={()=>onOpen(entry.id)} className="mx-3 mt-1 min-h-8 shrink-0 text-left text-sm font-semibold leading-tight text-textH hover:text-accent" title={entry.title}><span className="line-clamp-2">{entry.title}</span></button>
               {node.expanded?<div className="mx-3 min-h-0 flex-1 overflow-y-auto text-xs text-textMuted">
@@ -269,13 +290,13 @@ export function PreparationBoard({campaignId,entries,onEntries,onOpen,initialId,
         </div>
       </div>
     </div>
-    {picker&&<Modal title={picker.exits?"Revelar referência":picker.source?"Vincular a "+picker.source.title:"Adicionar nó"} onClose={()=>{if(!busy)setPicker(undefined)}}>
+    {picker&&<Modal title={picker.locate?"Localizar no mapa":picker.exits?"Revelar referência":picker.source?"Vincular a "+picker.source.title:"Adicionar nó"} onClose={()=>{if(!busy)setPicker(undefined)}}>
       <div className="grid gap-3">
         {!picker.targetId&&<input autoFocus className="input-base" aria-label="Nome do registro" placeholder="Nome do registro" maxLength={200} value={search} onChange={e=>setSearch(e.target.value)}/>}
         {picker.source&&!picker.exits&&<label className="grid gap-1 text-sm">Relação a partir de {picker.source.title}<input className="input-base" maxLength={120} value={label} onChange={e=>setLabel(e.target.value)}/></label>}
         <div className="grid max-h-56 gap-1 overflow-y-auto">{choices.map(entry=><button key={entry.id} className={btn+" justify-between text-left"} disabled={locked||!!picker.source&&!label.trim()} onClick={()=>void choose(entry)}><span>{entry.title}</span><small>{picker.exits?adjacent.get(picker.source!.id)?.get(entry.id)?.label:PREPARATION_LABELS[entry.kind]}</small></button>)}</div>
         {!choices.length&&<p className="text-sm text-textMuted">Nenhum registro encontrado.</p>}
-        {!picker.exits&&!picker.targetId&&<div className="flex flex-wrap gap-2 border-t border-border pt-3">
+        {!picker.locate&&!picker.exits&&!picker.targetId&&<div className="flex flex-wrap gap-2 border-t border-border pt-3">
           <Select aria-label="Tipo do novo registro" value={kind} onChange={e=>setKind(e.target.value as PreparationKind)}>{PREPARATION_KINDS.map(type=><option key={type} value={type}>{PREPARATION_LABELS[type]}</option>)}</Select>
           <button className={btn+" bg-accentBg text-accent"} disabled={locked||!search.trim()||!!picker.source&&!label.trim()} onClick={()=>void choose()}><Plus size={15}/>Criar {search.trim()?"“"+search.trim()+"”":"registro"}</button>
         </div>}

@@ -1,6 +1,6 @@
 import { requireSession } from "../../../server/session.js"
 import { ApiError,handleApiError,jsonResponse,readJsonObject } from "../../../server/api.js"
-import { listPreparation,savePreparation,createRelatedPreparation,setPreparationArchived,preparationHistory,rollPreparationTable } from "../../../server/preparation.js"
+import { libraryPage,listPreparation,savePreparation,createRelatedPreparation,setPreparationArchived,preparationHistory,rollPreparationTable } from "../../../server/preparation.js"
 import { publicTableRollDestination, publishPreparationTableRoll } from "../../../server/preparationPublicRoll.js"
 type Context={params?:Promise<{campaignId?:string}>}
 async function contextFor(request:Request,context?:Context){
@@ -9,7 +9,7 @@ async function contextFor(request:Request,context?:Context){
  return {campaignId,userId:session.user.id,userName:session.user.name}
 }
 export async function GET(request:Request,context?:Context){
- try{const {campaignId,userId}=await contextFor(request,context);const id=new URL(request.url).searchParams.get("history");return jsonResponse(id?{versions:await preparationHistory(campaignId,userId,id)}:{entries:await listPreparation(campaignId,userId)})}catch(error){return handleApiError(error)}
+ try{const {campaignId,userId}=await contextFor(request,context);const params=new URL(request.url).searchParams;if(params.get("view")==="library")return jsonResponse(await libraryPage(campaignId,userId,params.get("after")));const id=params.get("history");return jsonResponse(id?{versions:await preparationHistory(campaignId,userId,id)}:{entries:await listPreparation(campaignId,userId)})}catch(error){return handleApiError(error)}
 }
 export async function POST(request:Request,context?:Context){
  try {

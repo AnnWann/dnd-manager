@@ -99,3 +99,14 @@ test("creating from a node writes the destination and the correctly directed rel
   await assert.rejects(model.createRelatedPreparation("campaign","dm",body))
   assert.equal(rows.size,2)
 })
+
+test("library overview includes isolated and connected entries beyond the old board limit, preserving a partial saved layout",()=>{
+  const ids=Array.from({length:508},(_,i)=>String(i))
+  const edges=[{from:"2",to:"5",label:"aliado",notes:""}]
+  const saved={...first,id:"2",x:330,y:200}
+  const nodes=model.libraryLayout(ids,edges,[saved,{...first,id:"archived"}])
+  assert.equal(nodes.length,508)
+  assert.deepEqual(nodes.find(n=>n.id==="2"),saved)
+  assert.deepEqual(new Set(nodes.map(n=>n.id)),new Set(ids))
+  assert.equal(new Set(nodes.map(n=>n.x+","+n.y)).size,508)
+})
