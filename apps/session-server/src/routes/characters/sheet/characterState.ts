@@ -1,3 +1,4 @@
+import { MAX_EXHAUSTION_LEVELS } from "../../../../../web/src/shared/rest/campaignRestRules";
 import type {
   SessionAttribute,
   SessionAttributesState,
@@ -75,7 +76,7 @@ export function normalizeStatsSeed(stats: SessionStatsState | undefined): Sessio
     initiativeAdjustment: finite(stats.initiativeAdjustment),
     mobilityAdjustment: finite(stats.mobilityAdjustment),
     passivePerceptionAdjustment: finite(stats.passivePerceptionAdjustment),
-    exhaustion: clamp(integer(stats.exhaustion), 0, 6),
+    exhaustion: clamp(integer(stats.exhaustion), 0, MAX_EXHAUSTION_LEVELS),
     inspiration: Boolean(stats.inspiration),
     experience: Math.max(0, integer(stats.experience)),
   };
@@ -441,7 +442,7 @@ function validateOperation(
       if (!Number.isFinite(operation.value) || !Number.isFinite(operation.calculatedValue)) return invalid("INVALID_STAT_VALUE", "Initiative value and automatic value must be finite.");
       break;
     case "character.stat.exhaustion.set":
-      if (!validInteger(operation.value) || operation.value < 0 || operation.value > 6) return invalid("INVALID_EXHAUSTION", "Exhaustion must be an integer from 0 to 6.");
+      if (!validInteger(operation.value) || operation.value < 0 || operation.value > MAX_EXHAUSTION_LEVELS) return invalid("INVALID_EXHAUSTION", "Exhaustion is outside the supported range.");
       break;
     case "character.stat.experience.set":
       if (!validInteger(operation.value) || operation.value < 0) return invalid("INVALID_EXPERIENCE", "Experience must be a non-negative integer.");

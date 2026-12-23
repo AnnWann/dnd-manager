@@ -1,3 +1,5 @@
+import { useOptionalSessionRuntime } from "../../../../../session-runtime/useSessionRuntime"
+import { describeExhaustion, normalizeCampaignRestRules } from "../../../../../../shared/rest/campaignRestRules"
 import { StatShell } from "../../../../../../../../../packages/game-ui/src/StatShell"
 import { Sparkles } from "lucide-react"
 
@@ -26,11 +28,13 @@ export function GroupStats({
   const { dispatchStatOperation } = useCharacterWorkspace()
   const proficiency = character.getProficiencyBonus()
   const exhaustion = character.get("sheet").stats.exhaustion ?? 0
+  const restRuntime = useOptionalSessionRuntime()
+  const exhaustionRules = normalizeCampaignRestRules(restRuntime?.runtimeConfigSnapshot?.config.restRules).exhaustion
   const inspiration = character.get("sheet").stats.inspiration ?? false
   const characterId = character.get("id")
 
   function setExhaustion(value: number) {
-    const nextExhaustion = Math.max(0, Math.min(6, Math.trunc(value) || 0))
+    const nextExhaustion = Math.max(0, Math.min(exhaustionRules.levels.length, Math.trunc(value) || 0))
     if (dispatchStatOperation({
       type: "character.stat.exhaustion.set",
       characterId,
@@ -122,7 +126,8 @@ export function GroupStats({
           <Input
             type="number"
             min={0}
-            max={6}
+            max={exhaustionRules.levels.length}
+              title={describeExhaustion(exhaustionRules, exhaustion)}
             className="mt-1 text-center"
             value={exhaustion}
             onChange={(event) => setExhaustion(Number(event.target.value))}

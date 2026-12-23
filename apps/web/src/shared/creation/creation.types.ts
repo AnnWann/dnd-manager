@@ -1,3 +1,4 @@
+import type { CampaignRestRules } from "../rest/campaignRestRules"
 import type { CriticalDamageSettings } from "../session-runtime/criticalDamage"
 import type { CharacterType } from "../../models/characters/CharacterType"
 import type {
@@ -25,6 +26,7 @@ export type CreationState = {
   /** Campaign-wide rule for when character level-ups become available. */
   progression?: CampaignProgressionSettings
   /** Campaign-wide requirements for supplies consumed by a full long rest. */
+  restRules?: CampaignRestRules
   longRestSupplies?: LongRestSupplySettings
   characters: CreationCharacterConfiguration[]
   spells: Spell[]

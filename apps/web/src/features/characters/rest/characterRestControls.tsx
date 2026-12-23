@@ -11,11 +11,7 @@ import { Coffee, Moon, Sparkles, X } from "lucide-react"
 import { Button } from "../../../components/ui/Button"
 import { usePartyInventorySettings } from "../../../contexts/partyInventorySettingsContext"
 import { Input } from "../../../components/ui/Input"
-import {
-  DICE_ROLL_RESULT_EVENT,
-  requestManualDiceRoll,
-} from "../../../lib/diceRoller"
-import type { SessionDiceRollResult } from "../../../shared/session-runtime/diceRollProtocol"
+import { normalizeCampaignRestRules, rollShortRestHealing } from "../../../shared/rest/campaignRestRules"
 import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRuntime"
 import type {
   SessionDieSides,
@@ -97,6 +93,12 @@ export function CharacterRestControls({
   const [shortRestOpen, setShortRestOpen] = useState(false)
   const [longRestOpen, setLongRestOpen] = useState(false)
   const characterId = character.get("id")
+  const recoveryRules = normalizeCampaignRestRules(runtime?.runtimeConfigSnapshot?.config.restRules)
+  const spellRecovery = character.get("magic")?.longRestSpellRecovery
+  const spellRecoveryProgress = spellRecovery?.interval === recoveryRules.spellSlotRestInterval
+    ? spellRecovery.completed
+    : 0
+  const hasSpentSpellSlots = Object.values(character.getSpellSlots()).some(slot => slot && slot.current < slot.max)
   const authoritativeHitDice = runtime?.hpByCharacterId[characterId]?.hitDice
   const longRestSupplySettings = normalizeLongRestSupplySettings(
     runtime?.runtimeConfigSnapshot?.config.longRestSupplies,
@@ -107,15 +109,16 @@ export function CharacterRestControls({
   const longRestInventory = partyInventoryAccessible ? sharedRestSupplies : character.get("inventory")
 
   function completeShortRest(
-    healing: number,
     hitDiceConsumption: HitDiceConsumption,
+    physicalHealing?: number,
   ) {
     if (runtime) {
       if (runtime.status === "connected") {
         runtime.dispatchHpOperation({
           type: "character.rest.short",
           characterId,
-          healing,
+          healing: physicalHealing ?? 0,
+          rollHitDice: physicalHealing === undefined,
           hitDiceConsumption: Object.fromEntries(
             Object.entries(hitDiceConsumption).map(([side, amount]) => [
               side as SessionDieSides,
@@ -128,7 +131,11 @@ export function CharacterRestControls({
       }
     } else {
       updateCharacter(characterId, (current) =>
-        takeShortRest(current, healing, hitDiceConsumption),
+        takeShortRest(current, rollShortRestHealing(
+          hitDiceConsumption,
+          current.getEffectiveAttributeModifier("con"),
+          sides => 1 + Math.floor(Math.random() * sides),
+        ), hitDiceConsumption),
       )
     }
 
@@ -226,7 +233,8 @@ export function CharacterRestControls({
         open={shortRestOpen}
         character={character}
         authoritativeHitDice={authoritativeHitDice}
-        diceRollingAvailable={runtime?.status === "connected"}
+        unavailable={Boolean(runtime && runtime.status !== "connected")}
+        usePhysicalDice={runtime?.runtimeConfigSnapshot?.config.diceRollingEnabled === false}
         onClose={() => setShortRestOpen(false)}
         onConfirm={completeShortRest}
       />
@@ -236,6 +244,10 @@ export function CharacterRestControls({
         character={character}
         partyInventory={longRestInventory}
         settings={longRestSupplySettings}
+        spellRecoveryProgress={hasSpentSpellSlots && recoveryRules.spellSlots !== "none"
+          && recoveryRules.spellSlotRestInterval > 1
+          ? `${spellRecoveryProgress}/${recoveryRules.spellSlotRestInterval} descansos completos para recuperar espaços de magia.`
+          : undefined}
         inventorySource={
           partyInventoryAccessible ? "group" : "character"
         }
@@ -250,218 +262,96 @@ function ShortRestDialog({
   open,
   character,
   authoritativeHitDice,
-  diceRollingAvailable,
+  unavailable,
+  usePhysicalDice,
   onClose,
   onConfirm,
 }: {
   open: boolean
   character: CharacterTemplate
   authoritativeHitDice?: SessionHitDiceState
-  diceRollingAvailable: boolean
+  unavailable: boolean
+  usePhysicalDice: boolean
   onClose: () => void
-  onConfirm: (
-    healing: number,
-    hitDiceConsumption: HitDiceConsumption,
-  ) => void
+  onConfirm: (selection: HitDiceConsumption, physicalHealing?: number) => void
 }) {
-  const [healing, setHealing] = useState(0)
-  const [hitDiceConsumption, setHitDiceConsumption] = useState<HitDiceConsumption>({})
-  const [pendingRolls, setPendingRolls] = useState<Record<string, DieSides>>({})
+  const [selection, setSelection] = useState<HitDiceConsumption>({})
+  const [physicalHealing, setPhysicalHealing] = useState("")
   const constitutionModifier = character.getEffectiveAttributeModifier("con")
-
-  const availableHitDice = useMemo(() => {
-    if (authoritativeHitDice) {
-      return DIE_ORDER.flatMap((side) => {
-        const pool = authoritativeHitDice[side]
-        return pool && pool.current > 0
-          ? [{ side, current: pool.current, max: pool.max }]
-          : []
-      })
-    }
-
-    const hitDice = character.get("sheet").HP.hitDice
-    return DIE_ORDER.flatMap((side) => {
-      const pool = hitDice[side]
-      return pool && pool.current.quantity > 0
-        ? [{ side, current: pool.current.quantity, max: pool.max.quantity }]
-        : []
-    })
-  }, [authoritativeHitDice, character])
-
-  useEffect(() => {
-    if (!open || typeof window === "undefined") return
-
-    const handleResult = (event: Event) => {
-      const result = (event as CustomEvent<SessionDiceRollResult>).detail
-      const side = pendingRolls[result.requestId]
-      if (!side) return
-
-      setHealing((current) => current + Math.max(0, Math.trunc(result.total)))
-      setHitDiceConsumption((current) => ({
-        ...current,
-        [side]: (current[side] ?? 0) + 1,
-      }))
-      setPendingRolls((current) => {
-        const next = { ...current }
-        delete next[result.requestId]
-        return next
-      })
-    }
-
-    window.addEventListener(DICE_ROLL_RESULT_EVENT, handleResult)
-    return () => window.removeEventListener(DICE_ROLL_RESULT_EVENT, handleResult)
-  }, [open, pendingRolls])
+  const localHitDice = character.get("sheet").HP.hitDice
+  const available = DIE_ORDER.flatMap(side => {
+    const current = authoritativeHitDice
+      ? authoritativeHitDice[side]?.current ?? 0
+      : localHitDice[side]?.current.quantity ?? 0
+    return current > 0 ? [{ side, current }] : []
+  })
+  const dice = Object.fromEntries(available.map(({ side, current }) => [
+    side, Math.min(current, selection[side] ?? 0),
+  ]))
+  const total = Object.values(dice).reduce((sum, amount) => sum + amount, 0)
+  const maxHealing = rollShortRestHealing(dice, constitutionModifier, sides => sides)
+  const minHealing = rollShortRestHealing(dice, constitutionModifier, () => 1)
+  const enteredHealing = Number(physicalHealing)
+  const validPhysicalHealing = physicalHealing.trim() !== "" && Number.isInteger(enteredHealing)
+    && enteredHealing >= minHealing && enteredHealing <= maxHealing
 
   if (!open) return null
 
-  const totalDice = Object.values(hitDiceConsumption).reduce(
-    (total, amount) => total + (amount ?? 0),
-    0,
-  )
-
-  function resetAndClose() {
-    setHealing(0)
-    setHitDiceConsumption({})
-    setPendingRolls({})
+  function close() {
+    setSelection({})
+    setPhysicalHealing("")
     onClose()
   }
 
-  function confirm() {
-    onConfirm(Math.max(0, Math.trunc(healing)), hitDiceConsumption)
-    setHealing(0)
-    setHitDiceConsumption({})
-    setPendingRolls({})
-  }
-
-  function rollHitDie(side: DieSides) {
-    if (!diceRollingAvailable) return
-
-    const pool = availableHitDice.find((entry) => entry.side === side)
-    if (!pool) return
-
-    const consumed = hitDiceConsumption[side] ?? 0
-    const alreadyPending = Object.values(pendingRolls).some((pendingSide) => pendingSide === side)
-    if (alreadyPending || consumed >= pool.current) return
-
-    const modifier =
-      constitutionModifier === 0
-        ? ""
-        : constitutionModifier > 0
-          ? `+${constitutionModifier}`
-          : String(constitutionModifier)
-
-    const requested = requestManualDiceRoll({
-      characterId: character.get("id"),
-      expression: `1${side}${modifier}`,
-      label: `Dado de Vida (${side})`,
-    })
-    if (!requested.ok || !requested.requestId) return
-
-    const requestId = requested.requestId
-    setPendingRolls((current) => ({ ...current, [requestId]: side }))
-
-    window.setTimeout(() => {
-      setPendingRolls((current) => {
-        if (!current[requestId]) return current
-        const next = { ...current }
-        delete next[requestId]
-        return next
-      })
-    }, 8000)
-  }
-
   return (
-    <ModalShell onClose={resetAndClose} maxWidth="max-w-lg" fitContent>
+    <ModalShell onClose={close} maxWidth="max-w-lg" fitContent>
       <DialogHeader
         id="short-rest-title"
         title="Descanso curto"
-        description="Informe a cura recebida e quantos dados de vida serão consumidos. Recursos de descanso curto e espaços de pacto serão restaurados."
-        onClose={resetAndClose}
+        description={usePhysicalDice
+          ? "Escolha todos os dados antes de rolá-los fisicamente. Informe a cura total e confirme para concluir."
+          : "Escolha todos os dados antes de confirmar. A confirmação rola o lote, aplica a cura e restaura os recursos de descanso curto."}
+        onClose={close}
       />
-
-      <div className="grid content-start gap-4 py-4">
-        <label className="grid gap-1.5">
-          <span className="text-xs font-medium text-textH">Pontos de vida recuperados</span>
-          <Input
-            type="number"
-            min={0}
-            value={healing}
-            onChange={(event) => setHealing(Math.max(0, Math.trunc(Number(event.target.value) || 0)))}
-          />
-        </label>
-
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-textH">Dados de vida consumidos</span>
-            <span className="text-[11px] font-semibold text-textMuted">Total: {totalDice}</span>
-          </div>
-          <p className="text-[11px] leading-4 text-textMuted">
-            Ao rolar um dado de vida, o modificador de Constituição é aplicado automaticamente e a cura resultante é somada acima.
-            {!diceRollingAvailable ? " Entre em uma sessão conectada para usar a rolagem integrada." : ""}
-          </p>
-
-          {availableHitDice.length > 0 ? (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {availableHitDice.map(({ side, current, max }) => {
-                const currentAmount = hitDiceConsumption[side] ?? 0
-                const isRolling = Object.values(pendingRolls).some(
-                  (pendingSide) => pendingSide === side,
-                )
-                const canRoll =
-                  diceRollingAvailable &&
-                  !isRolling &&
-                  currentAmount < current
-
-                return (
-                  <div key={side} className="grid gap-2 rounded-lg border border-border bg-bg-subtle p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <span>
-                        <span className="block text-sm font-semibold text-textH">{side}</span>
-                        <span className="block text-[11px] text-textMuted">{current}/{max} disponíveis</span>
-                      </span>
-                      <span className="text-[10px] font-medium text-textMuted">
-                        CON {constitutionModifier >= 0 ? "+" : ""}{constitutionModifier}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-[80px_minmax(0,1fr)] gap-2">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={current}
-                        className="text-center"
-                        value={currentAmount}
-                        disabled={isRolling}
-                        aria-label={`Dados ${side} consumidos`}
-                        onChange={(event) => {
-                          const nextAmount = Math.max(0, Math.min(current, Math.trunc(Number(event.target.value) || 0)))
-                          setHitDiceConsumption((value) => ({ ...value, [side]: nextAmount }))
-                        }}
-                      />
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={!canRoll}
-                        onClick={() => rollHitDie(side)}
-                      >
-                        {isRolling ? "Rolando..." : `Rolar ${side}`}
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed border-border bg-bg-subtle px-3 py-4 text-center text-xs text-textMuted">
-              Nenhum dado de vida disponível. O descanso ainda pode restaurar habilidades e espaços de pacto.
-            </div>
-          )}
-        </div>
+      <div className="grid gap-3 py-4">
+        {available.map(({ side, current }) => (
+          <label key={side} className="flex items-center justify-between gap-3">
+            <span className="text-sm text-textH">{side} · {current} disponíveis</span>
+            <Input
+              type="number"
+              min={0}
+              max={current}
+              className="w-24 text-center"
+              value={dice[side]}
+              aria-label={`Quantidade de dados ${side}`}
+              onChange={(event) => {
+                const count = Math.max(0, Math.min(current, Math.trunc(Number(event.target.value) || 0)))
+                setSelection(value => ({ ...value, [side]: count }))
+                setPhysicalHealing("")
+              }}
+            />
+          </label>
+        ))}
+        <p className="text-xs text-textMuted">
+          {total} dado(s) selecionado(s) · CON {constitutionModifier >= 0 ? "+" : ""}{constitutionModifier} por dado
+        </p>
+        {usePhysicalDice && total > 0 ? (
+          <label className="grid gap-1 text-sm text-textH">
+            Cura total dos dados físicos
+            <Input type="number" min={minHealing} max={maxHealing} value={physicalHealing}
+              onChange={event => setPhysicalHealing(event.target.value)} />
+          </label>
+        ) : null}
       </div>
-
       <div className="flex justify-end gap-2 border-t border-border pt-4">
-        <Button size="sm" variant="secondary" onClick={resetAndClose}>Cancelar</Button>
-        <Button size="sm" variant="primary" onClick={confirm}>Concluir descanso</Button>
+        <Button size="sm" variant="secondary" onClick={close}>Cancelar</Button>
+        <Button size="sm" variant="primary" disabled={unavailable || usePhysicalDice && total > 0 && !validPhysicalHealing}
+          onClick={() => {
+            onConfirm(dice, usePhysicalDice ? (total ? enteredHealing : 0) : undefined)
+            close()
+          }}>
+          {total && !usePhysicalDice ? "Rolar e concluir" : "Concluir descanso"}
+        </Button>
       </div>
     </ModalShell>
   )
@@ -472,6 +362,7 @@ function LongRestDialog({
   character,
   partyInventory,
   settings,
+  spellRecoveryProgress,
   inventorySource,
   onClose,
   onConfirm,
@@ -480,6 +371,7 @@ function LongRestDialog({
   character: CharacterTemplate
   partyInventory: Itemmable[]
   settings: LongRestSupplySettings
+  spellRecoveryProgress?: string
   inventorySource: "group" | "character"
   onClose: () => void
   onConfirm: (selection: LongRestSupplySelection[]) => void
@@ -591,6 +483,7 @@ function LongRestDialog({
       />
 
       <div className="grid min-h-0 gap-4 overflow-y-auto py-4 pr-1">
+        {spellRecoveryProgress ? <p className="text-sm text-textMuted">{spellRecoveryProgress}</p> : null}
         {settings.enabled ? (
           <div className="grid gap-3">
             {settings.food.enabled ? (

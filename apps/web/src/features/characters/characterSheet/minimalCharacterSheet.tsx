@@ -1,3 +1,4 @@
+import { describeExhaustion, normalizeCampaignRestRules } from "../../../shared/rest/campaignRestRules"
 import { canFitPocketItems } from "../../../models/items/itemPocketability"
 import { CharacterMacrosPanel } from "./CharacterMacrosPanel"
 import { getCharacterConditions } from "../../../models/characters/characterConditionStorage"
@@ -117,6 +118,7 @@ export function MinimalCharacterSheet({
     moveEquippedItem,
   } = useCharacterWorkspace()
   const sessionRuntime = useOptionalSessionRuntime()
+  const exhaustionRules = normalizeCampaignRestRules(sessionRuntime?.runtimeConfigSnapshot?.config.restRules).exhaustion
   const [playTab, setPlayTab] = useState("attacks")
   const playTabs = [
     { id: "attacks", label: "Ataques" },
@@ -237,7 +239,7 @@ export function MinimalCharacterSheet({
   }
 
   function setExhaustion(value: number) {
-    const next = Math.max(0, Math.min(6, Math.trunc(value) || 0))
+    const next = Math.max(0, Math.min(exhaustionRules.levels.length, Math.trunc(value) || 0))
     if (dispatchStatOperation({ type: "character.stat.exhaustion.set", characterId, value: next })) return
     updateCharacter(characterId, (current) => current.withStat("exhaustion", next))
   }
@@ -286,7 +288,8 @@ export function MinimalCharacterSheet({
             adjustment={getStatAdjustment(character, "passivePerceptionAdjustment")}
             onChange={(value) => updateDerivedStat("passive_perception", value, getCalculatedPassivePerception)}
           />
-          <CompactNumberField label="Exaustão" value={sheet.stats.exhaustion ?? 0} min={0} max={6} onChange={setExhaustion} />
+          <CompactNumberField label="Exaustão" value={sheet.stats.exhaustion ?? 0} min={0} max={exhaustionRules.levels.length} onChange={setExhaustion} />
+          {sheet.stats.exhaustion ? <span className="text-xs text-textMuted">{describeExhaustion(exhaustionRules, sheet.stats.exhaustion)}</span> : null}
           <ReadOnlyStat label="Proficiência" value={formatSigned(proficiency)} />
           <button
             type="button"

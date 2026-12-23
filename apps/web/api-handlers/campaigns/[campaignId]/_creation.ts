@@ -1,3 +1,4 @@
+import { normalizeCampaignRestRules } from "../../../src/shared/rest/campaignRestRules.js"
 import { isCriticalDamageSettings } from "../../../src/shared/session-runtime/criticalDamage.js"
 import {
   CampaignMemberStatus,
@@ -192,6 +193,7 @@ export async function PATCH(
     const nextProgression = domains.settings
       ? normalizeCampaignProgressionSettings(data.progression)
       : normalizeCampaignProgressionSettings(currentSnapshot.data.progression)
+    const restRules = normalizeCampaignRestRules(domains.settings ? data.restRules : currentSnapshot.data.restRules)
     const nextLongRestSupplies = domains.settings
       ? normalizeLongRestSupplySettings(data.longRestSupplies)
       : normalizeLongRestSupplySettings(currentSnapshot.data.longRestSupplies)
@@ -398,6 +400,7 @@ export async function PATCH(
             diceRollingEnabled: nextDiceRollingEnabled,
             criticalDamage: nextCriticalDamage,
             progression: nextProgression,
+            restRules,
             longRestSupplies: nextLongRestSupplies,
             creatureFolders: nextCreatureFolders,
           },
@@ -409,6 +412,7 @@ export async function PATCH(
             diceRollingEnabled: nextDiceRollingEnabled,
             criticalDamage: nextCriticalDamage,
             progression: nextProgression,
+            restRules,
             longRestSupplies: nextLongRestSupplies,
             creatureFolders: nextCreatureFolders,
           },
@@ -490,6 +494,7 @@ function projectCreationSnapshot(
       diceRollingEnabled: snapshot.data.diceRollingEnabled,
       criticalDamage: snapshot.data.criticalDamage,
       progression: access.settings ? snapshot.data.progression : undefined,
+      restRules: access.settings ? snapshot.data.restRules : undefined,
       longRestSupplies: access.settings ? snapshot.data.longRestSupplies : undefined,
       characters: access.settings ? snapshot.data.characters : [],
       spells: access.magic ? snapshot.data.spells : [],
@@ -673,6 +678,7 @@ async function buildCreationSnapshot(
     diceRollingEnabled,
     criticalDamage: isCriticalDamageSettings(markerData?.criticalDamage) ? markerData.criticalDamage : undefined,
     progression,
+    restRules: normalizeCampaignRestRules(markerData?.restRules),
     longRestSupplies,
     characters,
     spells,
@@ -806,6 +812,7 @@ function readCreationState(value: unknown): CreationState {
     ...(state as unknown as CreationState),
     diceRollingEnabled: state.diceRollingEnabled !== false,
     progression: normalizeCampaignProgressionSettings(state.progression),
+    restRules: normalizeCampaignRestRules(state.restRules),
     longRestSupplies: normalizeLongRestSupplySettings(state.longRestSupplies),
     creatureFolders: readCreatureFolders(state.creatureFolders),
   }
