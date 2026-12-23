@@ -61,3 +61,37 @@ test("long rest waits for the next complete rest and a partial rest breaks the s
   const partial = takePartialLongRest(first, undefined, rules)
   assert.equal(takeLongRest(partial, undefined, rules).getSpellSlots()[1].current, 0)
 })
+
+test("exhaustion presets change derived stats and combine roll modes", () => {
+  const rules14 = normalizeCampaignRestRules({ exhaustion: { preset: "2014" } }).exhaustion
+  const rules24 = normalizeCampaignRestRules({ exhaustion: { preset: "2024" } }).exhaustion
+  const exhausted = character().withStat("exhaustion", 4).withExhaustionRules(rules14)
+  assert.equal(exhausted.getEffectiveMaxHp(), 10)
+  assert.equal(exhausted.getExhaustionRollMode("save", "normal"), "disadvantage")
+  assert.equal(exhausted.getExhaustionRollMode("save", "advantage"), "normal")
+  const base = character()
+  const modern = base.withExhaustionRules(rules24)
+  assert.equal(modern.getSavingThrowBonus("con"), base.getSavingThrowBonus("con") - 4)
+  assert.equal(modern.getEffectiveMobility(), base.getEffectiveMobility() - 3)
+})
+
+test("custom formulas resolve recovery and independently grant advantage and disadvantage", () => {
+  const rules = normalizeCampaignRestRules({
+    hitDice: "none", spellSlots: "none",
+    formulas: { hitDice: "min(missing, 1)", spellSlots: "if(circle == 1, 1, 0)" },
+    exhaustion: { preset: "custom", levels: ["", ""], formulas: {
+      disadvantage: "save == 1", advantage: "attack == 1",
+      d20: "if(check == 1, -level, 0)", recovery: "level",
+    } },
+  })
+  const base = character()
+  const custom = base.withExhaustionRules(rules.exhaustion)
+  assert.equal(custom.getExhaustionRollMode("save", "normal"), "disadvantage")
+  assert.equal(custom.getExhaustionRollMode("attack", "normal"), "advantage")
+  assert.equal(custom.getEffectiveAbilityCheckBonus("con"), base.getEffectiveAbilityCheckBonus("con") - 2)
+  assert.equal(rollShortRestHealing({ d8: 2 }, 1, () => 3, "die * 2 + con"), 14)
+  const recovered = takeLongRest(custom, undefined, rules)
+  assert.equal(recovered.get("sheet").stats.exhaustion, 0)
+  assert.equal(recovered.get("sheet").HP.hitDice.d8.current.quantity, 3)
+  assert.equal(recovered.getSpellSlots()[1].current, 1)
+})

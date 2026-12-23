@@ -1,4 +1,4 @@
-import { normalizeCampaignRestRules } from "../../../src/shared/rest/campaignRestRules.js"
+import { normalizeCampaignRestRules, validateCampaignRestFormulas } from "../../../src/shared/rest/campaignRestRules.js"
 import { isCriticalDamageSettings } from "../../../src/shared/session-runtime/criticalDamage.js"
 import {
   CampaignMemberStatus,
@@ -194,6 +194,8 @@ export async function PATCH(
       ? normalizeCampaignProgressionSettings(data.progression)
       : normalizeCampaignProgressionSettings(currentSnapshot.data.progression)
     const restRules = normalizeCampaignRestRules(domains.settings ? data.restRules : currentSnapshot.data.restRules)
+    const restFormulaError = validateCampaignRestFormulas(restRules)
+    if (domains.settings && restFormulaError) throw new ApiError(400, "INVALID_REST_FORMULA", restFormulaError)
     const nextLongRestSupplies = domains.settings
       ? normalizeLongRestSupplySettings(data.longRestSupplies)
       : normalizeLongRestSupplySettings(currentSnapshot.data.longRestSupplies)

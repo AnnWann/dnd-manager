@@ -112,7 +112,7 @@ export function SessionCharacterWorkspace({ children }: { children: ReactNode })
           )
         }
 
-        return [projected]
+        return [projected.withExhaustionRules(sessionRuntime.runtimeConfigSnapshot?.config.restRules?.exhaustion)]
       } catch (error) {
         console.error("[session-runtime] invalid authoritative character snapshot", {
           characterId,
@@ -127,6 +127,7 @@ export function SessionCharacterWorkspace({ children }: { children: ReactNode })
     sessionRuntime?.conditionsByCharacterId,
     sessionRuntime?.hpByCharacterId,
     sessionRuntime?.sessionCharactersById,
+    sessionRuntime?.runtimeConfigSnapshot?.config.restRules?.exhaustion,
   ])
 
   const projectedActiveCharacter = useMemo(() => {

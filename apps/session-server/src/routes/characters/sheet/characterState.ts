@@ -321,7 +321,7 @@ function createReverseOperation(
     case "character.stat.passivePerception.set":
       return { type: "character.stat.passivePerception.restore", characterId: before.characterId, adjustment: before.stats.passivePerceptionAdjustment };
     case "character.stat.exhaustion.set":
-      return { type: "character.stat.exhaustion.restore", characterId: before.characterId, value: before.stats.exhaustion };
+      return { type: "character.stat.exhaustion.restore", characterId: before.characterId, value: before.stats.exhaustion, hp: { current: before.current, maxHpBonus: before.maxHpBonus } };
     case "character.stat.inspiration.set":
       return { type: "character.stat.inspiration.restore", characterId: before.characterId, value: before.stats.inspiration };
     case "character.stat.experience.set":
@@ -340,7 +340,13 @@ function restoreSingleStat(
     case "character.stat.initiative.restore": state.stats.initiativeAdjustment = operation.adjustment; break;
     case "character.stat.mobility.restore": state.stats.mobilityAdjustment = operation.adjustment; break;
     case "character.stat.passivePerception.restore": state.stats.passivePerceptionAdjustment = operation.adjustment; break;
-    case "character.stat.exhaustion.restore": state.stats.exhaustion = operation.value; break;
+    case "character.stat.exhaustion.restore":
+      state.stats.exhaustion = operation.value;
+      if (operation.hp) {
+        state.current = operation.hp.current;
+        state.maxHpBonus = operation.hp.maxHpBonus;
+      }
+      break;
     case "character.stat.inspiration.restore": state.stats.inspiration = operation.value; break;
     case "character.stat.experience.restore": state.stats.experience = operation.value; break;
   }

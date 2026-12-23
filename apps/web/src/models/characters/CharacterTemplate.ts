@@ -1,3 +1,4 @@
+import { exhaustionD20, exhaustionRollMode, type CampaignRestRules, type ExhaustionRollKind } from "../../shared/rest/campaignRestRules"
 import type { DamageBonusContext } from "../bonuses/Bonus"
 import { normalizeCharacterMacros } from "./characterMacros"
 import { migrateCharacterProgressionData } from "../../data/classProgression/migration"
@@ -189,7 +190,22 @@ export type CharacterTemplateProps = {
 
 export class CharacterTemplate {
 
-  constructor(private readonly props: CharacterTemplateProps) {}
+  constructor(
+    private readonly props: CharacterTemplateProps,
+    public readonly exhaustionRules?: CampaignRestRules["exhaustion"],
+  ) {}
+
+  withExhaustionRules(rules: CampaignRestRules["exhaustion"] | undefined): CharacterTemplate {
+    return new CharacterTemplate(this.props, rules)
+  }
+
+  getExhaustionModifier(kind: ExhaustionRollKind): number {
+    return exhaustionD20(this.exhaustionRules, this.props.sheet.stats.exhaustion ?? 0, kind)
+  }
+
+  getExhaustionRollMode(kind: ExhaustionRollKind, mode: "normal" | "advantage" | "disadvantage") {
+    return exhaustionRollMode(this.exhaustionRules, this.props.sheet.stats.exhaustion ?? 0, kind, mode)
+  }
 
   get<K extends keyof CharacterTemplateProps>(key: K): CharacterTemplateProps[K] {
     return this.props[key]
@@ -199,7 +215,7 @@ export class CharacterTemplate {
     return new CharacterTemplate({
       ...this.props,
       ...patch
-    })
+    }, this.exhaustionRules)
   }
 
   static fromJSON(props: Partial<CharacterTemplateProps>): CharacterTemplate {

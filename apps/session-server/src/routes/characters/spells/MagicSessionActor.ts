@@ -148,7 +148,8 @@ export class SessionActor extends AbilitySessionActor {
 
     let current: CharacterTemplate;
     try {
-      current = hydrateCharacter(storedAbility, hp, conditions);
+      current = hydrateCharacter(storedAbility, hp, conditions)
+        .withExhaustionRules(runtimeConfig?.config.restRules?.exhaustion);
     } catch {
       sendError(webSocket, "MAGIC_STATE_INVALID", "The authoritative character snapshot is invalid.");
       return;
@@ -898,6 +899,7 @@ function hydrateCharacter(
       attributes: hp.attributesInitialized ? { ...hp.attributes } : sheet.attributes,
       savingThrowProficiencies: hp.savingThrowsInitialized ? { ...hp.savingThrows } : sheet.savingThrowProficiencies,
       skills: hp.skillsInitialized ? { ...hp.skills } : sheet.skills,
+      stats: hp.statsInitialized ? { ...sheet.stats, exhaustion: hp.stats.exhaustion } : sheet.stats,
       HP: {
         ...sheet.HP,
         current: hp.current,

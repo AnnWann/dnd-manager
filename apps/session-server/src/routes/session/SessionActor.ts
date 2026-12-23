@@ -1,4 +1,4 @@
-import { normalizeCampaignRestRules, rollShortRestHealing } from "../../../../web/src/shared/rest/campaignRestRules";
+import { getShortRestHealingBounds, normalizeCampaignRestRules, rollShortRestHealing } from "../../../../web/src/shared/rest/campaignRestRules";
 import { getPartyDepots, getDailyDepotSupplies, applyDailyDepotSupplies, type PartyDepot } from "../../../../web/src/models/items/PartyDepot";
 import { handleRollAdjustment, broadcastRollResult } from "./rollAdjustment";
 import { publishPublicTableRoll } from "./preparationTableRoll";
@@ -828,7 +828,7 @@ export class SessionActor extends DurableObject<Env> {
 
     let character: CharacterTemplate;
     try {
-      character = hydrateCharacterForRest(ability, hp, conditions);
+      character = hydrateCharacterForRest(ability, hp, conditions, runtimeConfig);
     } catch {
       this.sendError(webSocket, "CHARACTER_STATE_INVALID", "The authoritative character snapshot is invalid.");
       return;
@@ -880,7 +880,7 @@ export class SessionActor extends DurableObject<Env> {
           const sheet = abilities[id], targetHp = hpState[id], targetConditions = conditionsState[id];
           if (!targetHp || !sheet?.initialized || !targetConditions?.initialized) continue;
           try {
-            const target = hydrateCharacterForRest(sheet, targetHp, targetConditions);
+            const target = hydrateCharacterForRest(sheet, targetHp, targetConditions, runtimeConfig);
             hydratedCharacters.set(id, target);
             affinities[id] = getEffectiveDamageAffinities(target);
           } catch { affinities[id] = []; }
@@ -937,7 +937,7 @@ export class SessionActor extends DurableObject<Env> {
               this.sendError(webSocket, "TARGET_SAVE_UNAVAILABLE", "Não foi possível determinar a resistência de um alvo.");
               return;
             }
-            const save = rollActionD20("normal", saveBonus);
+            const save = rollActionD20(targetCharacter?.getExhaustionRollMode("save", "normal") ?? "normal", saveBonus);
             const success = save.total >= resolved.result.save.dc;
             saveFactor = success ? resolved.result.save.onSuccess === "full" ? 1
               : resolved.result.save.onSuccess === "half" ? 0.5 : 0 : 1;
@@ -1044,7 +1044,7 @@ export class SessionActor extends DurableObject<Env> {
 
     let character: CharacterTemplate;
     try {
-      character = hydrateCharacterForRest(ability, hp, conditions);
+      character = hydrateCharacterForRest(ability, hp, conditions, runtimeConfig);
     } catch {
       this.sendError(webSocket, "CHARACTER_STATE_INVALID", "The authoritative character snapshot is invalid.");
       return;
@@ -1328,10 +1328,18 @@ export class SessionActor extends DurableObject<Env> {
       this.sendError(webSocket, "INVALID_EXHAUSTION", "Exhaustion exceeds this campaign’s configured maximum.");
       return;
     }
-    const current = state[operation.characterId];
+    let current = state[operation.characterId];
     if (!current) {
       this.sendError(webSocket, "HP_NOT_INITIALIZED", "Authoritative state for this character has not been initialized by the MASTER.");
       return;
+    }
+
+    const storedAbility = abilities[operation.characterId];
+    const currentConditions = conditionsState[operation.characterId];
+    if (storedAbility?.initialized && currentConditions?.initialized && runtimeConfig) {
+      const character = hydrateCharacterForRest(storedAbility, current, currentConditions, runtimeConfig);
+      const effectiveMax = character.getEffectiveMaxHp();
+      current = { ...current, maxHpBonus: effectiveMax - getCurrentMaxHp(character), current: Math.min(current.current, effectiveMax) };
     }
 
     let effectiveOperation = operation;
@@ -1362,8 +1370,11 @@ export class SessionActor extends DurableObject<Env> {
       : operation.type === "character.hp.heal"
         ? "healingReceived"
         : null;
-    const storedAbility = abilities[operation.characterId];
-    const currentConditions = conditionsState[operation.characterId];
+    if (operation.type === "character.stat.exhaustion.set" && storedAbility?.initialized && currentConditions?.initialized) {
+      const character = hydrateCharacterForRest(storedAbility, storedNext, currentConditions, runtimeConfig);
+      storedNext.maxHpBonus = character.getEffectiveMaxHp() - getCurrentMaxHp(character);
+      storedNext.current = Math.min(storedNext.current, character.getEffectiveMaxHp());
+    }
     let automationAbility: SessionAbilityState | null = null;
     let record = result.record as unknown as SessionLogRecord;
 
@@ -1387,7 +1398,7 @@ export class SessionActor extends DurableObject<Env> {
 
     if (event && storedAbility?.initialized && currentConditions?.initialized && runtimeConfig) {
       try {
-        const hydrated = hydrateCharacterForRest(storedAbility, storedNext, currentConditions);
+        const hydrated = hydrateCharacterForRest(storedAbility, storedNext, currentConditions, runtimeConfig);
         const definitions = runtimeDefinitionsForCharacter(
           hydrated,
           runtimeConfig,
@@ -1435,7 +1446,7 @@ export class SessionActor extends DurableObject<Env> {
       currentLog: log,
       maxRecords: MAX_CHARACTER_STATE_LOG_RECORDS,
     });
-    this.broadcast({ type: "session.hp.updated", character: result.next });
+    this.broadcast({ type: "session.hp.updated", character: storedNext });
     if (automationAbility) {
       this.broadcastSessionRaw({ type: "session.abilities.updated", character: automationAbility });
     }
@@ -1469,7 +1480,7 @@ export class SessionActor extends DurableObject<Env> {
 
     let current: CharacterTemplate;
     try {
-      current = hydrateCharacterForRest(storedAbility, currentHp, currentConditions);
+      current = hydrateCharacterForRest(storedAbility, currentHp, currentConditions, runtimeConfig);
     } catch {
       this.sendError(webSocket, "REST_STATE_INVALID", "The authoritative character snapshot is invalid.");
       return;
@@ -1486,6 +1497,7 @@ export class SessionActor extends DurableObject<Env> {
     let reverseOperation: SessionLogRecord["reverseOperation"];
     let affectedScopes: string[] | undefined;
     let longRestUsedSharedInventory = false;
+    let shortRestRoll: { dice: { sides: number; value: number }[]; healing: number } | undefined;
 
     if (operation.type === "character.rest.short") {
       if (!Number.isInteger(operation.healing) || operation.healing < 0) {
@@ -1512,15 +1524,18 @@ export class SessionActor extends DurableObject<Env> {
             const value = rollServerDie(sides);
             hitDiceRolls.push({ sides, value });
             return value;
-          })
+          }, restRules.formulas?.shortHealing)
         : operation.healing;
-      if (!digital && (healing < rollShortRestHealing(operation.hitDiceConsumption, constitution, () => 1)
-        || healing > rollShortRestHealing(operation.hitDiceConsumption, constitution, sides => sides))) {
-        this.sendError(webSocket, "INVALID_SHORT_REST_HEALING", "Healing is outside the selected hit dice range.");
-        return;
+      if (!digital) {
+        const { min, max } = getShortRestHealingBounds(operation.hitDiceConsumption, constitution, restRules.formulas?.shortHealing);
+        if (healing < min || healing > max) {
+          this.sendError(webSocket, "INVALID_SHORT_REST_HEALING", "Healing is outside the selected hit dice range.");
+          return;
+        }
       }
       next = takeShortRest(current, healing, operation.hitDiceConsumption, restDefinitions);
       canonicalOperation = { ...operation, healing, hitDiceRolls };
+      if (hitDiceRolls.length) shortRestRoll = { dice: hitDiceRolls, healing };
       reverseOperation = {
         type: "session.rest.restore",
         characterId: operation.characterId,
@@ -1750,6 +1765,27 @@ export class SessionActor extends DurableObject<Env> {
       currentLog: log,
       maxRecords: MAX_CHARACTER_STATE_LOG_RECORDS,
     });
+
+    if (shortRestRoll) {
+      const diceBySide = new Map<number, number[]>();
+      for (const die of shortRestRoll.dice) {
+        const rolls = diceBySide.get(die.sides) ?? [];
+        rolls.push(die.value);
+        diceBySide.set(die.sides, rolls);
+      }
+      const groups = Array.from(diceBySide, ([sides, rolls]) => ({ sides, rolls, quantity: rolls.length }));
+      const sum = shortRestRoll.dice.reduce((total, die) => total + die.value, 0);
+      await broadcastRollResult(this.ctx.storage, this.ctx.getWebSockets(), {
+        type: "session.dice.result",
+        result: {
+          id: crypto.randomUUID(), requestId: record.id, actorId: connection.userId,
+          characterId: operation.characterId, sourceName: current.get("name"),
+          label: "Descanso curto · Dados de Vida", kind: "manual", mode: "normal",
+          groups, modifier: shortRestRoll.healing - sum, total: shortRestRoll.healing,
+          visibility: "public", createdAt: new Date().toISOString(),
+        },
+      });
+    }
 
     this.broadcastSessionRaw({ type: "session.abilities.updated", character: nextAbility });
     for (const notice of customAutomationNotices) {
@@ -2469,7 +2505,7 @@ function resolveServerActionRoll(
       };
     }
     const attack = rollActionD20(
-      request.mode,
+      character.getExhaustionRollMode("attack", request.mode),
       character.getEffectiveWeaponAttackBonus(
         weapon,
         character.getEffectiveAttributeModifier(attribute) + proficiency,
@@ -2526,7 +2562,7 @@ function resolveServerActionRoll(
         },
       };
     }
-    const attack = rollActionD20(request.mode, profile.attack);
+    const attack = rollActionD20(character.getExhaustionRollMode("attack", request.mode), profile.attack);
     const critical = attack.natural === 20;
     const groups = profile.damageDie
       ? [{
@@ -2645,7 +2681,7 @@ function resolveConfiguredAbilityRoll(
               getScopedCharacterBonuses(character, "weaponAttackBonus", attribute),
             )
           : character.getEffectiveAttackBonus(basic);
-    const attack = rollActionD20(request.mode, attackBonus);
+    const attack = rollActionD20(character.getExhaustionRollMode("attack", request.mode), attackBonus);
     result.attack = attack;
     result.critical = attack.natural === 20;
   } else if (roll.kind === "abilityCheck" || roll.kind === "savingThrow") {
@@ -2654,7 +2690,7 @@ function resolveConfiguredAbilityRoll(
       : roll.skill
         ? getAuthoritativeSkillBonus(character, roll.skill)
         : character.getEffectiveAbilityCheckBonus(attribute);
-    const primary = rollActionD20(request.mode, baseModifier + modifier);
+    const primary = rollActionD20(character.getExhaustionRollMode(roll.kind === "savingThrow" ? "save" : "check", request.mode), baseModifier + modifier);
     result.primary = {
       ...primary,
       kind: roll.kind,
@@ -2969,7 +3005,7 @@ function getAuthoritativeInitiativeBonus(
   );
   if (override === undefined) return character.getEffectiveInitiative();
   const bonuses = getCharacterBonuses(character, "initiative").filter(bonus => bonus.type !== "flat");
-  return applyBonuses(override, bonuses) + getStatAdjustment(character, "initiativeAdjustment");
+  return applyBonuses(override, bonuses) + getStatAdjustment(character, "initiativeAdjustment") + character.getExhaustionModifier("check");
 }
 
 function buildAuthoritativeDicePlan(
@@ -2982,20 +3018,20 @@ function buildAuthoritativeDicePlan(
     case "ability":
       return d20Plan(
         "ability",
-        request.mode,
+        character.getExhaustionRollMode("check", request.mode),
         character.getEffectiveAbilityCheckBonus(source.attribute),
       );
     case "skill":
-      return d20Plan("skill", request.mode, getAuthoritativeSkillBonus(character, source.skill));
+      return d20Plan("skill", character.getExhaustionRollMode("check", request.mode), getAuthoritativeSkillBonus(character, source.skill));
     case "save":
-      return d20Plan("save", request.mode, character.getSavingThrowBonus(source.attribute));
+      return d20Plan("save", character.getExhaustionRollMode("save", request.mode), character.getSavingThrowBonus(source.attribute));
     case "initiative":
-      return d20Plan("initiative", request.mode, effectiveInitiativeBonus ?? character.getEffectiveInitiative());
+      return d20Plan("initiative", character.getExhaustionRollMode("check", request.mode), effectiveInitiativeBonus ?? character.getEffectiveInitiative());
     case "spell-attack": {
       const modifier = character.getEffectiveAttributeModifier(source.attribute);
       return d20Plan(
         "spell-attack",
-        request.mode,
+        character.getExhaustionRollMode("attack", request.mode),
         character.getEffectiveSpellAttackBonus(
           source.attribute,
           modifier + character.getProficiencyBonus(),
@@ -3011,7 +3047,7 @@ function buildAuthoritativeDicePlan(
         : 0;
       return d20Plan(
         "attack",
-        request.mode,
+        character.getExhaustionRollMode("attack", request.mode),
         character.getEffectiveWeaponAttackBonus(
           weapon,
           character.getEffectiveAttributeModifier(attribute) + proficiency,
@@ -3020,7 +3056,7 @@ function buildAuthoritativeDicePlan(
       );
     }
     case "unarmed-attack":
-      return d20Plan("attack", request.mode, getUnarmedAttackProfile(character).attack);
+      return d20Plan("attack", character.getExhaustionRollMode("attack", request.mode), getUnarmedAttackProfile(character).attack);
     case "weapon-damage": {
       const weapon = findEquippedWeapon(character, source.weaponId);
       if (!weapon) return missingWeapon();
@@ -3154,6 +3190,7 @@ function hydrateCharacterForRest(
   state: SessionAbilityState,
   hp: SessionHpState,
   conditions: SessionConditionsState,
+  runtimeConfig?: SessionRuntimeConfigSnapshot | null,
 ): CharacterTemplate {
   let character = CharacterTemplate.fromJSON(state.character as Partial<CharacterTemplateProps>);
   const sheet = character.get("sheet");
@@ -3190,7 +3227,8 @@ function hydrateCharacterForRest(
       },
     },
   });
-  return withCharacterConditions(character, conditions.conditions as any);
+  return withCharacterConditions(character, conditions.conditions as any)
+    .withExhaustionRules(runtimeConfig?.config.restRules?.exhaustion);
 }
 
 function sessionHpFromCharacter(character: CharacterTemplate, previous: SessionHpState): SessionHpState {

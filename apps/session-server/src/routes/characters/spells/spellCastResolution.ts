@@ -114,7 +114,7 @@ export function resolveSpellCastAction(args: {
     const instances: SessionActionInstanceResult[] = Array.from(
       { length: instanceCount },
       (_, index) => {
-        const attack = rollD20(mode, attackModifier);
+        const attack = rollD20(character.getExhaustionRollMode("attack", mode), attackModifier);
         const critical = attack.natural === 20;
         return {
           label: instanceCount > 1 ? `Ataque ${index + 1}` : "Ataque",
