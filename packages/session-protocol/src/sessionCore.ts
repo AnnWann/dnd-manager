@@ -148,7 +148,7 @@ export type SessionLongRestSupplySelection = {
 }
 
 export type SessionRestOperation =
-  | { type: "character.rest.short"; characterId: string; healing: number; hitDiceConsumption: Partial<Record<SessionDieSides, number>> }
+  | { type: "character.rest.short"; characterId: string; healing: number; rollHitDice?: boolean; hitDiceRolls?: { sides: number; value: number }[]; hitDiceConsumption: Partial<Record<SessionDieSides, number>> }
   | {
       type: "character.rest.long"
       characterId: string

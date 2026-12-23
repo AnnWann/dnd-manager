@@ -1233,7 +1233,10 @@ function describeSessionOperation(
     case "character.stat.exhaustion.set": return `Definiu a exaustão de ${characterName} para ${operation.value}.`
     case "character.stat.inspiration.set": return operation.value ? `${characterName} recebeu inspiração.` : `${characterName} gastou a inspiração.`
     case "character.stat.experience.set": return `Definiu a experiência de ${characterName} para ${operation.value.toLocaleString("pt-BR")} XP.`
-    case "character.rest.short": return `${characterName} concluiu um descanso curto.`
+    case "character.rest.short": {
+      const rolls = operation.hitDiceRolls?.map(die => `d${die.sides}: ${die.value}`).join(", ")
+      return `${characterName} concluiu um descanso curto (${operation.healing} PV de cura${rolls ? `; ${rolls}` : ""}).`
+    }
     case "character.rest.long":
       return operation.resourceFree
         ? `O mestre concedeu a ${characterName} um descanso longo completo sem consumir suprimentos.`

@@ -1,3 +1,4 @@
+import { normalizeCampaignRestRules, rollShortRestHealing } from "../../../../web/src/shared/rest/campaignRestRules";
 import { getPartyDepots, getDailyDepotSupplies, applyDailyDepotSupplies, type PartyDepot } from "../../../../web/src/models/items/PartyDepot";
 import { handleRollAdjustment, broadcastRollResult } from "./rollAdjustment";
 import { publishPublicTableRoll } from "./preparationTableRoll";
@@ -1322,6 +1323,11 @@ export class SessionActor extends DurableObject<Env> {
       readRuntimeConfig(this.ctx.storage),
       readSessionLog(this.ctx.storage),
     ]);
+    if (operation.type === "character.stat.exhaustion.set"
+      && operation.value > normalizeCampaignRestRules(runtimeConfig?.config.restRules).exhaustion.levels.length) {
+      this.sendError(webSocket, "INVALID_EXHAUSTION", "Exhaustion exceeds this campaign’s configured maximum.");
+      return;
+    }
     const current = state[operation.characterId];
     if (!current) {
       this.sendError(webSocket, "HP_NOT_INITIALIZED", "Authoritative state for this character has not been initialized by the MASTER.");
@@ -1469,6 +1475,7 @@ export class SessionActor extends DurableObject<Env> {
       return;
     }
 
+    const restRules = normalizeCampaignRestRules(runtimeConfig?.config.restRules);
     const restDefinitions = runtimeConfig
       ? runtimeDefinitionsForCharacter(current, runtimeConfig, operation.characterId)
       : [];
@@ -1486,14 +1493,34 @@ export class SessionActor extends DurableObject<Env> {
         return;
       }
       for (const [side, requested] of Object.entries(operation.hitDiceConsumption)) {
-        const amount = Math.trunc(Number(requested) || 0);
+        const amount = requested ?? 0;
         const pool = currentHp.hitDice[side as SessionDieSides];
-        if (amount < 0 || amount > (pool?.current ?? 0)) {
+        if (!Number.isSafeInteger(amount) || amount < 0 || amount > (pool?.current ?? 0)) {
           this.sendError(webSocket, "INSUFFICIENT_HIT_DICE", `Invalid ${side} hit-dice consumption for this short rest.`);
           return;
         }
       }
-      next = takeShortRest(current, operation.healing, operation.hitDiceConsumption as any, restDefinitions);
+      const constitution = current.getEffectiveAttributeModifier("con");
+      const digital = isDigitalDiceRollingEnabled(runtimeConfig);
+      if (operation.rollHitDice && !digital) {
+        this.sendError(webSocket, "DICE_ROLLING_DISABLED", "Digital dice rolling is disabled.");
+        return;
+      }
+      const hitDiceRolls: { sides: number; value: number }[] = [];
+      const healing = operation.rollHitDice
+        ? rollShortRestHealing(operation.hitDiceConsumption, constitution, sides => {
+            const value = rollServerDie(sides);
+            hitDiceRolls.push({ sides, value });
+            return value;
+          })
+        : operation.healing;
+      if (!digital && (healing < rollShortRestHealing(operation.hitDiceConsumption, constitution, () => 1)
+        || healing > rollShortRestHealing(operation.hitDiceConsumption, constitution, sides => sides))) {
+        this.sendError(webSocket, "INVALID_SHORT_REST_HEALING", "Healing is outside the selected hit dice range.");
+        return;
+      }
+      next = takeShortRest(current, healing, operation.hitDiceConsumption, restDefinitions);
+      canonicalOperation = { ...operation, healing, hitDiceRolls };
       reverseOperation = {
         type: "session.rest.restore",
         characterId: operation.characterId,
@@ -1513,7 +1540,7 @@ export class SessionActor extends DurableObject<Env> {
         return;
       }
 
-      next = takeLongRest(current, restDefinitions);
+      next = takeLongRest(current, restDefinitions, restRules);
       canonicalOperation = {
         ...operation,
         recovery: "full",
@@ -1596,8 +1623,8 @@ export class SessionActor extends DurableObject<Env> {
 
       const recovery = enoughSupplies ? "full" : "partial";
       next = recovery === "partial"
-        ? takePartialLongRest(current, restDefinitions)
-        : takeLongRest(current, restDefinitions);
+        ? takePartialLongRest(current, restDefinitions, restRules)
+        : takeLongRest(current, restDefinitions, restRules);
 
       longRestUsedSharedInventory =
         supplySettings.enabled && useSharedInventory;

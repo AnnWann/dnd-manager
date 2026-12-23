@@ -458,7 +458,7 @@ function isAuthoritativeOperation(value: unknown): value is SessionAuthoritative
     case "character.skill.set":
       return skill(value.skill) && skillProficiency(value.proficiency);
     case "character.rest.short":
-      return nonNegativeInteger(value.healing) && isRecord(value.hitDiceConsumption);
+      return nonNegativeInteger(value.healing) && (value.rollHitDice === undefined || typeof value.rollHitDice === "boolean") && isRecord(value.hitDiceConsumption);
     case "character.rest.long":
       return (value.recovery === "full" || value.recovery === "partial")
         && Array.isArray(value.selection)

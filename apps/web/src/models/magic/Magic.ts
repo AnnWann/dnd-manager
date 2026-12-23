@@ -13,6 +13,7 @@ export type KiResource = {
 
 export interface Magic {
   spells: CharacterSpells
+  longRestSpellRecovery?: { interval: number; completed: number }
   metamagic?: CharacterMetamagics
   /** Eldritch invocations are ability-shaped, but belong to magical class configuration. */
   invocations?: Ability[]

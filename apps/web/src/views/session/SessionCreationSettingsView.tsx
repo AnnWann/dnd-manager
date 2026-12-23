@@ -1,3 +1,4 @@
+import { CampaignRestRulesEditor } from "../../features/characters/rest/CampaignRestRulesEditor"
 import { CriticalDamageSettingsEditor } from "../../features/session/CriticalDamageSettingsEditor"
 import { Select as SharedSelect } from "../../components/ui/Select"
 import {
@@ -288,6 +289,11 @@ export function SessionCreationSettingsView() {
             }))
           }
         />
+      ) : null}
+
+      {editor?.draft ? (
+        <CampaignRestRulesEditor value={editor.draft.restRules}
+          onChange={restRules => editor.updateDraft(draft => ({ ...draft, restRules }))} />
       ) : null}
 
       {editor?.draft ? (

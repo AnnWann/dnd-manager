@@ -1,3 +1,4 @@
+import { normalizeCampaignRestRules, type CampaignRestRules, type RecoveryMode } from "../../shared/rest/campaignRestRules"
 import type { Ability, AbilityUsageResetKind, Usage } from "../abilities/Ability"
 import { getAbilityEffectDuration } from "../abilities/abilityActivation"
 import type { DieSides } from "../dice/Die"
@@ -44,36 +45,44 @@ export function takeShortRest(
 export function takeLongRest(
   character: CharacterTemplate,
   customSystemDefinitions?: CustomSystemDefinition[],
+  rules?: CampaignRestRules,
 ): CharacterTemplate {
-  const rested = resetRestResources(
-    recoverLongRestHp(character, 1),
-    "long",
-    1,
-  )
-  return applyCustomSystemRestRecovery(rested, "long", 1, customSystemDefinitions)
+  return completeLongRest(character, 1, customSystemDefinitions, rules)
 }
 
 export function takePartialLongRest(
   character: CharacterTemplate,
   customSystemDefinitions?: CustomSystemDefinition[],
+  rules?: CampaignRestRules,
 ): CharacterTemplate {
-  const currentExhaustion = character.get("sheet").stats.exhaustion ?? 0
+  return completeLongRest(character, 0.5, customSystemDefinitions, rules)
+}
 
+function completeLongRest(
+  character: CharacterTemplate,
+  fraction: number,
+  definitions?: CustomSystemDefinition[],
+  settings?: CampaignRestRules,
+): CharacterTemplate {
+  const rules = normalizeCampaignRestRules(settings)
   const rested = resetRestResources(
-    recoverLongRestHp(character, 0.5),
+    recoverLongRestHp(character, fraction, rules.hitDice),
     "long",
-    0.5,
-  ).withStat(
-    "exhaustion",
-    Math.min(6, currentExhaustion + 1),
+    fraction,
+    rules,
   )
-
-  return applyCustomSystemRestRecovery(rested, "long", 0.5, customSystemDefinitions)
+  const current = rested.get("sheet").stats.exhaustion ?? 0
+  const delta = fraction === 1 ? -rules.exhaustion.recoverOnLongRest : 1
+  const exhaustion = Math.max(0, Math.min(rules.exhaustion.levels.length, current + delta))
+  return applyCustomSystemRestRecovery(
+    rested.withStat("exhaustion", exhaustion), "long", fraction, definitions,
+  )
 }
 
 function recoverLongRestHp(
   character: CharacterTemplate,
   fraction: number,
+  hitDiceRecovery: RecoveryMode,
 ): CharacterTemplate {
   const hp = character.get("sheet").HP
   const maxHp = character.getEffectiveMaxHp()
@@ -90,7 +99,7 @@ function recoverLongRestHp(
         ...hp,
         current: recoveredHp,
         temporary: 0,
-        hitDice: restoreHitDiceFraction(hp.hitDice, fraction),
+        hitDice: restoreHitDiceFraction(hp.hitDice, fraction, hitDiceRecovery),
       },
     },
   })
@@ -99,31 +108,26 @@ function recoverLongRestHp(
 function restoreHitDiceFraction(
   hitDice: HP["hitDice"],
   fraction: number,
+  mode: RecoveryMode,
 ): HP["hitDice"] {
-  return Object.fromEntries(
-    Object.entries(hitDice).map(([side, die]) => [
-      side,
-      die
-        ? {
-            ...die,
-            current: {
-              ...die.current,
-              quantity: recoverMissing(
-                die.current.quantity,
-                die.max.quantity,
-                fraction,
-              ),
-            },
-          }
-        : die,
-    ]),
-  ) as HP["hitDice"]
+  const total = Object.values(hitDice).reduce((sum, die) => sum + (die?.max.quantity ?? 0), 0)
+  let remaining = mode === "half" && total ? Math.max(1, Math.floor(total / 2)) : Infinity
+  if (mode === "none") return hitDice
+  const pools = Object.entries(hitDice).sort(([left], [right]) => Number(right.slice(1)) - Number(left.slice(1)))
+  return Object.fromEntries(pools.map(([side, die]) => {
+    if (!die) return [side, die]
+    const missing = Math.max(0, die.max.quantity - die.current.quantity)
+    const restored = Math.min(remaining, Math.ceil(missing * fraction))
+    remaining -= restored
+    return [side, { ...die, current: { ...die.current, quantity: die.current.quantity + restored } }]
+  })) as HP["hitDice"]
 }
 
 function resetRestResources(
   character: CharacterTemplate,
   restKind: RestKind,
   recoveryFraction: number,
+  rules?: CampaignRestRules,
 ): CharacterTemplate {
   const race = character.get("sheet").race
 
@@ -187,8 +191,24 @@ function resetRestResources(
   const pactSlots = nextCharacter.getPactSlots()
   const spellSlots = nextCharacter.getSpellSlots()
 
+  const interval = rules?.spellSlotRestInterval ?? 1
+  const previousProgress = magic.longRestSpellRecovery
+  const completed = previousProgress?.interval === interval
+    ? Math.max(0, Math.trunc(Number(previousProgress.completed) || 0))
+    : 0
+  const hasSpentSlots = Object.values(spellSlots).some(slot => slot && slot.current < slot.max)
+  const newProgress = recoveryFraction === 1 && hasSpentSlots ? completed + 1 : 0
+  const spellFraction = rules?.spellSlots === "none" || interval > 1 && newProgress < interval
+    ? 0
+    : rules?.spellSlots === "half" ? recoveryFraction * 0.5 : recoveryFraction
+
   nextCharacter = nextCharacter.with("magic", {
     ...magic,
+    longRestSpellRecovery: restKind === "long"
+      ? interval > 1 && hasSpentSlots && rules?.spellSlots !== "none"
+        ? { interval, completed: newProgress >= interval ? 0 : newProgress }
+        : undefined
+      : previousProgress,
     spells: {
       ...magic.spells,
       slots:
@@ -202,7 +222,7 @@ function resetRestResources(
                       current: recoverMissing(
                         slot.current,
                         slot.max,
-                        recoveryFraction,
+                        spellFraction,
                       ),
                     }
                   : slot,
