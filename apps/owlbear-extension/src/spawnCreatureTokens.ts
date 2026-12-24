@@ -58,7 +58,7 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
         },()=>entries.every(entry=>send({type:"session.initiative.operation",operation:{type:"initiative.entry.update",characterId:"session",entryId:entry.id,patch:{hidden:true}}})))
       }
     } else {
-      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled})
+      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled,deferHpRoll:true})
       if(!entries.length)throw Error("Não foi possível criar as criaturas na iniciativa.")
       createdIds=entries.map(entry=>entry.id!)
       await wait(state=>{
