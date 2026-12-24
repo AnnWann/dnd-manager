@@ -211,11 +211,35 @@ function resetRestResources(
     : 0
   const hasSpentSlots = Object.values(spellSlots).some(slot => slot && slot.current < slot.max)
   const newProgress = recoveryFraction === 1 && hasSpentSlots ? completed + 1 : 0
-  const customSlots = rules?.formulas?.spellSlots
+  const useLevelBudget = rules?.spellSlots === "levelBudget"
+  const customSlots = useLevelBudget ? undefined : rules?.formulas?.spellSlots
   const ready = interval === 1 || newProgress >= interval
   const spellFraction = rules?.spellSlots === "none" || !ready
     ? 0
     : rules?.spellSlots === "half" ? recoveryFraction * 0.5 : recoveryFraction
+
+  let recoveredSpellSlots = magic.spells.slots
+  if (restKind === "long") {
+    if (useLevelBudget) {
+      recoveredSpellSlots = ready
+        ? recoverSpellSlotsByLevelBudget(spellSlots, rules?.spellSlotBudgetPercent ?? 75, recoveryFraction)
+        : spellSlots
+    } else {
+      recoveredSpellSlots = Object.fromEntries(
+        Object.entries(spellSlots).map(([circle, slot]) => {
+          if (!slot) return [circle, slot]
+          const fallback = recoverMissing(slot.current, slot.max, spellFraction)
+          if (!ready || !customSlots?.trim()) return [circle, { ...slot, current: fallback }]
+          const recovered = evaluateRestFormula(
+            customSlots,
+            { maximum: slot.max, missing: slot.max - slot.current, fraction: recoveryFraction, circle: Number(circle), level },
+            fallback - slot.current,
+          )
+          return [circle, { ...slot, current: Math.min(slot.max, slot.current + Math.max(0, Math.floor(recovered))) }]
+        }),
+      )
+    }
+  }
 
   nextCharacter = nextCharacter.with("magic", {
     ...magic,
@@ -226,26 +250,7 @@ function resetRestResources(
       : previousProgress,
     spells: {
       ...magic.spells,
-      slots:
-        restKind === "long"
-          ? Object.fromEntries(
-              Object.entries(spellSlots).map(([circle, slot]) => [
-                circle,
-                slot
-                  ? {
-                      ...slot,
-                      current: ready && customSlots?.trim()
-                        ? Math.min(slot.max, slot.current + Math.max(0, Math.floor(evaluateRestFormula(
-                            customSlots,
-                            { maximum: slot.max, missing: slot.max - slot.current, fraction: recoveryFraction, circle: Number(circle), level },
-                            recoverMissing(slot.current, slot.max, spellFraction) - slot.current,
-                          ))))
-                        : recoverMissing(slot.current, slot.max, spellFraction),
-                    }
-                  : slot,
-              ]),
-            )
-          : magic.spells.slots,
+      slots: recoveredSpellSlots,
       pactSlots: pactSlots
         ? {
             ...pactSlots,
@@ -274,6 +279,31 @@ function resetRestResources(
   })
 
   return nextCharacter
+}
+
+function recoverSpellSlotsByLevelBudget(
+  slots: ReturnType<CharacterTemplate["getSpellSlots"]>,
+  percent: number,
+  recoveryFraction: number,
+): ReturnType<CharacterTemplate["getSpellSlots"]> {
+  const spent = Object.entries(slots).flatMap(([key, slot]) => {
+    const circle = Number(key)
+    return slot && circle >= 1 && circle <= 9 && slot.current < slot.max
+      ? [{ circle, slot, missing: slot.max - slot.current }]
+      : []
+  }).sort((left, right) => left.circle - right.circle)
+  let budget = Math.floor(
+    spent.reduce((total, { circle, missing }) => total + circle * missing, 0)
+    * percent * recoveryFraction / 100,
+  )
+  const recovered = { ...slots }
+  for (const { circle, slot, missing } of spent) {
+    const quantity = Math.min(missing, Math.floor(budget / circle))
+    if (!quantity) break
+    recovered[circle as keyof typeof slots] = { ...slot, current: slot.current + quantity }
+    budget -= quantity * circle
+  }
+  return recovered
 }
 
 function resetAbilities(

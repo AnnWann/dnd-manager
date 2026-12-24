@@ -95,3 +95,26 @@ test("custom formulas resolve recovery and independently grant advantage and dis
   assert.equal(recovered.get("sheet").HP.hitDice.d8.current.quantity, 3)
   assert.equal(recovered.getSpellSlots()[1].current, 1)
 })
+
+test("level-budget recovery floors the total and spends it from lower circles first", () => {
+  const base = character()
+  const magic = base.get("magic")
+  const mixed = base.with("magic", {
+    ...magic,
+    spells: {
+      ...magic.spells,
+      slots: {
+        1: { level: 1, max: 3, current: 1 },
+        2: { level: 2, max: 2, current: 0 },
+        3: { level: 3, max: 1, current: 0 },
+      },
+    },
+  })
+  const rules = normalizeCampaignRestRules({ spellSlots: "levelBudget", spellSlotRestInterval: 2 })
+  const first = takeLongRest(mixed, undefined, rules)
+  assert.equal(first.getSpellSlots()[1].current, 1)
+  const second = takeLongRest(first, undefined, rules).getSpellSlots()
+  assert.deepEqual([second[1].current, second[2].current, second[3].current], [3, 2, 0])
+  const single = takeLongRest(base, undefined, normalizeCampaignRestRules({ spellSlots: "levelBudget" }))
+  assert.equal(single.getSpellSlots()[1].current, 3)
+})

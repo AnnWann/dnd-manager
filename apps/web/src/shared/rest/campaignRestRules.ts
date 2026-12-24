@@ -2,9 +2,12 @@ import { compileMacroExpression, evaluateMacroExpression } from "@dnd-manager/ga
 
 export type RecoveryMode = "all" | "half" | "none"
 
+export type SpellSlotRecoveryMode = RecoveryMode | "levelBudget"
+
 export type CampaignRestRules = {
   hitDice: RecoveryMode
-  spellSlots: RecoveryMode
+  spellSlots: SpellSlotRecoveryMode
+  spellSlotBudgetPercent?: number
   spellSlotRestInterval: number
   formulas?: CampaignRestFormulas
   exhaustion: {
@@ -55,7 +58,8 @@ export function normalizeCampaignRestRules(value: unknown): CampaignRestRules {
     : [...PRESETS[preset]]
   return {
     hitDice: recoveryMode(rule?.hitDice),
-    spellSlots: recoveryMode(rule?.spellSlots),
+    spellSlots: rule?.spellSlots === "levelBudget" ? "levelBudget" : recoveryMode(rule?.spellSlots),
+    spellSlotBudgetPercent: boundedInteger(rule?.spellSlotBudgetPercent, 75, 0, 100),
     spellSlotRestInterval: boundedInteger(rule?.spellSlotRestInterval, 1, 1, 30),
     formulas: readRuleFormulas(rule?.formulas, REST_FORMULA_FIELDS),
     exhaustion: {
