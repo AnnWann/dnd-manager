@@ -33,6 +33,10 @@
     "./asi": "./src/asi.ts",
     "./item-weight": "./src/itemWeight.ts",
     "./numeric-bonuses": "./src/numericBonuses.ts",
+    "./macro-expression": {
+      "types": "./src/macroExpression.ts",
+      "default": "./dist/macroExpression.js"
+    },
     "./critical-damage": {
       "types": "./src/criticalDamage.ts",
       "default": "./dist/criticalDamage.js"
