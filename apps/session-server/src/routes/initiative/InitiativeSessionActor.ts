@@ -670,10 +670,11 @@ export function applyInitiativeOperation(
         if (!applyWear || creature.unique && !settings.unique) continue;
         if (Object.keys(wearInstances).length >= 2000 && !previous) return invalid("CREATURE_INSTANCE_LIMIT", "The session has reached its creature instance limit.");
         const request = normalizeWearRequest(input.wearRequest);
+        request.mode ??= creature.wearDefault;
         const shared = request.shared ?? settings.shared;
         if (shared && !sharedRequest) sharedRequest = request;
         const effectiveRequest = shared && sharedRequest
-          ? { ...request, mode: sharedRequest.mode, safe: sharedRequest.safe, condition: sharedRequest.condition, modifiers: sharedRequest.modifiers, manual: sharedRequest.manual }
+          ? { ...request, mode: sharedRequest.mode, safe: sharedRequest.safe, condition: sharedRequest.condition, modifiers: sharedRequest.modifiers, manual: sharedRequest.manual, hpPercent: sharedRequest.hpPercent, resourcePercent: sharedRequest.resourcePercent }
           : request;
         input.wearInstanceId = id;
         delete input.wearRequest;

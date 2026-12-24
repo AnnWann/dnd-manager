@@ -253,3 +253,24 @@ export function restRecordedCreature(
   }
   return next
 }
+
+
+/** Exact preview for a single uniform die with an optional fixed offset. */
+export function previewWearDistribution(settings: CreatureWearSettings, request: WearRequest) {
+  const mode = request.safe ? "full" : request.mode ?? settings.mode
+  if (mode !== "automatic") {
+    const { rule } = determineWear(settings, request)
+    return [{ name: rule.name, hp: rule.hp, resources: rule.resources, probability: 1 }]
+  }
+  const match = /^1?d(\d{1,4})([+-]\d{1,6})?$/i.exec(settings.formula.replace(/\s+/g, ""))
+  const sides = Number(match?.[1])
+  if (!match || sides < 2 || sides > 1000) return undefined
+  const offset = Number(match[2] ?? 0)
+  const counts = new Map<string, { name: string; hp: number; resources: number; probability: number }>()
+  for (let face = 1; face <= sides; face++) {
+    const { rule } = determineWear(settings, request, face + offset)
+    const prior = counts.get(rule.name)
+    counts.set(rule.name, { name: rule.name, hp: rule.hp, resources: rule.resources, probability: (prior?.probability ?? 0) + 1 / sides })
+  }
+  return [...counts.values()]
+}

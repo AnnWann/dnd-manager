@@ -1,6 +1,6 @@
 import { Select } from "../../components/ui/Select"
 import { WEAR_MODES, WEAR_LABELS } from "./CreatureWearSettingsEditor"
-import type { CreatureWearSettings, WearMode, WearRequest } from "../../shared/creatures/creatureWear"
+import { previewWearDistribution, type CreatureWearSettings, type WearMode, type WearRequest } from "../../shared/creatures/creatureWear"
 import { useMemo, useState } from "react"
 import { ArrowLeft, BookOpen, Check, ChevronRight, Folder, FolderOpen, Search, Users } from "lucide-react"
 
@@ -48,6 +48,7 @@ export function CreatureCompendiumPicker({
   onClose,
 }: Props) {
   const [wear, setWear] = useState<WearRequest>({})
+  const wearPreview = useMemo(() => wearSettings?.enabled ? previewWearDistribution(wearSettings, wear) : undefined, [wearSettings, wear])
   const [individualWear, setIndividualWear] = useState<Record<string, WearRequest>>({})
 
   function updateCreatureWear(id: string, patch: WearRequest) {
@@ -204,6 +205,12 @@ export function CreatureCompendiumPicker({
               <label>Recursos (%) <Input type="number" min={0} max={100} value={wear.resourcePercent ?? ""} onChange={event => setWear({ ...wear, resourcePercent: event.target.value === "" ? undefined : Number(event.target.value) })} /></label>
             </div>
           ) : null}
+          {wearPreview ? <details className="my-2">
+            <summary>Prévia da condição do grupo</summary>
+            <ul className="text-xs text-textMuted">
+              {wearPreview.map(row => <li key={row.name}>{row.name} · {Math.round(row.probability * 1000) / 10}% de chance · {row.hp}% PV e {row.resources}% recursos</li>)}
+            </ul>
+          </details> : <p className="text-xs text-textMuted">A prévia de probabilidades está disponível para um dado com ajuste fixo, como 1d20.</p>}
           {selected.map(({ creature }) => {
             const override = individualWear[creature.id] ?? {}
             const features = [...creature.traits, ...creature.actions, ...creature.bonusActions, ...creature.reactions, ...creature.legendaryActions].filter(feature => feature.usage)

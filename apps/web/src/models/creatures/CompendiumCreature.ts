@@ -1,3 +1,4 @@
+import type { WearMode } from "../../shared/creatures/creatureWear"
 import { estimateCreatureChallenge, type CreatureChallengeEstimate } from "./CreatureChallenge.js"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "./CreatureHitDice.js"
 import type { Attribute } from "../sheet/Attribute"
@@ -95,6 +96,7 @@ export type CompendiumCreature = {
   /** Optional named folder used only to organize the compendium UI. */
   folder?: string
   unique: boolean
+  wearDefault?: WearMode
   /** Number of initiative turns created for this unique creature. */
   initiativeTurns: number
   defaultSide: CreatureSide
@@ -196,6 +198,7 @@ export function createCompendiumCreature(
     defeatXp: patch.defeatXp,
     folder: optionalStringValue(patch.folder),
     unique: patch.unique ?? false,
+    ...(patch.wearDefault ? { wearDefault: patch.wearDefault } : {}),
     initiativeTurns: Math.max(1, Math.trunc(finiteNumber(patch.initiativeTurns, 1))),
     defaultSide: patch.defaultSide ?? "enemy",
     initiativeBonus: finiteNumber(patch.initiativeBonus),
@@ -330,6 +333,7 @@ export function normalizeCompendiumCreature(raw: unknown): CompendiumCreature {
     defeatXp: defeatXp !== undefined ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(defeatXp))) : undefined,
     folder: optionalStringValue(value.folder),
     unique: booleanValue(value.unique),
+    ...(isWearMode(value.wearDefault) ? { wearDefault: value.wearDefault } : {}),
     initiativeTurns: Math.max(1, Math.trunc(finiteNumber(value.initiativeTurns, 1))),
     defaultSide: creatureSideValue(value.defaultSide),
     initiativeBonus: finiteNumber(value.initiativeBonus),
@@ -780,4 +784,9 @@ function optionalFiniteNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === "") return undefined
   const parsed = finiteNumber(value, Number.NaN)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+
+function isWearMode(value: unknown): value is WearMode {
+  return value === "automatic" || value === "full" || value === "manual" || value === "preserve"
 }
