@@ -1,6 +1,6 @@
-import { Select } from "../../components/ui/Select"
-import { WEAR_MODES, WEAR_LABELS } from "./CreatureWearSettingsEditor"
-import { previewWearDistribution, type CreatureWearSettings, type WearMode, type WearRequest } from "../../shared/creatures/creatureWear"
+import { CreatureConditionSelect } from "./CreatureConditionSelect"
+import type { CreatureWearSettings, WearRequest } from "../../shared/creatures/creatureWear"
+import { hasPersistentCompanionState } from "../../shared/session-runtime/companionRuntime"
 import { useMemo, useState } from "react"
 import { ArrowLeft, BookOpen, Check, ChevronRight, Folder, FolderOpen, Search, Users } from "lucide-react"
 
@@ -27,7 +27,8 @@ type Props = {
   rollCreatureHp?: boolean
   onRollCreatureHpChange?: (value: boolean) => void
   wearSettings?: CreatureWearSettings
-  onConfirm: (creatures: CreatureInitiativeSelection[], hidden: boolean, wear?: WearRequest) => void
+  rollingEnabled: boolean
+  onConfirm: (creatures: CreatureInitiativeSelection[], hidden: boolean) => void
   onClose: () => void
 }
 
@@ -44,16 +45,11 @@ export function CreatureCompendiumPicker({
   rollCreatureHp = false,
   onRollCreatureHpChange,
   wearSettings,
+  rollingEnabled,
   onConfirm,
   onClose,
 }: Props) {
-  const [wear, setWear] = useState<WearRequest>({})
-  const wearPreview = useMemo(() => wearSettings ? previewWearDistribution(wearSettings, wear) : undefined, [wearSettings, wear])
-  const [individualWear, setIndividualWear] = useState<Record<string, WearRequest>>({})
-
-  function updateCreatureWear(id: string, patch: WearRequest) {
-    setIndividualWear(current => ({ ...current, [id]: { ...current[id], ...patch } }))
-  }
+  const [individualWear, setIndividualWear] = useState<Record<string, WearRequest | undefined>>({})
   const [activeFolder, setActiveFolder] = useState("")
   const [hidden, setHidden] = useState(false)
   const [query, setQuery] = useState("")
@@ -174,6 +170,17 @@ export function CreatureCompendiumPicker({
                       }))} />
                   </label>
                 ) : null}
+                {checked && wearSettings && !hasPersistentCompanionState(creature) ? (
+                  <div className="w-full">
+                    <CreatureConditionSelect
+                      settings={wearSettings}
+                      creatureName={creature.name}
+                      value={individualWear[creature.id]}
+                      rollingEnabled={rollingEnabled}
+                      onChange={wear => setIndividualWear(current => ({ ...current, [creature.id]: wear }))}
+                    />
+                  </div>
+                ) : null}
               </div>
             )
           })}
@@ -183,58 +190,6 @@ export function CreatureCompendiumPicker({
             </div>
           ) : null}
         </div>
-        {wearSettings ? <details className="my-3 rounded-lg border border-border p-3">
-          <summary>Condição Inicial da Criatura</summary>
-          <p className="text-xs text-textMuted">{wearSettings.formula} + modificadores</p>
-          <label>Modo <Select value={wear.mode ?? ""} onChange={event => setWear({ ...wear, mode: event.target.value as WearMode || undefined })}>
-            <option value="">Sem desgaste por padrão</option>
-            {Object.entries(WEAR_MODES).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
-          </Select></label>
-          <label className="block"><input type="checkbox" checked={wear.safe ?? false} onChange={event => setWear({ ...wear, safe: event.target.checked })} /> Descanso em local seguro e confortável</label>
-          <label className="block"><input type="checkbox" checked={wear.shared ?? false} onChange={event => setWear({ ...wear, shared: event.target.checked })} /> Compartilhar a condição entre criaturas selecionadas para desgaste</label>
-          {(wear.mode ?? "full") === "manual" ? <label>Condição <Select value={wear.condition ?? ""} onChange={event => setWear({ ...wear, condition: event.target.value })}>
-            <option value="">Recursos completos</option>
-            {wearSettings.conditions.map(row => <option key={row.id} value={row.id}>{row.name} · {row.hp}% PV, {row.resources}% recursos</option>)}
-          </Select></label> : null}
-          <label className="block">Modificador manual <input className="input w-24" type="number" value={wear.manual ?? 0} onChange={event => setWear({ ...wear, manual: Number(event.target.value) })} /></label>
-          {wearSettings.modifiers.map(row => <label key={row.id} className="block">{row.name} ({row.value > 0 ? "+" : ""}{row.value}) <input className="input w-20" type="number" min={0} max={100} value={wear.modifiers?.[row.id] ?? 0}
-            onChange={event => setWear({ ...wear, modifiers: { ...wear.modifiers, [row.id]: Number(event.target.value) } })} /></label>)}
-          {(wear.mode ?? "full") === "manual" ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label>PV (%) <Input type="number" min={0} max={100} value={wear.hpPercent ?? ""} onChange={event => setWear({ ...wear, hpPercent: event.target.value === "" ? undefined : Number(event.target.value) })} /></label>
-              <label>Recursos (%) <Input type="number" min={0} max={100} value={wear.resourcePercent ?? ""} onChange={event => setWear({ ...wear, resourcePercent: event.target.value === "" ? undefined : Number(event.target.value) })} /></label>
-            </div>
-          ) : null}
-          {wearPreview ? <details className="my-2">
-            <summary>Prévia da condição do grupo</summary>
-            <ul className="text-xs text-textMuted">
-              {wearPreview.map(row => <li key={row.name}>{row.name} · {Math.round(row.probability * 1000) / 10}% de chance · {row.hp}% PV e {row.resources}% recursos</li>)}
-            </ul>
-          </details> : <p className="text-xs text-textMuted">A prévia de probabilidades está disponível para um dado com ajuste fixo, como 1d20.</p>}
-          {selected.map(({ creature }) => {
-            const override = individualWear[creature.id] ?? {}
-            const features = [...creature.traits, ...creature.actions, ...creature.bonusActions, ...creature.reactions, ...creature.legendaryActions].filter(feature => feature.usage)
-            return <details key={creature.id} className="my-2">
-              <summary>{creature.name}</summary>
-              <label className="block">Ajuste individual <Input type="number" value={override.manual ?? 0}
-                disabled={wear.shared ?? false}
-                onChange={event => updateCreatureWear(creature.id, { manual: Number(event.target.value) })} /></label>
-              <label>Condição desta criatura <Select value={override.mode ?? ""} disabled={wear.shared ?? false}
-                onChange={event => updateCreatureWear(creature.id, { mode: event.target.value as WearMode || undefined })}>
-                <option value="">Usar seleção do encontro</option>
-                {Object.entries(WEAR_MODES).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
-              </Select></label>
-              {features.map(feature => <label key={feature.id} className="block"><input type="checkbox"
-                checked={override.excludeFeatures?.includes(feature.id) ?? false}
-                onChange={event => updateCreatureWear(creature.id, { excludeFeatures: event.target.checked ? [...(override.excludeFeatures ?? []), feature.id] : override.excludeFeatures?.filter(id => id !== feature.id) })} />
-                Preservar {feature.name}</label>)}
-            </details>
-          })}
-          <div className="grid sm:grid-cols-2">
-            {wearSettings.categories.map(key => <label key={key}><input type="checkbox" checked={(wear.categories ?? wearSettings.categories).includes(key)}
-              onChange={event => setWear({ ...wear, categories: event.target.checked ? [...(wear.categories ?? wearSettings.categories), key] : (wear.categories ?? wearSettings.categories).filter(category => category !== key) })} /> {WEAR_LABELS[key]}</label>)}
-          </div>
-        </details> : null}
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-bg-elevated pt-4">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-textH"><Users className="mr-1 inline h-4 w-4" /> {selected.length} ficha(s), {totalInitiatives} entrada(s)</span>
@@ -253,7 +208,7 @@ export function CreatureCompendiumPicker({
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-            <Button variant="primary" disabled={selected.length === 0} onClick={() => { onConfirm(selected.map(item => ({ ...item, wear: individualWear[item.creature.id] })), hidden, wearSettings ? wear : undefined); onClose() }}>
+            <Button variant="primary" disabled={selected.length === 0} onClick={() => { onConfirm(selected.map(item => ({ ...item, wear: individualWear[item.creature.id] })), hidden); onClose() }}>
               Adicionar {totalInitiatives} à iniciativa
             </Button>
           </div>
