@@ -1,7 +1,7 @@
 import { applyCreatureWear, normalizeCreatureWear, normalizeWearRequest, restRecordedCreature, validateWearFormula } from "../../../../web/src/shared/creatures/creatureWear";
 import { isDamageBonusFilter } from "../../../../web/src/models/bonuses/DamageBonus";
 import type { Bonus } from "../../../../web/src/models/bonuses/Bonus";
-import { rollCreatureHitPoints } from "../../../../web/src/models/creatures/CreatureHitDice";
+import { rollCreatureHitPoints, rollOrdinaryCreatureInitiativeHp } from "../../../../web/src/models/creatures/CreatureHitDice";
 import { creatureDefeatXp } from "../../../../web/src/models/creatures/CreatureChallenge";
 import { canControlCompanion, hasPersistentCompanionState } from "../../../../web/src/shared/session-runtime/companionRuntime";
 import { MAX_CHARACTER_STATE_LOG_RECORDS } from "../characters/sheet/characterState";
@@ -617,21 +617,7 @@ export function applyInitiativeOperation(
       if (!operation.wearOnly && (new Set(requestedIds).size !== requestedIds.length || requestedIds.some(id => existingIds.has(id)))) {
         return invalid("INITIATIVE_ENTRY_ID_CONFLICT", "Initiative entry IDs must be unique.");
       }
-      if (!operation.resetWear && current.rollCreatureHp) {
-        const rolled = new Map<string, number>();
-        for (const input of inputs) {
-          if (input.sourceType === "character") continue;
-          const creature = findRuntimeCreature(runtimeConfig, input.sourceId);
-          if (!creature || hasPersistentCompanionState(creature)) continue;
-          const key = input.combatantId ? `${input.sourceId}:${input.combatantId}` : undefined;
-          const existing = key ? current.entries.find(entry => entry.sourceId === input.sourceId && entry.combatantId === input.combatantId) : undefined;
-          if (existing) { input.maxHp = existing.maxHp; input.currentHp = existing.currentHp; continue; }
-          const hp = (key ? rolled.get(key) : undefined) ?? rollCreatureHitPoints(creature.hitDice);
-          if (hp === undefined) continue;
-          if (key) rolled.set(key, hp);
-          input.maxHp = hp; input.currentHp = hp;
-        }
-      }
+      const rolledUniqueHp = new Map<string, number>();
       const settings = normalizeCreatureWear(runtimeConfig?.config.creatureWear);
       if (operation.wearRest && !operation.wearOnly) return invalid("CREATURE_WEAR_REST", "A recorded rest cannot add initiative entries.");
       const wearInstances = { ...current.wearInstances };
@@ -663,6 +649,25 @@ export function applyInitiativeOperation(
             creatureFeatureResources: previous.creatureFeatureResources,
           });
           continue;
+        }
+        if (!operation.resetWear && (!creature.unique || current.rollCreatureHp)) {
+          const key = creature.unique ? id : undefined;
+          const existing = key && input.combatantId
+            ? current.entries.find(entry => entry.sourceId === input.sourceId && entry.combatantId === input.combatantId)
+            : undefined;
+          if (existing) {
+            input.maxHp = existing.maxHp;
+            input.currentHp = existing.currentHp;
+          } else {
+            const hp = creature.unique
+              ? (key ? rolledUniqueHp.get(key) : undefined) ?? rollCreatureHitPoints(creature.hitDice)
+              : rollOrdinaryCreatureInitiativeHp(creature);
+            if (hp !== undefined) {
+              if (key) rolledUniqueHp.set(key, hp);
+              input.maxHp = hp;
+              input.currentHp = hp;
+            }
+          }
         }
         const request = normalizeWearRequest(input.wearRequest);
         if (!request.mode && !request.safe) continue;

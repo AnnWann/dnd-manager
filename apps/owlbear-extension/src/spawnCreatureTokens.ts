@@ -50,7 +50,7 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
     if (services.getSnapshot()?.initialized !== true) {
       await wait(state => state.initialized === true, () => send({ type: "session.initiative.initialize", session: createInitiativeSession("Combate da sessão") }))
     }
-    const drafts = createCreatureInitiativeEntries(creature, [], { quantity: count, hidden, digitalDiceEnabled: false })
+    const drafts = createCreatureInitiativeEntries(creature, [], { quantity: count, hidden, digitalDiceEnabled: false, deferHpRoll: true })
       .map((entry, index) => ({ ...entry, wearInstanceId: instanceIds[creature.unique ? 0 : index], wearRequest: services.wearRequest }))
     const keys = creature.unique ? [`unique:${creature.id}`] : instanceIds
     await wait(state => {
@@ -75,7 +75,7 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
         },()=>entries.every(entry=>send({type:"session.initiative.operation",operation:{type:"initiative.entry.update",characterId:"session",entryId:entry.id,patch:{hidden:true}}})))
       }
     } else {
-      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled}).map((entry,index)=>({...entry,wearInstanceId:instanceIds[creature.unique?0:index],wearRequest:services.wearRequest}))
+      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled,deferHpRoll:true}).map((entry,index)=>({...entry,wearInstanceId:instanceIds[creature.unique?0:index],wearRequest:services.wearRequest}))
       if(!entries.length)throw Error("Não foi possível criar as criaturas na iniciativa.")
       createdIds=entries.map(entry=>entry.id!)
       await wait(state=>{

@@ -880,6 +880,7 @@ function App() {
    const instanceId = selectedToken.wearInstanceId ?? selectedToken.id
    const entries = createCreatureInitiativeEntries(catalogCreature, initiativeEntries, {
      hidden,
+     deferHpRoll: true,
      digitalDiceEnabled: asRecord(runtimeConfig?.config).diceRollingEnabled !== false,
    }).map(entry => ({ ...entry, wearInstanceId: typeof instanceId === "string" ? instanceId : undefined }))
    const entryId = entries[0]?.id

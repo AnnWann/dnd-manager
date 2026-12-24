@@ -244,7 +244,7 @@ export function CreatureCompendiumPicker({
             </label>
             {onRollCreatureHpChange && <label className="flex items-center gap-2 text-xs text-textMuted">
               <input type="checkbox" checked={rollCreatureHp} onChange={event => onRollCreatureHpChange(event.target.checked)} />
-              Rolar PV de novas criaturas
+              Rolar PV de criaturas únicas
             </label>}
             <label className="flex items-center gap-2 text-xs text-textMuted">
               <input type="checkbox" checked={hidden} onChange={event => setHidden(event.target.checked)} />

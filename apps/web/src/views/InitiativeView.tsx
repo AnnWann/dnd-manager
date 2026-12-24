@@ -307,7 +307,7 @@ export function InitiativeView() {
         entries.push(...createCreatureInitiativeEntries(
           creature,
           [...current.entries, ...entries],
-          { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, rollHp: !runtime && current.rollCreatureHp === true },
+          { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, deferHpRoll: Boolean(runtime), rollHp: current.rollCreatureHp === true },
         ).map(entry => ({ ...entry, wearRequest: wear?.safe || wear?.mode || override?.mode ? { ...wear, ...override, mode: override?.mode ?? wear?.mode, manual: (wear?.manual ?? 0) + (override?.manual ?? 0) } : undefined })))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
@@ -321,7 +321,7 @@ export function InitiativeView() {
       for(const member of phase.members){
         const creature=creatures.find(c=>c.id===member.creatureId)
         if(!creature)continue
-        entries.push(...createCreatureInitiativeEntries({...creature,defaultSide:member.side},[...current.entries,...entries],{quantity:member.quantity,hidden:member.hidden,sharedInitiative:encounter.sharedInitiative,digitalDiceEnabled,rollHp:!runtime&&current.rollCreatureHp===true}))
+        entries.push(...createCreatureInitiativeEntries({...creature,defaultSide:member.side},[...current.entries,...entries],{quantity:member.quantity,hidden:member.hidden,sharedInitiative:encounter.sharedInitiative,digitalDiceEnabled,deferHpRoll:Boolean(runtime),rollHp:current.rollCreatureHp===true}))
       }
       return entries.length?addInitiativeEntries(current,entries):current
     })

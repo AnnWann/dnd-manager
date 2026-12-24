@@ -137,6 +137,7 @@ export async function launchPreparedPhase(
         hidden: member.hidden,
         sharedInitiative,
         digitalDiceEnabled: services.digitalDiceEnabled,
+        deferHpRoll: true,
       },
     )
     if (drafts.length !== ids.length) throw Error("Não foi possível preparar a iniciativa de " + creature.name + ".")

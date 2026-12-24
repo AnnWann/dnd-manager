@@ -1,4 +1,4 @@
-import { rollCreatureHitPoints } from "../creatures/CreatureHitDice"
+import { rollCreatureHitPoints, rollOrdinaryCreatureInitiativeHp } from "../creatures/CreatureHitDice"
 import { hasPersistentCompanionState } from "../../shared/session-runtime/companionRuntime"
 import type { CompendiumCreature } from "../creatures/CompendiumCreature"
 import { getCreatureEffectiveInitiative } from "../creatures/CreatureCombatRuntime"
@@ -15,6 +15,7 @@ export type CreatureInitiativeOptions = {
   hidden?: boolean
   quantity?: number
   rollHp?: boolean
+  deferHpRoll?: boolean
   sharedInitiative?: boolean
   digitalDiceEnabled?: boolean
   /** Optional roller for deterministic tests. Each unique turn calls it independently. */
@@ -47,12 +48,17 @@ export function createCreatureInitiativeEntries(
     : undefined
   const combatantId = creature.unique ? crypto.randomUUID() : undefined
 
-  const sharedHp = options.rollHp && creature.unique && !hasPersistentCompanionState(creature) ? rollCreatureHitPoints(creature.hitDice) : undefined
+  const shouldRollHp = !options.deferHpRoll && !hasPersistentCompanionState(creature)
+  const sharedHp = shouldRollHp && options.rollHp && creature.unique
+    ? rollCreatureHitPoints(creature.hitDice)
+    : undefined
   return Array.from({ length: quantity }, (_, index): NewInitiativeEntry => {
     const suffix = existingCopies + index + 1
     const name = creature.unique ? creature.name : `${creature.name} ${suffix}`
     const basicName = creature.unique ? creature.basicName : `${creature.basicName} ${suffix}`
-    const hp = sharedHp ?? (options.rollHp && !hasPersistentCompanionState(creature) ? rollCreatureHitPoints(creature.hitDice) : undefined) ?? creature.maxHp
+    const hp = shouldRollHp && !creature.unique
+      ? rollOrdinaryCreatureInitiativeHp(creature)
+      : sharedHp ?? creature.maxHp
     return {
       id: crypto.randomUUID(),
       sourceId,
