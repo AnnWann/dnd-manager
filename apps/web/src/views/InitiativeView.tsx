@@ -1,4 +1,4 @@
-import type { WearRequest } from "../shared/creatures/creatureWear"
+import { normalizeCreatureWear } from "../shared/creatures/creatureWear"
 import { PreparedEncounterLoader } from "../features/initiative/PreparedEncounterLoader"
 import type { EncounterPhase,PreparedEncounter } from "../shared/campaign/preparation"
 import { Select as SharedSelect } from "../components/ui/Select"
@@ -298,17 +298,17 @@ export function InitiativeView() {
     )
   }
 
-  function addSelectedCreatures(selections: CreatureInitiativeSelection[], hidden: boolean, wear?: WearRequest) {
+  function addSelectedCreatures(selections: CreatureInitiativeSelection[], hidden: boolean) {
     if (!selections.length) return
     // One batch operation also works in authoritative initiative sessions.
     updateSession(current => {
       const entries: Array<Parameters<typeof addInitiativeEntries>[1][number]> = []
-      for (const { creature, quantity: requestedQuantity, wear: override } of selections) {
+      for (const { creature, quantity: requestedQuantity, wear } of selections) {
         entries.push(...createCreatureInitiativeEntries(
           creature,
           [...current.entries, ...entries],
           { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, deferHpRoll: Boolean(runtime), rollHp: current.rollCreatureHp === true },
-        ).map(entry => ({ ...entry, wearRequest: wear?.safe || wear?.mode || override?.mode ? { ...wear, ...override, mode: override?.mode ?? wear?.mode, manual: (wear?.manual ?? 0) + (override?.manual ?? 0) } : undefined })))
+        ).map(entry => ({ ...entry, wearRequest: wear })))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
     })
@@ -692,7 +692,10 @@ export function InitiativeView() {
           onSharedInitiativeChange={setSharedCreatureInitiative}
           rollCreatureHp={session.rollCreatureHp === true}
           onRollCreatureHpChange={value => updateSession(current => ({ ...current, rollCreatureHp: value, updatedAt: Date.now() }))}
-          wearSettings={runtime?.runtimeConfigSnapshot?.config.creatureWear}
+          wearSettings={runtime?.role === "MASTER" && runtime.runtimeConfigSnapshot
+            ? normalizeCreatureWear(runtime.runtimeConfigSnapshot.config.creatureWear)
+            : undefined}
+          rollingEnabled={digitalDiceEnabled}
           onConfirm={addSelectedCreatures}
           onClose={() => setCreaturePickerOpen(false)}
         />
