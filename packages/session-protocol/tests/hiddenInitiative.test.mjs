@@ -62,3 +62,108 @@ test("hidden first rolls, turn IDs and multiple turns stay private until the cre
   const hiddenAgain = deliver(update(update(combat, false), true), "PLAYER", "session.initiative.updated")
   assert.deepEqual(hiddenAgain.entries.map(entry => entry.id), [visible.id])
 })
+
+test("wear uses the current maximum and spends spell capacity in ascending circles", () => {
+  const mage = createCompendiumCreature({
+    id: "mage", name: "Mago", maxHp: 80, hitDice: "8d8+16",
+    spellcasting: { casterLevel: 5, ability: "int", slots: { 1: 4, 2: 3, 3: 2 }, spells: [] },
+    actions: [{ id: "one", name: "Especial", description: "", usage: { max: 1, reset: "longRest" } }],
+  })
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [mage], creatureWear: { enabled: true, formula: "3" },
+  } }
+  const [draft] = createCreatureInitiativeEntries(mage, [], { digitalDiceEnabled: false })
+  const added = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session",
+    entries: [{ ...draft, wearRequest: { mode: "manual", condition: "partial" } }],
+  }, config, {}, {})
+  assert.equal(added.ok, true)
+  const entry = added.session.entries[0]
+  assert.equal(entry.maxHp, 80)
+  assert.equal(entry.currentHp, 80)
+  assert.deepEqual(entry.creatureSpellResources.slots, {
+    1: { max: 4, current: 4 }, 2: { max: 3, current: 3 }, 3: { max: 2, current: 0 },
+  })
+  assert.equal(entry.creatureFeatureResources.one.used, 1)
+  assert.equal(entry.wear.hitDice.available, 6)
+  const player = deliver(added.session, "PLAYER", "session.initiative.updated")
+  assert.equal(player.entries[0].wear, undefined)
+  assert.equal(player.entries[0].creatureSpellResources, undefined)
+  assert.equal(player.wearInstances, undefined)
+  assert.equal(deliver(added.session, "MASTER", "session.initiative.updated").entries[0].wear.condition, "Parcialmente recuperado")
+})
+
+test("token initialization and reentry reuse an archived instance through a serialized session", () => {
+  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80 })
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [creature], creatureWear: { enabled: true, formula: "3" },
+  } }
+  const [draft] = createCreatureInitiativeEntries(creature, [], { digitalDiceEnabled: false })
+  const instance = { ...draft, wearInstanceId: "map-token" }
+  const op = { type: "initiative.entries.add", characterId: "session", entries: [instance] }
+  const token = applyInitiativeOperation(createInitiativeSession(), { ...op, wearOnly: true }, config, {}, {})
+  assert.equal(token.ok, true)
+  assert.equal(token.session.entries.length, 0)
+  assert.equal(token.session.wearInstances["map-token"].currentHp, 60)
+  const changed = { ...config, config: { ...config.config, creatureWear: { enabled: true, formula: "20" } } }
+  const joined = applyInitiativeOperation(JSON.parse(JSON.stringify(token.session)), op, changed, {}, {})
+  assert.equal(joined.session.entries[0].currentHp, 60)
+  joined.session.entries[0].currentHp = 11
+  const removed = applyInitiativeOperation(joined.session, {
+    type: "initiative.entry.remove", characterId: "session", entryId: draft.id,
+  }, changed, {}, {})
+  const rejoined = applyInitiativeOperation(removed.session, op, changed, {}, {})
+  assert.equal(rejoined.session.entries[0].currentHp, 11)
+  assert.equal(rejoined.session.entries[0].wear.roll, 3)
+  const reset = applyInitiativeOperation(rejoined.session, {
+    ...op, wearOnly: true, resetWear: true, entries: [{ ...instance, wearRequest: { mode: "full" } }],
+  }, changed, {}, {})
+  assert.equal(reset.session.entries[0].currentHp, 80)
+})
+
+test("wear resolves negative and high rolls and shares a condition across different HP pools", () => {
+  const first = createCompendiumCreature({ id: "first", name: "Guarda", maxHp: 80 })
+  const second = createCompendiumCreature({ id: "second", name: "Batedor", maxHp: 40 })
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [first, second], creatureWear: { enabled: true, formula: "1d20", shared: true },
+  } }
+  const entries = [first, second].flatMap(creature =>
+    createCreatureInitiativeEntries(creature, [], { digitalDiceEnabled: false })
+      .map(entry => ({ ...entry, wearRequest: { modifiers: { pursuit: 30 } } })))
+  const added = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session", entries,
+  }, config, {}, {})
+  assert.equal(added.ok, true)
+  assert.ok(added.session.entries.every(entry => entry.wear.total < 0 && entry.currentHp === entry.maxHp / 2))
+  assert.equal(new Set(added.session.entries.map(entry => entry.wear.roll)).size, 1)
+  const high = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session", entries: [{ ...entries[0], wearRequest: { manual: 50 } }],
+  }, config, {}, {})
+  assert.ok(high.session.entries[0].wear.total > 20)
+  assert.equal(high.session.entries[0].currentHp, 80)
+})
+
+test("recorded recurring creatures recover according to the campaign without another wear roll", () => {
+  const mage = createCompendiumCreature({
+    id: "recurring", name: "Mago recorrente", unique: true, maxHp: 80, hitDice: "8d8+16",
+    spellcasting: { casterLevel: 5, ability: "int", slots: { 1: 4, 2: 3, 3: 2 }, spells: [] },
+  })
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [mage],
+    creatureWear: { enabled: true, formula: "1" },
+    restRules: { hitDice: "half", spellSlots: "levelBudget", spellSlotBudgetPercent: 75 },
+  } }
+  const entries = createCreatureInitiativeEntries(mage, [], { digitalDiceEnabled: false })
+  const initial = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session", entries,
+  }, config, {}, {})
+  assert.equal(initial.session.entries[0].currentHp, 40)
+  const rested = applyInitiativeOperation(initial.session, {
+    type: "initiative.entries.add", characterId: "session", wearOnly: true, wearRest: true, entries,
+  }, config, {}, {}).session.entries[0]
+  assert.equal(rested.currentHp, 80)
+  assert.equal(rested.creatureSpellResources.slots[1].current, 4)
+  assert.equal(rested.creatureSpellResources.slots[3].current, 0)
+  assert.equal(rested.wear.hitDice.available, 4)
+  assert.equal(rested.wear.roll, 1)
+})

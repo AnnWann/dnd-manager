@@ -862,6 +862,10 @@ function App() {
      isMaster:role==="MASTER"&&status==="Conectado à sessão",
      isCurrent:()=>generation===connectionGeneration.current,
      digitalDiceEnabled:asRecord(runtimeConfig?.config).diceRollingEnabled!==false,
+     initializeWearOnToken: (() => {
+       const wear = asRecord(asRecord(runtimeConfig?.config).creatureWear)
+       return wear.enabled === true && wear.onToken !== false && (!creature.unique || wear.unique !== false)
+     })(),
      getSnapshot:()=>initiativeSnapshotRef.current,
      send:message=>socket.current?.sendRaw(JSON.stringify(message))??false,
      wait:waitForInitiative,
@@ -870,10 +874,14 @@ function App() {
  const addCatalogToInitiative=(hidden=false)=>{
    if(!catalogCreature||status!=="Conectado à sessão"||role!=="MASTER"||!selectedToken||pendingCreatureAdd)return
    if (!initiativeSession) { setError("Crie a iniciativa antes de adicionar criaturas."); return }
+   const catalog = asRecord(selectedToken.metadata?.["com.dnd-manager.owlbear/compendium-creature"])
+   const previousLink = asRecord(selectedToken.metadata?.["com.dnd-manager.owlbear/creature-link"])
+   const instanceId = catalog.tokenId === selectedToken.id ? catalog.instanceId ?? selectedToken.id
+     : previousLink.tokenId === selectedToken.id ? previousLink.entryId ?? selectedToken.id : selectedToken.id
    const entries = createCreatureInitiativeEntries(catalogCreature, initiativeEntries, {
      hidden,
      digitalDiceEnabled: asRecord(runtimeConfig?.config).diceRollingEnabled !== false,
-   })
+   }).map(entry => ({ ...entry, wearInstanceId: typeof instanceId === "string" ? instanceId : undefined }))
    const entryId = entries[0]?.id
    if (!entryId) { setError("Esta criatura única já está na iniciativa."); return }
    if(socket.current?.sendRaw(JSON.stringify({type:"session.initiative.operation",operation:{type:"initiative.entries.add",characterId:"session",entries}})))setPendingCreatureAdd({tokenId:selectedToken.id,entryId,sessionId,revision:Number(initiativeState?.revision??0)})

@@ -18,6 +18,7 @@ export type Services = {
   isMaster: boolean
   isCurrent: () => boolean
   digitalDiceEnabled: boolean
+  initializeWearOnToken?: boolean
   getSnapshot: () => Record<string,unknown>|null
   send: (message: Record<string,unknown>) => boolean
   wait: (predicate:(state:Record<string,unknown>)=>boolean,send:()=>boolean)=>Promise<Record<string,unknown>>
@@ -43,6 +44,21 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
   const center=await obr.viewport.inverseTransformPoint({x:width/2,y:height/2})
   const cells=creatureTokenCells(creature.size),positions=tokenBatchPositions(count,cells,dpi,center)
   assertCurrent()
+  const instanceIds = positions.map(() => crypto.randomUUID())
+  if (!addInitiative && services.initializeWearOnToken && !creature.ownerUserId && !creature.showInCompanions) {
+    if (services.getSnapshot()?.initialized !== true) {
+      await wait(state => state.initialized === true, () => send({ type: "session.initiative.initialize", session: createInitiativeSession("Combate da sessão") }))
+    }
+    const drafts = createCreatureInitiativeEntries(creature, [], { quantity: count, hidden, digitalDiceEnabled: false })
+      .map((entry, index) => ({ ...entry, wearInstanceId: instanceIds[creature.unique ? 0 : index] }))
+    const keys = creature.unique ? [`unique:${creature.id}`] : instanceIds
+    await wait(state => {
+      const instances = record(record(state.session).wearInstances)
+      return keys.every(id => Boolean(instances[id]))
+    }, () => send({ type: "session.initiative.operation", operation: {
+      type: "initiative.entries.add", characterId: "session", wearOnly: true, entries: drafts,
+    } }))
+  }
   let entries:ReturnType<typeof createCreatureInitiativeEntries>=[]
   let createdIds:string[]=[]
   if(addInitiative) {
@@ -58,13 +74,13 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
         },()=>entries.every(entry=>send({type:"session.initiative.operation",operation:{type:"initiative.entry.update",characterId:"session",entryId:entry.id,patch:{hidden:true}}})))
       }
     } else {
-      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled})
+      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled}).map((entry,index)=>({...entry,wearInstanceId:instanceIds[creature.unique?0:index]}))
       if(!entries.length)throw Error("Não foi possível criar as criaturas na iniciativa.")
       createdIds=entries.map(entry=>entry.id!)
       await wait(state=>{
         const rows=record(state.session).entries
         return Array.isArray(rows)&&createdIds.every(id=>rows.some(row=>record(row).id===id))
-      },()=>send({type:"session.initiative.operation",operation:{type:"initiative.entries.add",characterId:"session",entries}}))
+      },()=>send({type:"session.initiative.operation",operation:{type:"initiative.entries.add",characterId:"session",entries,wearFromToken:true}}))
       // Use the confirmed state, including persistent NPC resources and public names.
       entries=currentEntries().filter(entry=>createdIds.includes(entry.id))
     }
@@ -72,11 +88,13 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
   assertCurrent()
   const tokens=positions.map((position,index)=>{
     const entry=creature.unique?entries[0]:entries[index]
-    const metadata:Record<string,unknown>={[CATALOG_KEY]:{sessionId,creatureId:creature.id}}
+    const metadata:Record<string,unknown>={[CATALOG_KEY]:{sessionId,creatureId:creature.id,instanceId:entry?.wearInstanceId ?? entry?.id ?? instanceIds[index]}}
     if(entry)metadata[CREATURE_KEY]={sessionId,entryId:entry.id}
-    return services.buildImage(image,{dpi:Math.max(image.width,image.height)/cells,offset:{x:image.width/2,y:image.height/2}})
+    const token = services.buildImage(image,{dpi:Math.max(image.width,image.height)/cells,offset:{x:image.width/2,y:image.height/2}})
       .name(String(entry?.basicName||creature.basicName||creature.name)).layer("CHARACTER").position(position)
       .visible(!hidden&&!entry?.hidden).metadata(metadata).build()
+    token.metadata[CATALOG_KEY] = { ...record(metadata[CATALOG_KEY]), tokenId: token.id }
+    return token
   })
   try{await obr.scene.items.addItems(tokens.map(stampCreatureTokenIdentity))}
   catch(error){

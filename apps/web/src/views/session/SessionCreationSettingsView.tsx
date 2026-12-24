@@ -1,3 +1,4 @@
+import { CreatureWearSettingsEditor } from "../../features/initiative/CreatureWearSettingsEditor"
 import { CampaignRestRulesEditor } from "../../features/characters/rest/CampaignRestRulesEditor"
 import { CriticalDamageSettingsEditor } from "../../features/session/CriticalDamageSettingsEditor"
 import { Select as SharedSelect } from "../../components/ui/Select"
@@ -289,6 +290,11 @@ export function SessionCreationSettingsView() {
             }))
           }
         />
+      ) : null}
+
+      {editor?.draft ? (
+        <CreatureWearSettingsEditor value={editor.draft.creatureWear}
+          onChange={creatureWear => editor.updateDraft(draft => ({ ...draft, creatureWear }))} />
       ) : null}
 
       {editor?.draft ? (

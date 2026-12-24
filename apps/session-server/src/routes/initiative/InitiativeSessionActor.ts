@@ -1,3 +1,4 @@
+import { applyCreatureWear, normalizeCreatureWear, normalizeWearRequest, restRecordedCreature, validateWearFormula } from "../../../../web/src/shared/creatures/creatureWear";
 import { isDamageBonusFilter } from "../../../../web/src/models/bonuses/DamageBonus";
 import type { Bonus } from "../../../../web/src/models/bonuses/Bonus";
 import { rollCreatureHitPoints } from "../../../../web/src/models/creatures/CreatureHitDice";
@@ -111,6 +112,11 @@ export class SessionActor {
         return;
       }
       const normalized = normalizeInitiativeSession(parsed.session as Partial<InitiativeSession>);
+      delete normalized.wearInstances;
+      normalized.entries = normalized.entries.map(entry => {
+        const { wear: _wear, wearRequest: _wearRequest, wearInstanceId: _wearInstanceId, ...input } = entry;
+        return input;
+      });
       const state: SessionInitiativeState = {
         initialized: true,
         revision: 0,
@@ -588,6 +594,15 @@ export function applyInitiativeOperation(
   abilities: Record<string, SessionAbilityState>,
   conditions: Record<string, SessionConditionsState>,
 ): { ok: true; session: InitiativeSession; operation: SessionInitiativeOperation } | { ok: false; code: string; message: string } {
+  if (current.wearInstances) {
+    const wearInstances = { ...current.wearInstances };
+    for (const entry of current.entries) {
+      if (entry.wearInstanceId && Object.hasOwn(wearInstances, entry.wearInstanceId)) {
+        wearInstances[entry.wearInstanceId] = entry;
+      }
+    }
+    current = { ...current, wearInstances };
+  }
   switch (operation.type) {
     case "initiative.entries.add": {
       if (!operation.entries.length || operation.entries.length > 50) return invalid("INITIATIVE_ENTRIES_INVALID", "Add between 1 and 50 initiative entries at a time.");
@@ -595,10 +610,14 @@ export function applyInitiativeOperation(
       if (inputs.length !== operation.entries.length) return invalid("INITIATIVE_ENTRY_INVALID", "One or more initiative entries are invalid.");
       const existingIds = new Set(current.entries.map((entry) => entry.id));
       const requestedIds = inputs.flatMap(entry => entry.id ? [entry.id] : []);
-      if (new Set(requestedIds).size !== requestedIds.length || requestedIds.some(id => existingIds.has(id))) {
+      if (!operation.wearOnly && requestedIds.length === inputs.length
+        && inputs.every(input => input.id && current.entries.some(entry =>
+          entry.id === input.id && entry.sourceId === input.sourceId && entry.wearInstanceId,
+        ))) return { ok: true, session: current, operation: { ...operation, entries: [] } };
+      if (!operation.wearOnly && (new Set(requestedIds).size !== requestedIds.length || requestedIds.some(id => existingIds.has(id)))) {
         return invalid("INITIATIVE_ENTRY_ID_CONFLICT", "Initiative entry IDs must be unique.");
       }
-      if (current.rollCreatureHp) {
+      if (!operation.resetWear && current.rollCreatureHp) {
         const rolled = new Map<string, number>();
         for (const input of inputs) {
           if (input.sourceType === "character") continue;
@@ -613,9 +632,77 @@ export function applyInitiativeOperation(
           input.maxHp = hp; input.currentHp = hp;
         }
       }
+      const settings = normalizeCreatureWear(runtimeConfig?.config.creatureWear);
+      const applyWear = settings.enabled && (operation.wearOnly ? settings.onToken || operation.resetWear || operation.wearRest : settings.onInitiative || operation.wearFromToken && settings.onToken);
+      if (operation.wearRest && !operation.wearOnly) return invalid("CREATURE_WEAR_REST", "A recorded rest cannot add initiative entries.");
+      if (operation.wearOnly && !applyWear) return invalid("CREATURE_WEAR_DISABLED", "Creature wear is disabled for this trigger.");
+      if (applyWear && validateWearFormula(settings.formula)) return invalid("CREATURE_WEAR_FORMULA", "Invalid creature wear formula.");
+      const wearInstances = { ...current.wearInstances };
+      let sharedRequest: ReturnType<typeof normalizeWearRequest> | undefined;
+      let sharedRoll: number | undefined;
+      for (const input of inputs) {
+        const creature = findRuntimeCreature(runtimeConfig, input.sourceId);
+        if (!creature || hasPersistentCompanionState(creature)) continue;
+        const id = creature.unique ? `unique:${creature.id}` : input.wearInstanceId ?? input.id ?? crypto.randomUUID();
+        const previous = Object.hasOwn(wearInstances, id) ? wearInstances[id] : undefined;
+        if (previous && previous.sourceId !== input.sourceId) return invalid("CREATURE_INSTANCE_CONFLICT", "This instance belongs to another creature.");
+        if (operation.wearRest) {
+          if (!previous || previous.defeated) return invalid("CREATURE_WEAR_REST", "Only living creatures with a recorded state can rest.");
+          const rested = restRecordedCreature(previous, creature, runtimeConfig?.config.restRules);
+          const { currentHp, maxHp, temporaryHp, wear, creatureSpellResources, creatureFeatureResources } = rested;
+          Object.assign(input, { wearInstanceId: id, currentHp, maxHp, temporaryHp, wear, creatureSpellResources, creatureFeatureResources });
+          wearInstances[id] = rested;
+          continue;
+        }
+        if (previous && !operation.resetWear) {
+          if (!operation.wearOnly && current.entries.some(entry => entry.wearInstanceId === id)) {
+            return invalid("CREATURE_INSTANCE_ACTIVE", "This creature already has an active initiative entry.");
+          }
+          Object.assign(input, {
+            wearInstanceId: id, wear: previous.wear, maxHp: previous.maxHp, currentHp: previous.currentHp,
+            temporaryHp: previous.temporaryHp, defeated: previous.defeated, downed: previous.downed,
+            defeatReason: previous.defeatReason, defeatXpAwarded: previous.defeatXpAwarded,
+            conditions: previous.conditions, creatureSpellResources: previous.creatureSpellResources,
+            creatureFeatureResources: previous.creatureFeatureResources,
+          });
+          continue;
+        }
+        if (!applyWear || creature.unique && !settings.unique) continue;
+        if (Object.keys(wearInstances).length >= 2000 && !previous) return invalid("CREATURE_INSTANCE_LIMIT", "The session has reached its creature instance limit.");
+        const request = normalizeWearRequest(input.wearRequest);
+        const shared = request.shared ?? settings.shared;
+        if (shared && !sharedRequest) sharedRequest = request;
+        const effectiveRequest = shared && sharedRequest
+          ? { ...request, mode: sharedRequest.mode, safe: sharedRequest.safe, condition: sharedRequest.condition, modifiers: sharedRequest.modifiers, manual: sharedRequest.manual }
+          : request;
+        input.wearInstanceId = id;
+        delete input.wearRequest;
+        if (operation.resetWear && previous) input.maxHp = previous.maxHp;
+        if (operation.resetWear) { input.defeated = false; input.downed = false; }
+        const digitalDiceEnabled = runtimeConfig?.config.diceRollingEnabled !== false;
+        if (!digitalDiceEnabled && !effectiveRequest.safe && (effectiveRequest.mode ?? settings.mode) === "automatic") {
+          return invalid("CREATURE_WEAR_DICE_DISABLED", "Select a manual condition when digital rolls are disabled.");
+        }
+        input.wear = applyCreatureWear(input, creature, settings, effectiveRequest, shared ? sharedRoll : undefined);
+        if (shared) sharedRoll ??= input.wear.roll;
+        wearInstances[id] = { ...input };
+      }
+      for (const input of inputs) delete input.wearRequest;
+      const wearSession = Object.keys(wearInstances).length ? { ...current, wearInstances } : current;
+      if (operation.wearOnly) {
+        const entries = operation.resetWear || operation.wearRest ? wearSession.entries.map(entry => {
+          const replacement = inputs.find(input => input.wearInstanceId && input.wearInstanceId === entry.wearInstanceId);
+          return replacement ? {
+            ...entry, wear: replacement.wear, currentHp: replacement.currentHp, maxHp: replacement.maxHp, temporaryHp: replacement.temporaryHp,
+            defeated: false, downed: false, defeatReason: undefined, creatureSpellResources: replacement.creatureSpellResources,
+            creatureFeatureResources: replacement.creatureFeatureResources,
+          } : entry;
+        }) : wearSession.entries;
+        return { ok: true, session: { ...wearSession, entries }, operation: { ...operation, entries: [] } };
+      }
       const session = current.started
-        ? addEntriesDuringCombat(current, inputs)
-        : addInitiativeEntries(current, inputs);
+        ? addEntriesDuringCombat(wearSession, inputs)
+        : addInitiativeEntries(wearSession, inputs);
       const addedEntries = session.entries.filter((entry) => !existingIds.has(entry.id));
       return {
         ok: true,
@@ -954,7 +1041,7 @@ export function applyInitiativeOperation(
       };
     }
     case "initiative.reset": {
-      return { ok: true, session: { ...createInitiativeSession(current.name || "Combate da sessão"), rollCreatureHp: current.rollCreatureHp }, operation };
+      return { ok: true, session: { ...createInitiativeSession(current.name || "Combate da sessão"), rollCreatureHp: current.rollCreatureHp, wearInstances: current.wearInstances }, operation };
     }
   }
 }
@@ -1091,6 +1178,8 @@ function normalizeEntryInput(value: Record<string, unknown>): NewInitiativeEntry
       !Array.isArray(value.creatureSpellResources)
         ? structuredClone(value.creatureSpellResources) as InitiativeEntry["creatureSpellResources"]
         : undefined,
+    wearInstanceId: typeof value.wearInstanceId === "string" && /^[a-zA-Z0-9:_-]{1,160}$/.test(value.wearInstanceId) ? value.wearInstanceId : undefined,
+    wearRequest: normalizeWearRequest(value.wearRequest),
     creatureFeatureResources: normalizeFeatureResourcesInput(value.creatureFeatureResources),
     conditions: Array.isArray(value.conditions) ? structuredClone(value.conditions) as InitiativeEntry["conditions"] : [],
   }];

@@ -1,3 +1,4 @@
+import type { CreatureWearSettings } from "../creatures/creatureWear.js"
 import type { CampaignRestRules } from "../rest/campaignRestRules"
 import type { CriticalDamageSettings } from "../session-runtime/criticalDamage"
 import type { CharacterType } from "../../models/characters/CharacterType"
@@ -27,6 +28,7 @@ export type CreationState = {
   progression?: CampaignProgressionSettings
   /** Campaign-wide requirements for supplies consumed by a full long rest. */
   restRules?: CampaignRestRules
+  creatureWear?: CreatureWearSettings
   longRestSupplies?: LongRestSupplySettings
   characters: CreationCharacterConfiguration[]
   spells: Spell[]

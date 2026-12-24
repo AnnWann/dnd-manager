@@ -335,10 +335,15 @@ function filterInitiativeMessageForPlayer(
   const session = rawSession as Record<string, unknown>;
   if (!Array.isArray(session.entries)) return message;
 
+  const { wearInstances: _privateInstances, ...publicSession } = session;
   const visibility = session.deathSaveVisibility;
   const entries = session.entries.filter((entry) => readRecord(entry)?.hidden !== true).map((rawEntry, order) => {
     if (!rawEntry || typeof rawEntry !== "object" || Array.isArray(rawEntry)) return rawEntry;
-    const entry = rawEntry as Record<string, unknown>;
+    const { wear, wearInstanceId: _instanceId, wearRequest: _request, ...entry } = rawEntry as Record<string, unknown>;
+    if (wear && entry.side !== "ally") {
+      delete entry.creatureSpellResources;
+      delete entry.creatureFeatureResources;
+    }
     if (canReadEveryCharacter(connection)) return { ...entry, order };
     const realName = typeof entry.realName === "string" ? entry.realName.trim() : "";
     const basicName = typeof entry.basicName === "string" ? entry.basicName.trim() : "";
@@ -365,7 +370,7 @@ function filterInitiativeMessageForPlayer(
     state: {
       ...state,
       session: {
-        ...session,
+        ...publicSession,
         entries,
         activeEntryId: entries.some(entry => readRecord(entry)?.id === session.activeEntryId) ? session.activeEntryId : undefined,
         roundAnchorEntryId: entries.some(entry => readRecord(entry)?.id === session.roundAnchorEntryId) ? session.roundAnchorEntryId : undefined,

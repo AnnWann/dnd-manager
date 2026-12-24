@@ -1,3 +1,4 @@
+import type { WearRequest } from "../shared/creatures/creatureWear"
 import { PreparedEncounterLoader } from "../features/initiative/PreparedEncounterLoader"
 import type { EncounterPhase,PreparedEncounter } from "../shared/campaign/preparation"
 import { Select as SharedSelect } from "../components/ui/Select"
@@ -297,17 +298,17 @@ export function InitiativeView() {
     )
   }
 
-  function addSelectedCreatures(selections: CreatureInitiativeSelection[], hidden: boolean) {
+  function addSelectedCreatures(selections: CreatureInitiativeSelection[], hidden: boolean, wear?: WearRequest) {
     if (!selections.length) return
     // One batch operation also works in authoritative initiative sessions.
     updateSession(current => {
       const entries: Array<Parameters<typeof addInitiativeEntries>[1][number]> = []
-      for (const { creature, quantity: requestedQuantity } of selections) {
+      for (const { creature, quantity: requestedQuantity, wear: override } of selections) {
         entries.push(...createCreatureInitiativeEntries(
           creature,
           [...current.entries, ...entries],
           { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, rollHp: !runtime && current.rollCreatureHp === true },
-        ))
+        ).map(entry => ({ ...entry, wearRequest: wear ? { ...wear, ...override, mode: override?.mode ?? wear.mode, manual: (wear.manual ?? 0) + (override?.manual ?? 0) } : undefined })))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
     })
@@ -641,6 +642,46 @@ export function InitiativeView() {
         </div>
       </section>
 
+      {runtime?.role === "MASTER" && runtime.runtimeConfigSnapshot?.config.creatureWear?.enabled ? (
+        <details className="rounded-lg border border-border bg-bg p-3">
+          <summary>Condição Inicial da Criatura</summary>
+          {inspectedEntry?.wear ? <div className="grid gap-2 pt-2 text-sm">
+            <p>{inspectedEntry.name} · {inspectedEntry.wear.condition}</p>
+            {inspectedEntry.wear.roll !== undefined ? <p>Rolagem {inspectedEntry.wear.roll}, modificador {inspectedEntry.wear.modifier}, resultado {inspectedEntry.wear.total}</p> : null}
+            <p>PV {inspectedEntry.currentHp}/{inspectedEntry.maxHp}</p>
+            {inspectedEntry.wear.hitDice ? <p>Dados de Vida disponíveis {inspectedEntry.wear.hitDice.available}/{inspectedEntry.wear.hitDice.maximum}</p> : null}
+            {Object.entries(inspectedEntry.creatureSpellResources?.slots ?? {}).map(([circle, slot]) =>
+              slot ? <p key={circle}>{circle}º círculo · {slot.current}/{slot.max}</p> : null)}
+            {inspectedEntry.wear.modifiers.map(({ name, value }, index) => <p key={index}>{name} ({value})</p>)}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={inspectedEntry.defeated}
+                onClick={() => runtime.dispatchInitiativeOperation({
+                  type: "initiative.entries.add", characterId: "session", wearOnly: true, wearRest: true,
+                  entries: [{ ...inspectedEntry }],
+                })}>Registrar descanso longo</Button>
+              {(["automatic", "full"] as const).map(mode => <Button key={mode} type="button" size="sm"
+                onClick={() => runtime.dispatchInitiativeOperation({
+                  type: "initiative.entries.add", characterId: "session", wearOnly: true, resetWear: true,
+                  entries: [{ ...inspectedEntry, wearRequest: { mode } }],
+                })}>{mode === "automatic" ? "Rolar novamente" : "Restaurar recursos"}</Button>)}
+            </div>
+          </div> : <p className="pt-2 text-sm text-textMuted">Selecione uma criatura com condição registrada.</p>}
+          {Object.entries(session.wearInstances ?? {}).filter(([id]) => !session.entries.some(entry => entry.wearInstanceId === id)).map(([id, entry]) => (
+            <div key={id} className="flex items-center gap-2 pt-2">
+              <span>{entry.name}</span>
+              <Button size="sm" type="button" onClick={() => runtime.dispatchInitiativeOperation({
+                type: "initiative.entries.add", characterId: "session",
+                entries: [{ ...entry, id: crypto.randomUUID(), wearInstanceId: id }],
+              })}>Voltar à iniciativa</Button>
+              <Button size="sm" type="button" disabled={entry.defeated} onClick={() => runtime.dispatchInitiativeOperation({
+                type: "initiative.entries.add", characterId: "session", wearOnly: true, wearRest: true,
+                entries: [{ ...entry, wearInstanceId: id }],
+              })}>Registrar descanso</Button>
+            </div>
+          ))}
+        </details>
+      ) : null}
+
       {creaturePickerOpen ? (
         <CreatureCompendiumPicker
           creatures={creatures}
@@ -651,6 +692,7 @@ export function InitiativeView() {
           onSharedInitiativeChange={setSharedCreatureInitiative}
           rollCreatureHp={session.rollCreatureHp === true}
           onRollCreatureHpChange={value => updateSession(current => ({ ...current, rollCreatureHp: value, updatedAt: Date.now() }))}
+          wearSettings={runtime?.runtimeConfigSnapshot?.config.creatureWear}
           onConfirm={addSelectedCreatures}
           onClose={() => setCreaturePickerOpen(false)}
         />
