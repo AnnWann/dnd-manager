@@ -62,3 +62,32 @@ test("hidden first rolls, turn IDs and multiple turns stay private until the cre
   const hiddenAgain = deliver(update(update(combat, false), true), "PLAYER", "session.initiative.updated")
   assert.deepEqual(hiddenAgain.entries.map(entry => entry.id), [visible.id])
 })
+
+test("new non-unique actors roll six hit dice independently; unique actors keep their sheet HP by default", (t) => {
+  const ordinary = createCompendiumCreature({
+    id: "ordinary", name: "Guarda", maxHp: 50, hitDice: "12d8+24",
+    abilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+  })
+  const unique = createCompendiumCreature({ id: "unique", name: "Capitã", maxHp: 50, unique: true })
+  const companion = createCompendiumCreature({ id: "companion", name: "Aliado", maxHp: 43, ownerUserId: "player" })
+  let draws = 0
+  t.mock.method(Math, "random", () => draws++ < 6 ? 0 : 0.99)
+  const entries = [
+    ...createCreatureInitiativeEntries(ordinary, [], { quantity: 2, deferHpRoll: true, digitalDiceEnabled: false }),
+    ...createCreatureInitiativeEntries(unique, [], { deferHpRoll: true, digitalDiceEnabled: false }),
+    ...createCreatureInitiativeEntries(companion, [], { deferHpRoll: true, digitalDiceEnabled: false }),
+  ]
+  const result = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session", entries,
+  }, { creationRevision: 1, config: { creatureCompendium: [ordinary, unique, companion] } }, {}, {})
+  assert.equal(result.ok, true)
+  const added = result.operation.entries
+  assert.deepEqual(added.filter(entry => entry.sourceId === "compendium:ordinary").map(entry => entry.maxHp).sort((a, b) => a - b), [18, 60])
+  assert.equal(added.find(entry => entry.sourceId === "compendium:unique").maxHp, 50)
+  assert.equal(added.find(entry => entry.sourceId === "compendium:companion").maxHp, 43)
+  assert.ok(added.every(entry => entry.currentHp === entry.maxHp))
+  assert.equal(draws, 12)
+  const local = createCreatureInitiativeEntries(ordinary, [], { digitalDiceEnabled: false })
+  assert.equal(local[0].maxHp, 60)
+  assert.equal(draws, 18)
+})

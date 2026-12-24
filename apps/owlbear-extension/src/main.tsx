@@ -872,6 +872,7 @@ function App() {
    if (!initiativeSession) { setError("Crie a iniciativa antes de adicionar criaturas."); return }
    const entries = createCreatureInitiativeEntries(catalogCreature, initiativeEntries, {
      hidden,
+     deferHpRoll: true,
      digitalDiceEnabled: asRecord(runtimeConfig?.config).diceRollingEnabled !== false,
    })
    const entryId = entries[0]?.id
