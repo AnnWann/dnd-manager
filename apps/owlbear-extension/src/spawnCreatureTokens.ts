@@ -1,3 +1,4 @@
+import type { WearRequest } from "../../web/src/shared/creatures/creatureWear"
 import { stampCreatureTokenIdentity } from "./tokenCreatureIdentity"
 import type OBR from "@owlbear-rodeo/sdk"
 import type { buildImage } from "@owlbear-rodeo/sdk"
@@ -18,7 +19,7 @@ export type Services = {
   isMaster: boolean
   isCurrent: () => boolean
   digitalDiceEnabled: boolean
-  initializeWearOnToken?: boolean
+  wearRequest?: WearRequest
   getSnapshot: () => Record<string,unknown>|null
   send: (message: Record<string,unknown>) => boolean
   wait: (predicate:(state:Record<string,unknown>)=>boolean,send:()=>boolean)=>Promise<Record<string,unknown>>
@@ -45,12 +46,12 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
   const cells=creatureTokenCells(creature.size),positions=tokenBatchPositions(count,cells,dpi,center)
   assertCurrent()
   const instanceIds = positions.map(() => crypto.randomUUID())
-  if (!addInitiative && services.initializeWearOnToken && !creature.ownerUserId && !creature.showInCompanions) {
+  if (!addInitiative && services.wearRequest && !creature.ownerUserId && !creature.showInCompanions) {
     if (services.getSnapshot()?.initialized !== true) {
       await wait(state => state.initialized === true, () => send({ type: "session.initiative.initialize", session: createInitiativeSession("Combate da sessão") }))
     }
     const drafts = createCreatureInitiativeEntries(creature, [], { quantity: count, hidden, digitalDiceEnabled: false })
-      .map((entry, index) => ({ ...entry, wearInstanceId: instanceIds[creature.unique ? 0 : index] }))
+      .map((entry, index) => ({ ...entry, wearInstanceId: instanceIds[creature.unique ? 0 : index], wearRequest: services.wearRequest }))
     const keys = creature.unique ? [`unique:${creature.id}`] : instanceIds
     await wait(state => {
       const instances = record(record(state.session).wearInstances)
@@ -74,7 +75,7 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
         },()=>entries.every(entry=>send({type:"session.initiative.operation",operation:{type:"initiative.entry.update",characterId:"session",entryId:entry.id,patch:{hidden:true}}})))
       }
     } else {
-      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled}).map((entry,index)=>({...entry,wearInstanceId:instanceIds[creature.unique?0:index]}))
+      entries=createCreatureInitiativeEntries(creature,currentEntries(),{quantity:count,hidden,digitalDiceEnabled:services.digitalDiceEnabled}).map((entry,index)=>({...entry,wearInstanceId:instanceIds[creature.unique?0:index],wearRequest:services.wearRequest}))
       if(!entries.length)throw Error("Não foi possível criar as criaturas na iniciativa.")
       createdIds=entries.map(entry=>entry.id!)
       await wait(state=>{

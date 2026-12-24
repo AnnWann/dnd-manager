@@ -633,10 +633,7 @@ export function applyInitiativeOperation(
         }
       }
       const settings = normalizeCreatureWear(runtimeConfig?.config.creatureWear);
-      const applyWear = settings.enabled && (operation.wearOnly ? settings.onToken || operation.resetWear || operation.wearRest : settings.onInitiative || operation.wearFromToken && settings.onToken);
       if (operation.wearRest && !operation.wearOnly) return invalid("CREATURE_WEAR_REST", "A recorded rest cannot add initiative entries.");
-      if (operation.wearOnly && !applyWear) return invalid("CREATURE_WEAR_DISABLED", "Creature wear is disabled for this trigger.");
-      if (applyWear && validateWearFormula(settings.formula)) return invalid("CREATURE_WEAR_FORMULA", "Invalid creature wear formula.");
       const wearInstances = { ...current.wearInstances };
       let sharedRequest: ReturnType<typeof normalizeWearRequest> | undefined;
       let sharedRoll: number | undefined;
@@ -667,11 +664,13 @@ export function applyInitiativeOperation(
           });
           continue;
         }
-        if (!applyWear || creature.unique && !settings.unique) continue;
-        if (Object.keys(wearInstances).length >= 2000 && !previous) return invalid("CREATURE_INSTANCE_LIMIT", "The session has reached its creature instance limit.");
         const request = normalizeWearRequest(input.wearRequest);
-        request.mode ??= creature.wearDefault;
-        const shared = request.shared ?? settings.shared;
+        if (!request.mode && !request.safe) continue;
+        if (!request.safe && request.mode === "automatic" && validateWearFormula(settings.formula)) {
+          return invalid("CREATURE_WEAR_FORMULA", "Invalid creature wear formula.");
+        }
+        if (Object.keys(wearInstances).length >= 2000 && !previous) return invalid("CREATURE_INSTANCE_LIMIT", "The session has reached its creature instance limit.");
+        const shared = request.shared === true && request.mode === "automatic" && !request.safe;
         if (shared && !sharedRequest) sharedRequest = request;
         const effectiveRequest = shared && sharedRequest
           ? { ...request, mode: sharedRequest.mode, safe: sharedRequest.safe, condition: sharedRequest.condition, modifiers: sharedRequest.modifiers, manual: sharedRequest.manual, hpPercent: sharedRequest.hpPercent, resourcePercent: sharedRequest.resourcePercent }
@@ -681,7 +680,7 @@ export function applyInitiativeOperation(
         if (operation.resetWear && previous) input.maxHp = previous.maxHp;
         if (operation.resetWear) { input.defeated = false; input.downed = false; }
         const digitalDiceEnabled = runtimeConfig?.config.diceRollingEnabled !== false;
-        if (!digitalDiceEnabled && !effectiveRequest.safe && (effectiveRequest.mode ?? settings.mode) === "automatic") {
+        if (!digitalDiceEnabled && !effectiveRequest.safe && effectiveRequest.mode === "automatic") {
           return invalid("CREATURE_WEAR_DICE_DISABLED", "Select a manual condition when digital rolls are disabled.");
         }
         input.wear = applyCreatureWear(input, creature, settings, effectiveRequest, shared ? sharedRoll : undefined);

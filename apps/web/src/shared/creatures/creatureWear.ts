@@ -9,16 +9,10 @@ export type WearMode = "full" | "automatic" | "manual" | "preserve"
 export type WearRule = { id: string; name: string; max: number | null; hp: number; resources: number }
 export type WearModifier = { id: string; name: string; value: number }
 export type CreatureWearSettings = {
-  enabled: boolean
   formula: string
   conditions: WearRule[]
   modifiers: WearModifier[]
   categories: WearCategory[]
-  mode: WearMode
-  shared: boolean
-  unique: boolean
-  onToken: boolean
-  onInitiative: boolean
   rounding: "down" | "nearest" | "up"
 }
 export type WearRequest = {
@@ -44,8 +38,7 @@ export type WearResult = {
 }
 
 const defaults: CreatureWearSettings = {
-  enabled: false, formula: "1d20", mode: "automatic", shared: false, unique: true,
-  onToken: true, onInitiative: true, rounding: "down",
+  formula: "1d20", rounding: "down",
   categories: ["hp", "hitDice", "spellSlots", "limited", "longRest"],
   conditions: [
     { id: "exhausted", name: "Esgotado", max: 1, hp: 50, resources: 0 },
@@ -95,25 +88,19 @@ export function normalizeCreatureWear(value: unknown): CreatureWearSettings {
   const terminal = conditions.find(row => row.max === null)
   return {
     ...defaults,
-    enabled: raw?.enabled === true,
     formula: typeof raw?.formula === "string" ? raw.formula.slice(0, 240) : defaults.formula,
-    mode: raw?.mode === "full" || raw?.mode === "manual" || raw?.mode === "preserve" ? raw.mode : "automatic",
     conditions: terminal ? [...ordered, terminal] : structuredClone(defaults.conditions),
     modifiers: Array.isArray(raw?.modifiers) ? raw.modifiers.slice(0, 30).flatMap(row =>
       typeof row?.id === "string" && typeof row.name === "string"
         ? [{ id: row.id.slice(0, 80), name: row.name.slice(0, 80), value: bounded(row.value, -100, 100) }] : [],
     ) : structuredClone(defaults.modifiers),
     categories: Array.isArray(raw?.categories) ? WEAR_CATEGORIES.filter(category => raw.categories!.includes(category)) : [...defaults.categories],
-    shared: raw?.shared === true,
-    unique: raw?.unique !== false,
-    onToken: raw?.onToken !== false,
-    onInitiative: raw?.onInitiative !== false,
     rounding: raw?.rounding === "nearest" || raw?.rounding === "up" ? raw.rounding : "down",
   }
 }
 
 export function determineWear(settings: CreatureWearSettings, request: WearRequest = {}, roll?: number, random = (sides: number) => 1 + Math.floor(Math.random() * sides)) {
-  const mode = request.safe ? "full" : request.mode ?? settings.mode
+  const mode = request.safe ? "full" : request.mode ?? "full"
   if (mode === "full" || mode === "preserve") {
     return { rule: { name: "Recursos completos", hp: 100, resources: 100 }, result: { condition: "Recursos completos", modifier: 0, modifiers: [] } as WearResult }
   }
@@ -145,7 +132,7 @@ export function applyCreatureWear(
 ): WearResult {
   const { rule, result } = determineWear(settings, request, sharedRoll, random)
   const round = settings.rounding === "nearest" ? Math.round : settings.rounding === "up" ? Math.ceil : Math.floor
-  const restoresAll = request.safe || (request.mode ?? settings.mode) === "full"
+  const restoresAll = request.safe || (request.mode ?? "full") === "full"
   const categories = new Set(restoresAll ? WEAR_CATEGORIES : settings.categories.filter(category => !request.categories || request.categories.includes(category)))
   if (categories.has("hp") && entry.maxHp && entry.maxHp > 0) {
     entry.currentHp = Math.max(1, round(entry.maxHp * rule.hp / 100))
@@ -258,7 +245,7 @@ export function restRecordedCreature(
 
 /** Exact preview for a single uniform die with an optional fixed offset. */
 export function previewWearDistribution(settings: CreatureWearSettings, request: WearRequest) {
-  const mode = request.safe ? "full" : request.mode ?? settings.mode
+  const mode = request.safe ? "full" : request.mode ?? "full"
   if (mode !== "automatic") {
     const { rule } = determineWear(settings, request)
     return [{ name: rule.name, hp: rule.hp, resources: rule.resources, probability: 1 }]

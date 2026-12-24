@@ -198,7 +198,7 @@ export async function PATCH(
     const restFormulaError = validateCampaignRestFormulas(restRules)
     if (domains.settings && restFormulaError) throw new ApiError(400, "INVALID_REST_FORMULA", restFormulaError)
     const creatureWear = normalizeCreatureWear(domains.settings ? data.creatureWear : currentSnapshot.data.creatureWear)
-    const creatureWearError = creatureWear.enabled && validateWearFormula(creatureWear.formula)
+    const creatureWearError = validateWearFormula(creatureWear.formula)
     if (domains.settings && creatureWearError) throw new ApiError(400, "INVALID_CREATURE_WEAR", creatureWearError)
     const nextLongRestSupplies = domains.settings
       ? normalizeLongRestSupplySettings(data.longRestSupplies)

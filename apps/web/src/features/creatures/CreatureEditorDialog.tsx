@@ -1,4 +1,3 @@
-import { WEAR_MODES } from "../initiative/CreatureWearSettingsEditor"
 import { creatureChallengeActions, creatureDefeatXp, estimateCreatureChallenge, resolveChallengeSpells } from "../../models/creatures/CreatureChallenge"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "../../models/creatures/CreatureHitDice"
 import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS } from "../../models/creatures/CreatureRolls"
@@ -536,14 +535,6 @@ export function CreatureEditorDialog({
                 Criatura única — não numerar cópias automaticamente
               </label>
 
-              <label className="grid gap-1 text-xs text-textMuted">Condição inicial padrão
-                <SharedSelect value={draft.wearDefault ?? ""} onChange={event => patch({
-                  wearDefault: event.target.value ? event.target.value as CompendiumCreature["wearDefault"] : undefined,
-                })}>
-                  <option value="">Usar padrão da campanha</option>
-                  {Object.entries(WEAR_MODES).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
-                </SharedSelect>
-              </label>
               {draft.unique ? (
                 <NumberField
                   label="Iniciativas por rodada"

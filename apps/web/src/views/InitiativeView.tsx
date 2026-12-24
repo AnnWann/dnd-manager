@@ -308,7 +308,7 @@ export function InitiativeView() {
           creature,
           [...current.entries, ...entries],
           { quantity: requestedQuantity, hidden, sharedInitiative: sharedCreatureInitiative, digitalDiceEnabled, rollHp: !runtime && current.rollCreatureHp === true },
-        ).map(entry => ({ ...entry, wearRequest: wear ? { ...wear, ...override, mode: override?.mode ?? wear.mode, manual: (wear.manual ?? 0) + (override?.manual ?? 0) } : undefined })))
+        ).map(entry => ({ ...entry, wearRequest: wear?.safe || wear?.mode || override?.mode ? { ...wear, ...override, mode: override?.mode ?? wear?.mode, manual: (wear?.manual ?? 0) + (override?.manual ?? 0) } : undefined })))
       }
       return entries.length ? addInitiativeEntries(current, entries) : current
     })
@@ -642,7 +642,7 @@ export function InitiativeView() {
         </div>
       </section>
 
-      {runtime?.role === "MASTER" && runtime.runtimeConfigSnapshot?.config.creatureWear?.enabled ? (
+      {runtime?.role === "MASTER" && (inspectedEntry?.wear || Object.keys(session.wearInstances ?? {}).length > 0) ? (
         <details className="rounded-lg border border-border bg-bg p-3">
           <summary>Condição Inicial da Criatura</summary>
           {inspectedEntry?.wear ? <div className="grid gap-2 pt-2 text-sm">

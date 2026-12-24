@@ -162,7 +162,7 @@ test("a room change during map insertion removes the just-created tokens",async(
 
 test("map-only tokens link to wear instances without inserting initiative entries", async () => {
  const f = setup()
- f.services.initializeWearOnToken = true
+ f.services.wearRequest = { mode: "automatic" }
  const original = f.services.send
  f.services.send = message => {
    if (!message.operation?.wearOnly) return original(message)

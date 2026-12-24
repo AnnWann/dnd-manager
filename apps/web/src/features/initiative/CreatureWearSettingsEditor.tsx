@@ -22,24 +22,10 @@ export function CreatureWearSettingsEditor({ value, onChange }: {
   return (
     <section className="grid gap-3 rounded-xl border border-border bg-bg p-4">
       <h2 className="font-semibold text-textH">Condição Inicial da Criatura</h2>
-      <label><input type="checkbox" checked={settings.enabled} onChange={event => update({ enabled: event.target.checked })} /> Ativar desgaste</label>
-      {settings.enabled ? <>
+      <p className="text-xs text-textMuted">Regras reutilizáveis. A condição é escolhida para cada criatura no encontro.</p>
         <label className="grid gap-1">Fórmula <Input maxLength={240} value={settings.formula}
           onChange={event => update({ formula: event.target.value })} /></label>
         {error ? <p role="alert" className="text-danger">{error}</p> : null}
-        <label className="grid gap-1">Modo padrão
-          <Select value={settings.mode} onChange={event => update({ mode: event.target.value as WearMode })}>
-            {Object.entries(WEAR_MODES).map(([mode, name]) => <option key={mode} value={mode}>{name}</option>)}
-          </Select>
-        </label>
-        <div className="grid gap-1 sm:grid-cols-2">
-          {([
-            ["onInitiative", "Ao entrar na iniciativa"], ["onToken", "Ao criar token no Owlbear"],
-            ["unique", "Inicializar criaturas únicas sem histórico"], ["shared", "Compartilhar condição no grupo"],
-          ] as const).map(([key, label]) => <label key={key}>
-            <input type="checkbox" checked={settings[key]} onChange={event => update({ [key]: event.target.checked })} /> {label}
-          </label>)}
-        </div>
         <fieldset className="grid gap-1 sm:grid-cols-2">
           <legend>Recursos afetados</legend>
           {WEAR_CATEGORIES.map(key => <label key={key}><input type="checkbox" checked={settings.categories.includes(key)}
@@ -76,7 +62,6 @@ export function CreatureWearSettingsEditor({ value, onChange }: {
           </div>)}
           <button type="button" disabled={settings.modifiers.length >= 30} onClick={() => update({ modifiers: [...settings.modifiers, { id: crypto.randomUUID(), name: "Novo modificador", value: 0 }] })}>Adicionar modificador</button>
         </details>
-      </> : null}
     </section>
   )
 }

@@ -99,7 +99,7 @@ test("token initialization and reentry reuse an archived instance through a seri
     creatureCompendium: [creature], creatureWear: { enabled: true, formula: "3" },
   } }
   const [draft] = createCreatureInitiativeEntries(creature, [], { digitalDiceEnabled: false })
-  const instance = { ...draft, wearInstanceId: "map-token" }
+  const instance = { ...draft, wearInstanceId: "map-token", wearRequest: { mode: "automatic" } }
   const op = { type: "initiative.entries.add", characterId: "session", entries: [instance] }
   const token = applyInitiativeOperation(createInitiativeSession(), { ...op, wearOnly: true }, config, {}, {})
   assert.equal(token.ok, true)
@@ -129,7 +129,7 @@ test("wear resolves negative and high rolls and shares a condition across differ
   } }
   const entries = [first, second].flatMap(creature =>
     createCreatureInitiativeEntries(creature, [], { digitalDiceEnabled: false })
-      .map(entry => ({ ...entry, wearRequest: { modifiers: { pursuit: 30 } } })))
+      .map(entry => ({ ...entry, wearRequest: { mode: "automatic", shared: true, modifiers: { pursuit: 30 } } })))
   const added = applyInitiativeOperation(createInitiativeSession(), {
     type: "initiative.entries.add", characterId: "session", entries,
   }, config, {}, {})
@@ -137,7 +137,7 @@ test("wear resolves negative and high rolls and shares a condition across differ
   assert.ok(added.session.entries.every(entry => entry.wear.total < 0 && entry.currentHp === entry.maxHp / 2))
   assert.equal(new Set(added.session.entries.map(entry => entry.wear.roll)).size, 1)
   const high = applyInitiativeOperation(createInitiativeSession(), {
-    type: "initiative.entries.add", characterId: "session", entries: [{ ...entries[0], wearRequest: { manual: 50 } }],
+    type: "initiative.entries.add", characterId: "session", entries: [{ ...entries[0], wearRequest: { mode: "automatic", manual: 50 } }],
   }, config, {}, {})
   assert.ok(high.session.entries[0].wear.total > 20)
   assert.equal(high.session.entries[0].currentHp, 80)
@@ -153,7 +153,7 @@ test("recorded recurring creatures recover according to the campaign without ano
     creatureWear: { enabled: true, formula: "1" },
     restRules: { hitDice: "half", spellSlots: "levelBudget", spellSlotBudgetPercent: 75 },
   } }
-  const entries = createCreatureInitiativeEntries(mage, [], { digitalDiceEnabled: false })
+  const entries = createCreatureInitiativeEntries(mage, [], { digitalDiceEnabled: false }).map(entry => ({ ...entry, wearRequest: { mode: "automatic" } }))
   const initial = applyInitiativeOperation(createInitiativeSession(), {
     type: "initiative.entries.add", characterId: "session", entries,
   }, config, {}, {})
@@ -170,7 +170,7 @@ test("recorded recurring creatures recover according to the campaign without ano
 
 test("rolled hit-point maximum is set before wear and a full reset overrides disabled HP wear", (t) => {
   const guard = createCompendiumCreature({ id: "roller", name: "Guarda", maxHp: 80, hitDice: "8d8+16" })
-  const entries = createCreatureInitiativeEntries(guard, [], { digitalDiceEnabled: false })
+  const entries = createCreatureInitiativeEntries(guard, [], { digitalDiceEnabled: false }).map(entry => ({ ...entry, wearRequest: { mode: "automatic" } }))
   t.mock.method(Math, "random", () => 0.5)
   const config = { creationRevision: 1, config: {
     creatureCompendium: [guard], creatureWear: { enabled: true, formula: "3" },
@@ -187,4 +187,23 @@ test("rolled hit-point maximum is set before wear and a full reset overrides dis
   }, { ...config, config: { ...config.config, creatureWear: { enabled: true, categories: [] } } }, {}, {})
   assert.equal(reset.session.entries[0].currentHp, 56)
   assert.equal(reset.session.entries[0].maxHp, 56)
+})
+
+test("campaign wear rules never activate wear without a situational request", () => {
+  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80 })
+  const [ordinary, worn] = createCreatureInitiativeEntries(creature, [], {
+    quantity: 2, digitalDiceEnabled: false,
+  })
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [creature], creatureWear: { enabled: true, mode: "automatic", formula: "3" },
+  } }
+  const result = applyInitiativeOperation(createInitiativeSession(), {
+    type: "initiative.entries.add", characterId: "session",
+    entries: [ordinary, { ...worn, wearRequest: { mode: "automatic" } }],
+  }, config, {}, {})
+  assert.equal(result.ok, true)
+  assert.equal(result.session.entries.find(entry => entry.id === ordinary.id).currentHp, 80)
+  assert.equal(result.session.entries.find(entry => entry.id === ordinary.id).wear, undefined)
+  assert.equal(result.session.entries.find(entry => entry.id === worn.id).currentHp, 60)
+  assert.equal(Object.keys(result.session.wearInstances).length, 1)
 })
