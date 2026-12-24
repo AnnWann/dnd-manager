@@ -167,3 +167,24 @@ test("recorded recurring creatures recover according to the campaign without ano
   assert.equal(rested.wear.hitDice.available, 4)
   assert.equal(rested.wear.roll, 1)
 })
+
+test("rolled hit-point maximum is set before wear and a full reset overrides disabled HP wear", (t) => {
+  const guard = createCompendiumCreature({ id: "roller", name: "Guarda", maxHp: 80, hitDice: "8d8+16" })
+  const entries = createCreatureInitiativeEntries(guard, [], { digitalDiceEnabled: false })
+  t.mock.method(Math, "random", () => 0.5)
+  const config = { creationRevision: 1, config: {
+    creatureCompendium: [guard], creatureWear: { enabled: true, formula: "3" },
+  } }
+  const initial = applyInitiativeOperation({ ...createInitiativeSession(), rollCreatureHp: true }, {
+    type: "initiative.entries.add", characterId: "session", entries,
+  }, config, {}, {})
+  const worn = initial.session.entries[0]
+  assert.equal(worn.maxHp, 56)
+  assert.equal(worn.currentHp, 42)
+  const reset = applyInitiativeOperation(initial.session, {
+    type: "initiative.entries.add", characterId: "session", wearOnly: true, resetWear: true,
+    entries: [{ ...worn, wearRequest: { mode: "full" } }],
+  }, { ...config, config: { ...config.config, creatureWear: { enabled: true, categories: [] } } }, {}, {})
+  assert.equal(reset.session.entries[0].currentHp, 56)
+  assert.equal(reset.session.entries[0].maxHp, 56)
+})

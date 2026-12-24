@@ -145,7 +145,8 @@ export function applyCreatureWear(
 ): WearResult {
   const { rule, result } = determineWear(settings, request, sharedRoll, random)
   const round = settings.rounding === "nearest" ? Math.round : settings.rounding === "up" ? Math.ceil : Math.floor
-  const categories = new Set(settings.categories.filter(category => !request.categories || request.categories.includes(category)))
+  const restoresAll = request.safe || (request.mode ?? settings.mode) === "full"
+  const categories = new Set(restoresAll ? WEAR_CATEGORIES : settings.categories.filter(category => !request.categories || request.categories.includes(category)))
   if (categories.has("hp") && entry.maxHp && entry.maxHp > 0) {
     entry.currentHp = Math.max(1, round(entry.maxHp * rule.hp / 100))
   }
@@ -177,7 +178,7 @@ export function applyCreatureWear(
     if (!feature.usage) continue
     const { max, reset } = feature.usage
     const category = reset === "shortRest" ? "shortRest" : reset === "longRest" ? "longRest" : "limited"
-    const affects = categories.has(category) && !request.excludeFeatures?.includes(feature.id)
+    const affects = categories.has(category) && (restoresAll || !request.excludeFeatures?.includes(feature.id))
     ;(entry.creatureFeatureResources ??= {})[feature.id] = { max, used: affects ? max - round(max * rule.resources / 100) : 0 }
   }
   return result
