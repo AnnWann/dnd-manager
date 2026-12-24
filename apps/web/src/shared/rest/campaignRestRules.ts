@@ -1,4 +1,4 @@
-import { compileMacroExpression, evaluateMacroExpression } from "../../../../../packages/game-core/src/macroExpression"
+import { compileMacroExpression, evaluateMacroExpression } from "@dnd-manager/game-core/macro-expression"
 
 export type RecoveryMode = "all" | "half" | "none"
 
