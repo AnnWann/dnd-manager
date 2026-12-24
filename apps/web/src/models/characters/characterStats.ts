@@ -1,3 +1,4 @@
+import { exhaustionSpeed } from "../../shared/rest/campaignRestRules"
 import { applyBonus, applyBonuses } from "../../../../../packages/game-core/src/numericBonuses"
 import { abilityModifier, proficiencyBonus } from "../../../../../packages/game-core/src/characterMath"
 import type { Ability } from "../abilities/Ability"
@@ -205,7 +206,7 @@ export function getEffectiveAbilityCheckBonus(
       "abilityCheckAttributeBonus",
       attribute,
     ),
-  ])
+  ]) + character.getExhaustionModifier("check")
 }
 
 export function getEffectiveSkillCheckBonus(
@@ -223,7 +224,7 @@ export function getEffectiveSkillCheckBonus(
       attribute,
     ),
     ...getSkillScopedCharacterBonuses(character, skill),
-  ])
+  ]) + character.getExhaustionModifier("check")
 }
 
 export function getEffectiveAttackBonus(
@@ -233,7 +234,7 @@ export function getEffectiveAttackBonus(
   return applyBonuses(
     baseValue,
     getCharacterBonuses(character, "attackBonus"),
-  )
+  ) + character.getExhaustionModifier("attack")
 }
 
 export function getEffectiveSpellAttackBonus(
@@ -244,7 +245,7 @@ export function getEffectiveSpellAttackBonus(
   return applyBonuses(baseValue, [
     ...getCharacterBonuses(character, "attackBonus"),
     ...getScopedCharacterBonuses(character, "spellAttackBonus", attribute),
-  ])
+  ]) + character.getExhaustionModifier("attack")
 }
 
 /** Shared by sheet previews and authoritative spell/weapon/ability rolls. */
@@ -441,7 +442,7 @@ export function getCalculatedInitiative(
 
 export function getEffectiveInitiative(character: CharacterTemplate): number {
   return (
-    getCalculatedInitiative(character) +
+    getCalculatedInitiative(character) + character.getExhaustionModifier("check") +
     getStatAdjustment(character, "initiativeAdjustment")
   )
 }
@@ -476,10 +477,9 @@ export function getCalculatedPassivePerception(
 export function getEffectivePassivePerception(
   character: CharacterTemplate,
 ): number {
-  return (
-    getCalculatedPassivePerception(character) +
-    getStatAdjustment(character, "passivePerceptionAdjustment")
-  )
+  const mode = character.getExhaustionRollMode("check", "normal")
+  return getCalculatedPassivePerception(character) + getStatAdjustment(character, "passivePerceptionAdjustment")
+    + character.getExhaustionModifier("check") + (mode === "advantage" ? 5 : mode === "disadvantage" ? -5 : 0)
 }
 
 export function getCalculatedMobility(character: CharacterTemplate): number {
@@ -502,10 +502,8 @@ export function getCalculatedMobility(character: CharacterTemplate): number {
 }
 
 export function getEffectiveMobility(character: CharacterTemplate): number {
-  return Math.max(
-    0,
-    getCalculatedMobility(character) +
-      getStatAdjustment(character, "mobilityAdjustment"),
+  return exhaustionSpeed(character.exhaustionRules, character.get("sheet").stats.exhaustion ?? 0,
+    Math.max(0, getCalculatedMobility(character) + getStatAdjustment(character, "mobilityAdjustment")),
   )
 }
 
@@ -553,7 +551,7 @@ export function getEffectiveWeaponAttackBonus(
       weapon.id,
     ),
     ...(weaponAttackBonus ? [weaponAttackBonus] : []),
-  ])
+  ]) + character.getExhaustionModifier("attack")
 }
 
 export function getEffectiveWeaponDamageBonus(
@@ -687,7 +685,7 @@ export function getSavingThrowBonus(
       "savingThrowAttributeBonus",
       attribute,
     ),
-  ])
+  ]) + character.getExhaustionModifier("save")
 }
 
 export function setSavingThrowProficiency(

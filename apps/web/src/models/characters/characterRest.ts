@@ -1,4 +1,4 @@
-import { normalizeCampaignRestRules, type CampaignRestRules, type RecoveryMode } from "../../shared/rest/campaignRestRules"
+import { evaluateRestFormula, normalizeCampaignRestRules, resolveSpellRecoveryInterval, type CampaignRestRules, type RecoveryMode } from "../../shared/rest/campaignRestRules"
 import type { Ability, AbilityUsageResetKind, Usage } from "../abilities/Ability"
 import { getAbilityEffectDuration } from "../abilities/abilityActivation"
 import type { DieSides } from "../dice/Die"
@@ -65,24 +65,29 @@ function completeLongRest(
   settings?: CampaignRestRules,
 ): CharacterTemplate {
   const rules = normalizeCampaignRestRules(settings)
+  const level = character.get("sheet").classes?.reduce((sum, entry) => sum + entry.level, 0) ?? 0
+  const current = character.get("sheet").stats.exhaustion ?? 0
+  const recoveredExhaustion = Math.trunc(evaluateRestFormula(
+    rules.exhaustion.formulas?.recovery, { level: current }, rules.exhaustion.recoverOnLongRest,
+  ))
+  const delta = fraction === 1 ? -Math.max(0, recoveredExhaustion) : 1
+  const exhaustion = Math.max(0, Math.min(rules.exhaustion.levels.length, current + delta))
+  const recovering = character.withStat("exhaustion", exhaustion)
   const rested = resetRestResources(
-    recoverLongRestHp(character, fraction, rules.hitDice),
+    recoverLongRestHp(recovering, fraction, rules.hitDice, rules.formulas?.hitDice, level),
     "long",
     fraction,
     rules,
   )
-  const current = rested.get("sheet").stats.exhaustion ?? 0
-  const delta = fraction === 1 ? -rules.exhaustion.recoverOnLongRest : 1
-  const exhaustion = Math.max(0, Math.min(rules.exhaustion.levels.length, current + delta))
-  return applyCustomSystemRestRecovery(
-    rested.withStat("exhaustion", exhaustion), "long", fraction, definitions,
-  )
+  return applyCustomSystemRestRecovery(rested, "long", fraction, definitions)
 }
 
 function recoverLongRestHp(
   character: CharacterTemplate,
   fraction: number,
   hitDiceRecovery: RecoveryMode,
+  hitDiceFormula: string | undefined,
+  level: number,
 ): CharacterTemplate {
   const hp = character.get("sheet").HP
   const maxHp = character.getEffectiveMaxHp()
@@ -99,7 +104,7 @@ function recoverLongRestHp(
         ...hp,
         current: recoveredHp,
         temporary: 0,
-        hitDice: restoreHitDiceFraction(hp.hitDice, fraction, hitDiceRecovery),
+        hitDice: restoreHitDiceFraction(hp.hitDice, fraction, hitDiceRecovery, hitDiceFormula, level),
       },
     },
   })
@@ -109,10 +114,17 @@ function restoreHitDiceFraction(
   hitDice: HP["hitDice"],
   fraction: number,
   mode: RecoveryMode,
+  formula: string | undefined,
+  level: number,
 ): HP["hitDice"] {
   const total = Object.values(hitDice).reduce((sum, die) => sum + (die?.max.quantity ?? 0), 0)
   let remaining = mode === "half" && total ? Math.max(1, Math.floor(total / 2)) : Infinity
-  if (mode === "none") return hitDice
+  if (formula?.trim()) {
+    const missing = Object.values(hitDice).reduce((sum, die) => sum + (die ? Math.max(0, die.max.quantity - die.current.quantity) : 0), 0)
+    const fallback = mode === "none" ? 0 : Math.min(remaining, Math.ceil(missing * fraction))
+    remaining = Math.max(0, Math.floor(evaluateRestFormula(formula, { maximum: total, missing, fraction, level }, fallback)))
+    fraction = 1
+  } else if (mode === "none") return hitDice
   const pools = Object.entries(hitDice).sort(([left], [right]) => Number(right.slice(1)) - Number(left.slice(1)))
   return Object.fromEntries(pools.map(([side, die]) => {
     if (!die) return [side, die]
@@ -191,21 +203,24 @@ function resetRestResources(
   const pactSlots = nextCharacter.getPactSlots()
   const spellSlots = nextCharacter.getSpellSlots()
 
-  const interval = rules?.spellSlotRestInterval ?? 1
+  const level = character.get("sheet").classes?.reduce((sum, entry) => sum + entry.level, 0) ?? 0
+  const interval = resolveSpellRecoveryInterval(rules, level)
   const previousProgress = magic.longRestSpellRecovery
   const completed = previousProgress?.interval === interval
     ? Math.max(0, Math.trunc(Number(previousProgress.completed) || 0))
     : 0
   const hasSpentSlots = Object.values(spellSlots).some(slot => slot && slot.current < slot.max)
   const newProgress = recoveryFraction === 1 && hasSpentSlots ? completed + 1 : 0
-  const spellFraction = rules?.spellSlots === "none" || interval > 1 && newProgress < interval
+  const customSlots = rules?.formulas?.spellSlots
+  const ready = interval === 1 || newProgress >= interval
+  const spellFraction = rules?.spellSlots === "none" || !ready
     ? 0
     : rules?.spellSlots === "half" ? recoveryFraction * 0.5 : recoveryFraction
 
   nextCharacter = nextCharacter.with("magic", {
     ...magic,
     longRestSpellRecovery: restKind === "long"
-      ? interval > 1 && hasSpentSlots && rules?.spellSlots !== "none"
+      ? interval > 1 && hasSpentSlots && (rules?.spellSlots !== "none" || customSlots?.trim())
         ? { interval, completed: newProgress >= interval ? 0 : newProgress }
         : undefined
       : previousProgress,
@@ -214,16 +229,18 @@ function resetRestResources(
       slots:
         restKind === "long"
           ? Object.fromEntries(
-              Object.entries(spellSlots).map(([level, slot]) => [
-                level,
+              Object.entries(spellSlots).map(([circle, slot]) => [
+                circle,
                 slot
                   ? {
                       ...slot,
-                      current: recoverMissing(
-                        slot.current,
-                        slot.max,
-                        spellFraction,
-                      ),
+                      current: ready && customSlots?.trim()
+                        ? Math.min(slot.max, slot.current + Math.max(0, Math.floor(evaluateRestFormula(
+                            customSlots,
+                            { maximum: slot.max, missing: slot.max - slot.current, fraction: recoveryFraction, circle: Number(circle), level },
+                            recoverMissing(slot.current, slot.max, spellFraction) - slot.current,
+                          ))))
+                        : recoverMissing(slot.current, slot.max, spellFraction),
                     }
                   : slot,
               ]),

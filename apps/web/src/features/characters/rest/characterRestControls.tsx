@@ -11,7 +11,7 @@ import { Coffee, Moon, Sparkles, X } from "lucide-react"
 import { Button } from "../../../components/ui/Button"
 import { usePartyInventorySettings } from "../../../contexts/partyInventorySettingsContext"
 import { Input } from "../../../components/ui/Input"
-import { normalizeCampaignRestRules, rollShortRestHealing } from "../../../shared/rest/campaignRestRules"
+import { getShortRestHealingBounds, normalizeCampaignRestRules, resolveSpellRecoveryInterval, rollShortRestHealing } from "../../../shared/rest/campaignRestRules"
 import { useOptionalSessionRuntime } from "../../session-runtime/useSessionRuntime"
 import type {
   SessionDieSides,
@@ -94,8 +94,9 @@ export function CharacterRestControls({
   const [longRestOpen, setLongRestOpen] = useState(false)
   const characterId = character.get("id")
   const recoveryRules = normalizeCampaignRestRules(runtime?.runtimeConfigSnapshot?.config.restRules)
+  const restInterval = resolveSpellRecoveryInterval(recoveryRules, character.get("sheet").classes?.reduce((sum, entry) => sum + entry.level, 0) ?? 0)
   const spellRecovery = character.get("magic")?.longRestSpellRecovery
-  const spellRecoveryProgress = spellRecovery?.interval === recoveryRules.spellSlotRestInterval
+  const spellRecoveryProgress = spellRecovery?.interval === restInterval
     ? spellRecovery.completed
     : 0
   const hasSpentSpellSlots = Object.values(character.getSpellSlots()).some(slot => slot && slot.current < slot.max)
@@ -135,6 +136,7 @@ export function CharacterRestControls({
           hitDiceConsumption,
           current.getEffectiveAttributeModifier("con"),
           sides => 1 + Math.floor(Math.random() * sides),
+          recoveryRules.formulas?.shortHealing,
         ), hitDiceConsumption),
       )
     }
@@ -235,6 +237,7 @@ export function CharacterRestControls({
         authoritativeHitDice={authoritativeHitDice}
         unavailable={Boolean(runtime && runtime.status !== "connected")}
         usePhysicalDice={runtime?.runtimeConfigSnapshot?.config.diceRollingEnabled === false}
+        healingFormula={recoveryRules.formulas?.shortHealing}
         onClose={() => setShortRestOpen(false)}
         onConfirm={completeShortRest}
       />
@@ -244,9 +247,9 @@ export function CharacterRestControls({
         character={character}
         partyInventory={longRestInventory}
         settings={longRestSupplySettings}
-        spellRecoveryProgress={hasSpentSpellSlots && recoveryRules.spellSlots !== "none"
-          && recoveryRules.spellSlotRestInterval > 1
-          ? `${spellRecoveryProgress}/${recoveryRules.spellSlotRestInterval} descansos completos para recuperar espaços de magia.`
+        spellRecoveryProgress={hasSpentSpellSlots && (recoveryRules.spellSlots !== "none" || recoveryRules.formulas?.spellSlots?.trim())
+          && restInterval > 1
+          ? `${spellRecoveryProgress}/${restInterval} descansos completos para recuperar espaços de magia.`
           : undefined}
         inventorySource={
           partyInventoryAccessible ? "group" : "character"
@@ -264,6 +267,7 @@ function ShortRestDialog({
   authoritativeHitDice,
   unavailable,
   usePhysicalDice,
+  healingFormula,
   onClose,
   onConfirm,
 }: {
@@ -272,6 +276,7 @@ function ShortRestDialog({
   authoritativeHitDice?: SessionHitDiceState
   unavailable: boolean
   usePhysicalDice: boolean
+  healingFormula?: string
   onClose: () => void
   onConfirm: (selection: HitDiceConsumption, physicalHealing?: number) => void
 }) {
@@ -289,8 +294,9 @@ function ShortRestDialog({
     side, Math.min(current, selection[side] ?? 0),
   ]))
   const total = Object.values(dice).reduce((sum, amount) => sum + amount, 0)
-  const maxHealing = rollShortRestHealing(dice, constitutionModifier, sides => sides)
-  const minHealing = rollShortRestHealing(dice, constitutionModifier, () => 1)
+  const { min: minHealing, max: maxHealing } = usePhysicalDice
+    ? getShortRestHealingBounds(dice, constitutionModifier, healingFormula)
+    : { min: 0, max: 0 }
   const enteredHealing = Number(physicalHealing)
   const validPhysicalHealing = physicalHealing.trim() !== "" && Number.isInteger(enteredHealing)
     && enteredHealing >= minHealing && enteredHealing <= maxHealing
@@ -338,6 +344,7 @@ function ShortRestDialog({
         {usePhysicalDice && total > 0 ? (
           <label className="grid gap-1 text-sm text-textH">
             Cura total dos dados físicos
+            {healingFormula?.trim() ? <code>{healingFormula}</code> : null}
             <Input type="number" min={minHealing} max={maxHealing} value={physicalHealing}
               onChange={event => setPhysicalHealing(event.target.value)} />
           </label>

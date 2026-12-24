@@ -173,7 +173,7 @@ export type SessionHpLogRecord = {
     | { type: "character.stat.initiative.restore"; characterId: string; adjustment: number }
     | { type: "character.stat.mobility.restore"; characterId: string; adjustment: number }
     | { type: "character.stat.passivePerception.restore"; characterId: string; adjustment: number }
-    | { type: "character.stat.exhaustion.restore"; characterId: string; value: number }
+    | { type: "character.stat.exhaustion.restore"; characterId: string; value: number; hp?: { current: number; maxHpBonus: number } }
     | { type: "character.stat.inspiration.restore"; characterId: string; value: boolean }
     | { type: "character.stat.experience.restore"; characterId: string; value: number }
     | { type: "character.attribute.restore"; characterId: string; attribute: SessionAttribute; value: number }

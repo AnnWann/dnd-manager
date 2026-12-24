@@ -1,3 +1,4 @@
+import { exhaustionMaxHp } from "../../shared/rest/campaignRestRules"
 import { addDeathSaveSuccess as incrementDeathSaveSuccess, addDeathSaveFailure as incrementDeathSaveFailure, resetDeathSaveState } from "../../../../../packages/game-core/src/deathSaves"
 import { applyHitPointDamage, applyHitPointHealing, applyTemporaryHitPoints } from "../../../../../packages/game-core/src/hitPoints"
 import type { Die, DieSides } from "../dice/Die"
@@ -33,10 +34,11 @@ export function getCurrentMaxHp(character: CharacterTemplate): number {
 export function getEffectiveMaxHp(
   character: CharacterTemplate,
 ): number {
-  return applyBonuses(
+  const base = applyBonuses(
     getCurrentMaxHp(character),
     getCharacterBonuses(character, "maxHp"),
   )
+  return exhaustionMaxHp(character.exhaustionRules, character.get("sheet").stats.exhaustion ?? 0, base)
 }
 
 /** Maximum including active bonuses, before temporary maximum-HP reductions. */
