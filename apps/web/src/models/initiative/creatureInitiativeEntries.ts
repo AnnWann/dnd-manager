@@ -57,7 +57,7 @@ export function createCreatureInitiativeEntries(
     const name = creature.unique ? creature.name : `${creature.name} ${suffix}`
     const basicName = creature.unique ? creature.basicName : `${creature.basicName} ${suffix}`
     const hp = shouldRollHp && !creature.unique
-      ? rollOrdinaryCreatureInitiativeHp(creature)
+      ? rollOrdinaryCreatureInitiativeHp(creature) ?? creature.maxHp
       : sharedHp ?? creature.maxHp
     return {
       id: crypto.randomUUID(),

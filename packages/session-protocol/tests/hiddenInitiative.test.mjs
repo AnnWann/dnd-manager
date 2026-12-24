@@ -95,7 +95,7 @@ test("wear uses the current maximum and spends spell capacity in ascending circl
 
 test("token initialization and reentry reuse an archived instance through a serialized session", (t) => {
   const rng = t.mock.method(Math, "random", () => 0.5)
-  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80 })
+  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80, hitDice: "8d8+16" })
   const config = { creationRevision: 1, config: {
     creatureCompendium: [creature], creatureWear: { enabled: true, formula: "3" },
   } }
@@ -105,10 +105,10 @@ test("token initialization and reentry reuse an archived instance through a seri
   const token = applyInitiativeOperation(createInitiativeSession(), { ...op, wearOnly: true }, config, {}, {})
   assert.equal(token.ok, true)
   assert.equal(token.session.entries.length, 0)
-  assert.equal(token.session.wearInstances["map-token"].currentHp, 22)
+  assert.equal(token.session.wearInstances["map-token"].currentHp, 42)
   const changed = { ...config, config: { ...config.config, creatureWear: { enabled: true, formula: "20" } } }
   const joined = applyInitiativeOperation(JSON.parse(JSON.stringify(token.session)), op, changed, {}, {})
-  assert.equal(joined.session.entries[0].currentHp, 22)
+  assert.equal(joined.session.entries[0].currentHp, 42)
   joined.session.entries[0].currentHp = 11
   const removed = applyInitiativeOperation(joined.session, {
     type: "initiative.entry.remove", characterId: "session", entryId: draft.id,
@@ -119,8 +119,8 @@ test("token initialization and reentry reuse an archived instance through a seri
   const reset = applyInitiativeOperation(rejoined.session, {
     ...op, wearOnly: true, resetWear: true, entries: [{ ...instance, wearRequest: { mode: "full" } }],
   }, changed, {}, {})
-  assert.equal(reset.session.entries[0].currentHp, 30)
-  assert.equal(rng.mock.callCount(), 6)
+  assert.equal(reset.session.entries[0].currentHp, 56)
+  assert.equal(rng.mock.callCount(), 8)
 })
 
 test("wear resolves negative and high rolls and shares a condition across different HP pools", () => {
@@ -181,19 +181,19 @@ test("rolled hit-point maximum is set before wear and a full reset overrides dis
     type: "initiative.entries.add", characterId: "session", entries,
   }, config, {}, {})
   const worn = initial.session.entries[0]
-  assert.equal(worn.maxHp, 30)
-  assert.equal(worn.currentHp, 22)
+  assert.equal(worn.maxHp, 56)
+  assert.equal(worn.currentHp, 42)
   const reset = applyInitiativeOperation(initial.session, {
     type: "initiative.entries.add", characterId: "session", wearOnly: true, resetWear: true,
     entries: [{ ...worn, wearRequest: { mode: "full" } }],
   }, { ...config, config: { ...config.config, creatureWear: { enabled: true, categories: [] } } }, {}, {})
-  assert.equal(reset.session.entries[0].currentHp, 30)
-  assert.equal(reset.session.entries[0].maxHp, 30)
+  assert.equal(reset.session.entries[0].currentHp, 56)
+  assert.equal(reset.session.entries[0].maxHp, 56)
 })
 
 test("campaign wear rules never activate wear without a situational request", (t) => {
   t.mock.method(Math, "random", () => 0.5)
-  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80 })
+  const creature = createCompendiumCreature({ id: "guard", name: "Guarda", maxHp: 80, hitDice: "8d8+16" })
   const [ordinary, worn] = createCreatureInitiativeEntries(creature, [], {
     quantity: 2, digitalDiceEnabled: false,
   })
@@ -205,13 +205,13 @@ test("campaign wear rules never activate wear without a situational request", (t
     entries: [ordinary, { ...worn, wearRequest: { mode: "automatic" } }],
   }, config, {}, {})
   assert.equal(result.ok, true)
-  assert.equal(result.session.entries.find(entry => entry.id === ordinary.id).currentHp, 30)
+  assert.equal(result.session.entries.find(entry => entry.id === ordinary.id).currentHp, 56)
   assert.equal(result.session.entries.find(entry => entry.id === ordinary.id).wear, undefined)
-  assert.equal(result.session.entries.find(entry => entry.id === worn.id).currentHp, 22)
+  assert.equal(result.session.entries.find(entry => entry.id === worn.id).currentHp, 42)
   assert.equal(Object.keys(result.session.wearInstances).length, 1)
 })
 
-test("new non-unique actors roll six hit dice independently; unique actors keep their sheet HP by default", (t) => {
+test("new non-unique actors roll their full hit dice independently; unique actors keep their sheet HP by default", (t) => {
   const ordinary = createCompendiumCreature({
     id: "ordinary", name: "Guarda", maxHp: 50, hitDice: "12d8+24",
     abilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
@@ -219,7 +219,7 @@ test("new non-unique actors roll six hit dice independently; unique actors keep 
   const unique = createCompendiumCreature({ id: "unique", name: "Capitã", maxHp: 50, unique: true })
   const companion = createCompendiumCreature({ id: "companion", name: "Aliado", maxHp: 43, ownerUserId: "player" })
   let draws = 0
-  t.mock.method(Math, "random", () => draws++ < 6 ? 0 : 0.99)
+  t.mock.method(Math, "random", () => draws++ < 12 ? 0 : 0.99)
   const entries = [
     ...createCreatureInitiativeEntries(ordinary, [], { quantity: 2, deferHpRoll: true, digitalDiceEnabled: false }),
     ...createCreatureInitiativeEntries(unique, [], { deferHpRoll: true, digitalDiceEnabled: false }),
@@ -230,12 +230,12 @@ test("new non-unique actors roll six hit dice independently; unique actors keep 
   }, { creationRevision: 1, config: { creatureCompendium: [ordinary, unique, companion] } }, {}, {})
   assert.equal(result.ok, true)
   const added = result.operation.entries
-  assert.deepEqual(added.filter(entry => entry.sourceId === "compendium:ordinary").map(entry => entry.maxHp).sort((a, b) => a - b), [18, 60])
+  assert.deepEqual(added.filter(entry => entry.sourceId === "compendium:ordinary").map(entry => entry.maxHp).sort((a, b) => a - b), [36, 120])
   assert.equal(added.find(entry => entry.sourceId === "compendium:unique").maxHp, 50)
   assert.equal(added.find(entry => entry.sourceId === "compendium:companion").maxHp, 43)
   assert.ok(added.every(entry => entry.currentHp === entry.maxHp))
-  assert.equal(draws, 12)
+  assert.equal(draws, 24)
   const local = createCreatureInitiativeEntries(ordinary, [], { digitalDiceEnabled: false })
-  assert.equal(local[0].maxHp, 60)
-  assert.equal(draws, 18)
+  assert.equal(local[0].maxHp, 120)
+  assert.equal(draws, 36)
 })

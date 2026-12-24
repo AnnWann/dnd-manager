@@ -40,16 +40,11 @@ export function rollCreatureHitPoints(value: unknown, random: () => number = Mat
   return Math.max(1, total)
 }
 
-/** Ordinary initiative copies roll six dice of their recorded size, plus CON per die. */
+/** Ordinary initiative copies roll the creature's complete recorded HP formula. */
 export function rollOrdinaryCreatureInitiativeHp(
   creature: Parameters<typeof inferCreatureHitDice>[0] & { hitDice?: string },
   random: () => number = Math.random,
-): number {
-  const dice = normalizeCreatureHitDice(creature.hitDice) ?? inferCreatureHitDice(creature)
-  const sides = Number(/d(\d+)/.exec(dice)?.[1] ?? 8)
-  const con = creature.abilityScores?.con
-  const modifier = Number.isFinite(con) ? Math.floor(((con ?? 10) - 10) / 2) : 0
-  let hp = modifier * 6
-  for (let index = 0; index < 6; index++) hp += 1 + Math.floor(random() * sides)
-  return Math.max(1, hp)
+): number | undefined {
+  const formula = normalizeCreatureHitDice(creature.hitDice) ?? inferCreatureHitDice(creature)
+  return rollCreatureHitPoints(formula, random)
 }
