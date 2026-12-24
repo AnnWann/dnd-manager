@@ -62,6 +62,11 @@ type Session = { id: string; name: string; role: "MASTER" | "PLAYER" }
 type RuntimeCharacter = { characterId: string; ownerUserId?: string; active?: boolean; character?: Record<string, unknown> }
 type RuntimeHp = { characterId: string; current: number; max: number; temporary: number; currentMax: number; attributes?: Record<string, number>; hitDice?: Record<string, {current: number; max: number}>; stats?: { exhaustion?: number; inspiration?: boolean; initiativeAdjustment?: number; armorClassAdjustment?: number } }
 type AbilityState = { characterId: string; character: Record<string, unknown> }
+function readTokenWearInstance(token: { id: string; metadata: Record<string, unknown> }): string | undefined {
+ const catalog = readTokenCompendiumCreature(token.metadata)
+ return catalog?.tokenId === token.id && typeof catalog.instanceId === "string" ? catalog.instanceId : undefined
+}
+
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const numeric = (value: unknown): string => typeof value === "number" && Number.isFinite(value) ? String(value) : "—"
 function App() {
@@ -128,7 +133,7 @@ function App() {
      ? asRecord(runtimeConfig?.config).creatureCompendium as CompendiumCreature[] : []
    return [...new Map([...compendiumCreatures, ...official].map(creature => [creature.id, creature])).values()]
  }, [compendiumCreatures, runtimeConfig])
- const [selectedToken, setSelectedToken] = useState<{id:string;name:string;link:{sessionId:string;characterId:string}|null;creatureLink:{sessionId:string;entryId:string}|null;catalogId:string|null;catalogSessionId:string|null}|null>(null)
+ const [selectedToken, setSelectedToken] = useState<{id:string;name:string;link:{sessionId:string;characterId:string}|null;creatureLink:{sessionId:string;entryId:string}|null;catalogId:string|null;catalogSessionId:string|null;wearInstanceId?:string}|null>(null)
  const [tokenLinkError, setTokenLinkError] = useState("")
  const [activeArea, setActiveArea] = useState<"sheet" | "dice" | "compendium" | SessionToolsArea>(isDicePopover ? "dice" : "sheet")
  const activeAreaRef = useRef(activeArea)
@@ -336,7 +341,7 @@ function App() {
        if (!token) return
        setSelectedToken({
          id: token.id, name: token.name,
-         link: readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,await OBR.scene.items.getItems()),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null,
+         link: readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,await OBR.scene.items.getItems()),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null,wearInstanceId:readTokenWearInstance(token),
        })
        void OBR.popover.open({
          id: ASSOC_POPOVER_ID,
@@ -359,7 +364,7 @@ function App() {
        const token = await readSelectedToken()
        const sceneItems=await OBR.scene.items.getItems()
        if (!active || generation!==selectionGeneration) return
-       setSelectedToken(token ? {id:token.id,name:token.name,link:readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,sceneItems),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null} : null)
+       setSelectedToken(token ? {id:token.id,name:token.name,link:readTokenCharacterLink(token.metadata),creatureLink:readOwnedTokenCreatureLink(token,sceneItems),catalogId:String(readTokenCompendiumCreature(token.metadata)?.creatureId??"")||null,catalogSessionId:String(readTokenCompendiumCreature(token.metadata)?.sessionId??"")||null,wearInstanceId:readTokenWearInstance(token)} : null)
      } catch (e) { if (active) setTokenLinkError(String(e)) }
    }
    void update()
@@ -874,10 +879,7 @@ function App() {
  const addCatalogToInitiative=(hidden=false)=>{
    if(!catalogCreature||status!=="Conectado à sessão"||role!=="MASTER"||!selectedToken||pendingCreatureAdd)return
    if (!initiativeSession) { setError("Crie a iniciativa antes de adicionar criaturas."); return }
-   const catalog = asRecord(selectedToken.metadata?.["com.dnd-manager.owlbear/compendium-creature"])
-   const previousLink = asRecord(selectedToken.metadata?.["com.dnd-manager.owlbear/creature-link"])
-   const instanceId = catalog.tokenId === selectedToken.id ? catalog.instanceId ?? selectedToken.id
-     : previousLink.tokenId === selectedToken.id ? previousLink.entryId ?? selectedToken.id : selectedToken.id
+   const instanceId = selectedToken.wearInstanceId ?? selectedToken.id
    const entries = createCreatureInitiativeEntries(catalogCreature, initiativeEntries, {
      hidden,
      digitalDiceEnabled: asRecord(runtimeConfig?.config).diceRollingEnabled !== false,

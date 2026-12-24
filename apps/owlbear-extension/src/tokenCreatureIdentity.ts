@@ -11,6 +11,11 @@ export function readTokenCreatureLink(metadata: Record<string, unknown>, tokenId
 export function stampCreatureTokenIdentity<T extends {id:string;metadata:Record<string,unknown>}>(token:T):T{
  const link=readTokenCreatureLink(token.metadata)
  if(link)token.metadata[TOKEN_CREATURE_METADATA]={...link,tokenId:token.id}
+ const catalogKey = "com.dnd-manager.owlbear/compendium-creature"
+ const catalog = token.metadata[catalogKey]
+ if(catalog && typeof catalog === "object" && !Array.isArray(catalog)) {
+   token.metadata[catalogKey] = { ...catalog, tokenId: token.id }
+ }
  return token
 }
 
