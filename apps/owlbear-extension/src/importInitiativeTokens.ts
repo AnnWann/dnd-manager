@@ -102,7 +102,7 @@ export async function importInitiativeTokens(
     const metadata: Record<string, unknown> = entry.sourceType === "character" && entry.sourceId
       ? { [TOKEN_CHARACTER_METADATA]: { sessionId, characterId: entry.sourceId } }
       : { [TOKEN_CREATURE_METADATA]: { sessionId, entryId: entry.id } }
-    if (creature) metadata[TOKEN_COMPENDIUM_CREATURE_METADATA] = { sessionId, creatureId: creature.id }
+    if (creature) metadata[TOKEN_COMPENDIUM_CREATURE_METADATA] = { sessionId, creatureId: creature.id, instanceId: entry.wearInstanceId ?? entry.id }
     return [services.buildImage(image, {
       dpi: Math.max(image.width, image.height) / cells,
       offset: { x: image.width / 2, y: image.height / 2 },

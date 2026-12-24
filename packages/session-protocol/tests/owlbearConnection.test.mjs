@@ -159,3 +159,26 @@ test("a room change during map insertion removes the just-created tokens",async(
  await assert.rejects(m.spawnCompendiumTokens(f.creature,2,false,false,f.services),/sessão mudou/)
  assert.deepEqual(removed,f.tokens.map(token=>token.id))
 })
+
+test("map-only tokens link to wear instances without inserting initiative entries", async () => {
+ const f = setup()
+ f.services.wearRequest = { mode: "automatic" }
+ const original = f.services.send
+ f.services.send = message => {
+   if (!message.operation?.wearOnly) return original(message)
+   const state = f.getSnapshot()
+   f.setSnapshot({ ...state, session: { ...state.session,
+     wearInstances: Object.fromEntries(message.operation.entries.map(entry => [entry.wearInstanceId, entry])),
+   } })
+   return true
+ }
+ await m.spawnCompendiumTokens(f.creature, 2, false, false, f.services)
+ const instances = f.getSnapshot().session.wearInstances
+ assert.equal(f.getSnapshot().session.entries.length, 0)
+ assert.equal(Object.keys(instances).length, 2)
+ for (const token of f.tokens) {
+   const id = token.metadata["com.dnd-manager.owlbear/compendium-creature"].instanceId
+   assert.ok(instances[id])
+   assert.equal(token.metadata["com.dnd-manager.owlbear/creature-link"], undefined)
+ }
+})

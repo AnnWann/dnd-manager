@@ -1,3 +1,4 @@
+import { normalizeCreatureWear, validateWearFormula } from "../../../src/shared/creatures/creatureWear.js"
 import { normalizeCampaignRestRules, validateCampaignRestFormulas } from "../../../src/shared/rest/campaignRestRules.js"
 import { isCriticalDamageSettings } from "../../../src/shared/session-runtime/criticalDamage.js"
 import {
@@ -196,6 +197,9 @@ export async function PATCH(
     const restRules = normalizeCampaignRestRules(domains.settings ? data.restRules : currentSnapshot.data.restRules)
     const restFormulaError = validateCampaignRestFormulas(restRules)
     if (domains.settings && restFormulaError) throw new ApiError(400, "INVALID_REST_FORMULA", restFormulaError)
+    const creatureWear = normalizeCreatureWear(domains.settings ? data.creatureWear : currentSnapshot.data.creatureWear)
+    const creatureWearError = validateWearFormula(creatureWear.formula)
+    if (domains.settings && creatureWearError) throw new ApiError(400, "INVALID_CREATURE_WEAR", creatureWearError)
     const nextLongRestSupplies = domains.settings
       ? normalizeLongRestSupplySettings(data.longRestSupplies)
       : normalizeLongRestSupplySettings(currentSnapshot.data.longRestSupplies)
@@ -403,6 +407,7 @@ export async function PATCH(
             criticalDamage: nextCriticalDamage,
             progression: nextProgression,
             restRules,
+            creatureWear,
             longRestSupplies: nextLongRestSupplies,
             creatureFolders: nextCreatureFolders,
           },
@@ -415,6 +420,7 @@ export async function PATCH(
             criticalDamage: nextCriticalDamage,
             progression: nextProgression,
             restRules,
+            creatureWear,
             longRestSupplies: nextLongRestSupplies,
             creatureFolders: nextCreatureFolders,
           },
@@ -497,6 +503,7 @@ function projectCreationSnapshot(
       criticalDamage: snapshot.data.criticalDamage,
       progression: access.settings ? snapshot.data.progression : undefined,
       restRules: access.settings ? snapshot.data.restRules : undefined,
+      creatureWear: access.settings ? snapshot.data.creatureWear : undefined,
       longRestSupplies: access.settings ? snapshot.data.longRestSupplies : undefined,
       characters: access.settings ? snapshot.data.characters : [],
       spells: access.magic ? snapshot.data.spells : [],
@@ -681,6 +688,7 @@ async function buildCreationSnapshot(
     criticalDamage: isCriticalDamageSettings(markerData?.criticalDamage) ? markerData.criticalDamage : undefined,
     progression,
     restRules: normalizeCampaignRestRules(markerData?.restRules),
+    creatureWear: normalizeCreatureWear(markerData?.creatureWear),
     longRestSupplies,
     characters,
     spells,
@@ -815,6 +823,7 @@ function readCreationState(value: unknown): CreationState {
     diceRollingEnabled: state.diceRollingEnabled !== false,
     progression: normalizeCampaignProgressionSettings(state.progression),
     restRules: normalizeCampaignRestRules(state.restRules),
+    creatureWear: normalizeCreatureWear(state.creatureWear),
     longRestSupplies: normalizeLongRestSupplySettings(state.longRestSupplies),
     creatureFolders: readCreatureFolders(state.creatureFolders),
   }

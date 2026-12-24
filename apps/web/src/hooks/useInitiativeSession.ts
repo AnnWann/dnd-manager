@@ -268,8 +268,8 @@ function inferInitiativeOperation(
 }
 
 function toAddPayload(entry: InitiativeEntry): Record<string, unknown> {
-  const { id: _id, order: _order, createdAt: _createdAt, ...payload } = entry
-  return payload
+  const { id, order: _order, createdAt: _createdAt, ...payload } = entry
+  return entry.wearRequest ? { ...payload, id } : payload
 }
 
 function diffEntry(current: InitiativeEntry, next: InitiativeEntry): Record<string, unknown> {

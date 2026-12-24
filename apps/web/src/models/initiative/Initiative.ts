@@ -1,3 +1,4 @@
+import type { WearRequest, WearResult } from "../../shared/creatures/creatureWear"
 import type { Ability } from "../abilities/Ability"
 import type { BonusCollection } from "../bonuses/Bonus"
 import type { SpellGrant } from "../magic/spells/SpellGrant"
@@ -53,6 +54,9 @@ export type InitiativeCondition = {
 export type InitiativeEntry = {
   id: string
   sourceId?: string
+  wearInstanceId?: string
+  wear?: WearResult
+  wearRequest?: WearRequest
   /** Shared combat-state key for multiple initiative turns of the same creature. */
   combatantId?: string
   sourceType: InitiativeSourceType
@@ -97,6 +101,7 @@ export type InitiativeSession = {
   id: string
   name: string
   entries: InitiativeEntry[]
+  wearInstances?: Record<string, NewInitiativeEntry>
   activeEntryId?: string
   roundAnchorEntryId?: string
   round: number
@@ -219,6 +224,7 @@ export function normalizeInitiativeSession(
     id: raw.id ?? crypto.randomUUID(),
     name: raw.name?.trim() || "Combate local",
     entries,
+    wearInstances: raw.wearInstances,
     activeEntryId,
     roundAnchorEntryId,
     round: Math.max(1, finiteNumber(raw.round, 1)),

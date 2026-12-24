@@ -1,3 +1,4 @@
+import { normalizeCreatureWear, type CreatureWearSettings } from "../creatures/creatureWear.js"
 import { normalizeCampaignRestRules, type CampaignRestRules } from "../rest/campaignRestRules"
 import { projectCompanionPortraits, type CompanionPortrait } from "./companionPortraits"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "../../models/creatures/CreatureHitDice"
@@ -33,6 +34,7 @@ export type SessionRuntimeConfig = {
   progression?: CampaignProgressionSettings
   /** Authoritative long-rest supply policy for this campaign. */
   restRules?: CampaignRestRules
+  creatureWear?: CreatureWearSettings
   longRestSupplies?: LongRestSupplySettings
   characters: SessionRuntimeCharacterConfig[]
   spells: Spell[]
@@ -72,6 +74,7 @@ export function toSessionRuntimeConfig(
     criticalDamage: creation.criticalDamage,
     progression: projectCampaignProgressionForPlayers(creation.progression),
     restRules: normalizeCampaignRestRules(creation.restRules),
+    creatureWear: normalizeCreatureWear(creation.creatureWear),
     longRestSupplies: normalizeLongRestSupplySettings(creation.longRestSupplies),
     characters: creation.characters.map((character) => ({
       characterId: character.characterId,

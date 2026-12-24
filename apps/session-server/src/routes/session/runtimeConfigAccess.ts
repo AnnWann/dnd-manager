@@ -88,10 +88,11 @@ export function visibleRuntimeConfigSnapshot(
   snapshot: SessionRuntimeConfigSnapshot | null,
 ): SessionRuntimeConfigSnapshot | null {
   if (!snapshot || connection.role === "MASTER") return snapshot;
+  const { creatureWear: _masterWear, ...visibleConfig } = snapshot.config;
   return {
     creationRevision: snapshot.creationRevision,
     config: {
-      ...snapshot.config,
+      ...visibleConfig,
       companionPortraits: projectCompanionPortraits(snapshot.config.creatureCompendium),
       characters: snapshot.config.characters.filter((character) =>
         canViewRuntimeCharacter(connection, character),
