@@ -17,9 +17,12 @@ export function CreatureConditionSelect({
   const canRoll = rollingEnabled && settings.formula.trim().length > 0
   const selected = value?.mode === "manual" ? "condition:" + value.condition : value?.mode ?? ""
 
+  const modifier = value?.manual ?? 0
+  const adjustment = modifier === 0 ? "Neutro" : modifier > 0 ? `+${modifier}` : String(modifier)
+
   return (
-    <label className="grid min-w-0 gap-1 text-xs text-textMuted">
-      Condição inicial
+    <div className="grid min-w-0 gap-1 text-xs text-textMuted">
+      <span>Condição inicial</span>
       <Select
         aria-label={`Condição inicial de ${creatureName}`}
         className="h-9 w-full min-w-0 rounded-lg border border-border bg-bg px-2 text-sm text-textH"
@@ -40,6 +43,30 @@ export function CreatureConditionSelect({
         ))}
         {canRoll ? <option value="automatic">Rolar condição</option> : null}
       </Select>
-    </label>
+      {canRoll && value?.mode === "automatic" ? (
+        <label className="mt-1 grid gap-1">
+          <span className="flex justify-between gap-2">
+            <span>Ajuste da rolagem</span>
+            <span>{adjustment}</span>
+          </span>
+          <input
+            type="range"
+            min={-5}
+            max={5}
+            step={1}
+            value={modifier}
+            disabled={disabled}
+            aria-label={`Ajuste da rolagem de ${creatureName}`}
+            aria-valuetext={modifier === 0 ? "Neutro" : `${adjustment}, condição ${modifier > 0 ? "melhor" : "pior"} mais provável`}
+            className="w-full accent-accent"
+            onChange={event => onChange({ ...value, manual: event.currentTarget.valueAsNumber })}
+          />
+          <span className="flex justify-between gap-2" aria-hidden="true">
+            <span>Pior condição</span>
+            <span>Melhor condição</span>
+          </span>
+        </label>
+      ) : null}
+    </div>
   )
 }
