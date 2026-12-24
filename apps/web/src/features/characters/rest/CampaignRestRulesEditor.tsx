@@ -9,6 +9,7 @@ import {
   normalizeCampaignRestRules,
   type CampaignRestRules,
   type RecoveryMode,
+  type SpellSlotRecoveryMode,
 } from "../../../shared/rest/campaignRestRules"
 
 const REST_LABELS = {
@@ -38,14 +39,15 @@ const FORMULA_EXAMPLES: Record<string, string> = {
   recovery: "min(level, 2)",
 }
 
-function RuleFormulaFields<K extends string>({ fields, labels, values, onChange }: {
+function RuleFormulaFields<K extends string>({ fields, labels, values, omit, onChange }: {
   fields: Record<K, readonly string[]>
   labels: Record<K, string>
   values?: Partial<Record<K, string>>
+  omit?: K
   onChange: (key: K, value: string) => void
 }) {
   return <div className="grid gap-3 sm:grid-cols-2">
-    {(Object.keys(fields) as K[]).map(key => {
+    {(Object.keys(fields) as K[]).filter(key => key !== omit).map(key => {
       const value = values?.[key] ?? ""
       return <SharedFormulaEditor key={key} label={labels[key]} value={value}
         onChange={formula => onChange(key, formula.slice(0, 240))}
@@ -84,9 +86,10 @@ export function CampaignRestRulesEditor({
         </label>
         <label className="grid gap-1 text-sm">
           Espaços de magia
-          <Select value={rules.spellSlots} onChange={event => update({ spellSlots: event.target.value as RecoveryMode })}>
+          <Select value={rules.spellSlots} onChange={event => update({ spellSlots: event.target.value as SpellSlotRecoveryMode })}>
             <option value="all">Todos os gastos</option>
             <option value="half">Metade dos gastos por círculo (para cima)</option>
+            <option value="levelBudget">Percentual dos níveis gastos, do menor círculo ao maior</option>
             <option value="none">Nenhum</option>
           </Select>
         </label>
@@ -97,11 +100,22 @@ export function CampaignRestRulesEditor({
             onChange={event => update({ spellSlotRestInterval: Number(event.target.value) })} />
         </label>
       </div>
+      {rules.spellSlots === "levelBudget" ? (
+        <label className="grid gap-1 text-sm sm:max-w-xs">
+          Percentual dos níveis gastos
+          <Input type="number" min={0} max={100} value={rules.spellSlotBudgetPercent ?? 75}
+            onChange={event => update({ spellSlotBudgetPercent: Number(event.target.value) })} />
+          <span className="text-xs text-textMuted">
+            Soma os níveis dos espaços gastos, aplica o percentual e arredonda para baixo. Cada espaço recuperado consome seu círculo em níveis. Descansos parciais reduzem o orçamento pela metade quando o intervalo é 1.
+          </span>
+        </label>
+      ) : null}
       <p className="text-xs text-textMuted">O intervalo vale para espaços de magia comuns. Um descanso parcial interrompe a sequência. Espaços de pacto seguem a recuperação de descanso curto.</p>
       <details className="grid gap-3">
         <summary className="cursor-pointer text-sm font-semibold">Fórmulas de descanso</summary>
         <p className="my-2 text-xs text-textMuted">O campo vazio usa a regra acima. A fórmula de cura recebe o resultado de cada dado, e a de espaços roda para cada círculo.</p>
         <RuleFormulaFields fields={REST_FORMULA_FIELDS} labels={REST_LABELS} values={rules.formulas}
+          omit={rules.spellSlots === "levelBudget" ? "spellSlots" : undefined}
           onChange={(key, formula) => update({ formulas: { ...rules.formulas, [key]: formula } })} />
       </details>
       <div className="grid gap-3 border-t border-border pt-4">
