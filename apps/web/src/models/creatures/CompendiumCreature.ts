@@ -1,9 +1,8 @@
-import { isSkillProficiency } from "@dnd-manager/session-protocol/session-core"
 import { CREATURE_SKILL_OPTIONS } from "./CreatureRolls.js"
 import { estimateCreatureChallenge, type CreatureChallengeEstimate } from "./CreatureChallenge.js"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "./CreatureHitDice.js"
 import type { Attribute } from "../sheet/Attribute"
-import type { Skill, SkillProficiency } from "../sheet/Skills"
+import { SKILL_PROFICIENCY_MULTIPLIER, type Skill, type SkillProficiency } from "../sheet/Skills.js"
 import { inferDamageAffinitiesFromLegacy, normalizeDamageAffinities, type DamageAffinity, type DamageType } from "../combat/Damage.js"
 import { normalizeCreatureDrops, type CreatureDrops } from "./CreatureDrops.js"
 
@@ -682,7 +681,8 @@ function normalizeCreatureSkillProficiencies(value: unknown): CompendiumCreature
   const levels = value as Record<string, unknown>
   const entries = CREATURE_SKILL_OPTIONS.flatMap(({ skill }) => {
     const level = levels[skill]
-    return isSkillProficiency(level) && level !== "none" ? [[skill, level] as const] : []
+    if (typeof level !== "string" || level === "none" || !Object.hasOwn(SKILL_PROFICIENCY_MULTIPLIER, level)) return []
+    return [[skill, level as Exclude<SkillProficiency, "none">] as const]
   })
   return entries.length ? Object.fromEntries(entries) : undefined
 }
