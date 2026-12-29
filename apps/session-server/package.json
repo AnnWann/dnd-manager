@@ -15,6 +15,9 @@
     "generate-types": "wrangler types",
     "typecheck": "npm run generate-types && tsc --noEmit"
   },
+  "dependencies": {
+    "@dnd-manager/session-protocol": "0.1.0"
+  },
   "devDependencies": {
     "typescript": "~6.0.2",
     "wrangler": "^4.0.0"
