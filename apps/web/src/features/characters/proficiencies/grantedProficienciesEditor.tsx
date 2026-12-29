@@ -1,3 +1,6 @@
+import { SkillProficiencySelector } from "./SkillProficiencySelector"
+import { getGrantedSkillProficiency, skillGrantFlags } from "../../../models/sheet/Proficiency"
+import type { SkillProficiency } from "../../../models/sheet/Skills"
 import { getProficiencyDisplayName } from "../../../models/characters/applyManualProficiencies"
 import { useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
@@ -104,14 +107,14 @@ export function GrantedProficienciesEditor({
     useState<GrantedProficiencyType>("weapon")
   const [name, setName] = useState("")
   const [notes, setNotes] = useState("")
-  const [expertise, setExpertise] = useState(false)
+  const [skillLevel, setSkillLevel] = useState<SkillProficiency>("proficient")
   const presetOptions = getPresetOptions(category)
 
   function changeCategory(nextCategory: GrantedProficiencyType) {
     const nextOptions = getPresetOptions(nextCategory)
     setCategory(nextCategory)
     setName(nextOptions?.[0]?.value ?? "")
-    if (nextCategory !== "skill") setExpertise(false)
+    if (nextCategory !== "skill") setSkillLevel("proficient")
   }
 
   function addProficiency() {
@@ -142,11 +145,11 @@ export function GrantedProficienciesEditor({
     })
 
     if (duplicateIndex >= 0) {
-      if (storedCategory === "skill" && expertise) {
+      if (storedCategory === "skill") {
         onChange(
           proficiencies.map((proficiency, index) =>
             index === duplicateIndex
-              ? { ...proficiency, expertise: true }
+              ? { ...proficiency, ...skillGrantFlags(skillLevel) }
               : proficiency,
           ),
         )
@@ -163,19 +166,19 @@ export function GrantedProficienciesEditor({
         category: storedCategory,
         name: normalizedName,
         notes: notes.trim() || undefined,
-        expertise: storedCategory === "skill" && expertise ? true : undefined,
+        ...(storedCategory === "skill" ? skillGrantFlags(skillLevel) : {}),
       },
     ])
     setName(presetOptions?.[0]?.value ?? "")
     setNotes("")
-    setExpertise(false)
+    setSkillLevel("proficient")
   }
 
-  function toggleExistingExpertise(proficiencyId: string, checked: boolean) {
+  function setExistingSkillLevel(proficiencyId: string, level: SkillProficiency) {
     onChange(
       proficiencies.map((proficiency) =>
         proficiency.id === proficiencyId
-          ? { ...proficiency, expertise: checked || undefined }
+          ? { ...proficiency, ...skillGrantFlags(level) }
           : proficiency,
       ),
     )
@@ -203,7 +206,6 @@ export function GrantedProficienciesEditor({
                 </div>
                 <div className="mt-0.5 text-[10px] text-textMuted">
                   {categoryLabel(proficiency)}
-                  {proficiency.expertise ? " · Expertise" : ""}
                 </div>
                 {proficiency.notes ? (
                   <div className="mt-1 text-xs leading-5 text-textMuted">
@@ -211,19 +213,14 @@ export function GrantedProficienciesEditor({
                   </div>
                 ) : null}
                 {proficiency.category === "skill" ? (
-                  <label className="mt-2 flex items-center gap-2 text-[11px] text-text">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(proficiency.expertise)}
-                      onChange={(event) =>
-                        toggleExistingExpertise(
-                          proficiency.id,
-                          event.target.checked,
-                        )
-                      }
+                  <div className="mt-2">
+                    <SkillProficiencySelector
+                      label={`Grau de ${getProficiencyDisplayName(proficiency)}`}
+                      value={getGrantedSkillProficiency(proficiency)}
+                      onChange={level => setExistingSkillLevel(proficiency.id, level)}
+                      allowNone={false}
                     />
-                    Expertise
-                  </label>
+                  </div>
                 ) : null}
               </div>
 
@@ -301,14 +298,12 @@ export function GrantedProficienciesEditor({
       </div>
 
       {category === "skill" ? (
-        <label className="flex items-center gap-2 text-xs text-text">
-          <input
-            type="checkbox"
-            checked={expertise}
-            onChange={(event) => setExpertise(event.target.checked)}
-          />
-          Conceder como expertise
-        </label>
+        <SkillProficiencySelector
+          label="Grau de proficiência concedida"
+          value={skillLevel}
+          onChange={setSkillLevel}
+          allowNone={false}
+        />
       ) : null}
 
       <label className="grid gap-1">

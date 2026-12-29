@@ -21,7 +21,7 @@ export function ProficiencySelectionModal({
   onClose,
   title = "Adicionar proficiências",
   description =
-    "Consulte sua referência e adicione apenas as proficiências recebidas. Perícias podem ser marcadas como expertise.",
+    "Consulte sua referência e adicione apenas as proficiências recebidas. Escolha o grau de cada perícia concedida.",
 }: Props) {
   useEffect(() => {
     if (!open) return

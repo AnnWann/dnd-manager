@@ -4,9 +4,10 @@ import type { CharacterCondition } from "../characters/CharacterCondition"
 import { withCharacterConditions } from "../characters/characterConditionStorage"
 import type { InitiativeCondition, InitiativeEntry } from "../initiative/Initiative"
 import type { Attribute } from "../sheet/Attribute"
-import type { Skill } from "../sheet/Skills"
-import { findCreatureSave, findCreatureSkill, resolveCreatureBaseSaveBonus, resolveCreatureBaseSkillBonus } from "./CreatureRolls"
+import { skillProficiencyBonus, type Skill } from "../sheet/Skills"
+import { CREATURE_SKILL_OPTIONS, findCreatureSave, parseCreatureSkills, resolveCreatureBaseSaveBonus, resolveCreatureBaseSkillBonus } from "./CreatureRolls"
 import {
+  getCreatureProficiencyBonusFromChallengeRating,
   getCreatureSpellAttackBonus,
   getCreatureSpellSaveDc,
   type CompendiumCreature,
@@ -123,13 +124,25 @@ export function getCreatureEffectiveSaveBonus(
   return character.getSavingThrowBonus(attribute) + explicitBonus
 }
 
+export function getCreatureSkills(creature: CompendiumCreature) {
+  const skills = new Map(parseCreatureSkills(creature.skills).map(row => [row.skill, row]))
+  const proficiencyBonus = getCreatureProficiencyBonusFromChallengeRating(creature.challengeRating)
+  for (const { skill, label, attribute } of CREATURE_SKILL_OPTIONS) {
+    const level = creature.skillProficiencies?.[skill]
+    if (!level) continue
+    const abilityModifier = Math.floor((creature.abilityScores[attribute] - 10) / 2)
+    skills.set(skill, { skill, label, attribute, bonus: abilityModifier + skillProficiencyBonus(level, proficiencyBonus) })
+  }
+  return [...skills.values()]
+}
+
 export function getCreatureEffectiveSkillBonus(
   creature: CompendiumCreature,
   skill: Skill,
   conditions: InitiativeCondition[] = [],
   entry?: InitiativeEntry,
 ): number | undefined {
-  const parsed = findCreatureSkill(creature.skills, skill)
+  const parsed = getCreatureSkills(creature).find(row => row.skill === skill)
   if (!parsed) return undefined
   const character = createCreatureCombatCharacter(creature, conditions, entry)
   const proficiencyAndExpertise = resolveCreatureBaseSkillBonus(

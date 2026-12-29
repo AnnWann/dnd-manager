@@ -87,7 +87,8 @@ function isProficiency(value: unknown): boolean {
     && typeof proficiency.name === "string" && proficiency.name.trim().length > 0
     && typeof proficiency.category === "string" && PROFICIENCY_CATEGORIES.has(proficiency.category as ProficiencyCategory)
     && (proficiency.notes === undefined || typeof proficiency.notes === "string")
-    && (proficiency.expertise === undefined || typeof proficiency.expertise === "boolean");
+    && (proficiency.expertise === undefined || typeof proficiency.expertise === "boolean")
+    && (proficiency.halfProficiency === undefined || (proficiency.category === "skill" && typeof proficiency.halfProficiency === "boolean"));
 }
 
 function isStartingItem(value: unknown): boolean {

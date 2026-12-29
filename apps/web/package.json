@@ -13,6 +13,7 @@
     "@better-auth/prisma-adapter": "^1.6.25",
     "@dnd-manager/game-core": "0.1.0",
     "@dnd-manager/game-ui": "0.1.0",
+    "@dnd-manager/session-protocol": "0.1.0",
     "@google-cloud/translate": "^9.4.2",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^7.9.1",

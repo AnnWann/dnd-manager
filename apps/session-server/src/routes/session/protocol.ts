@@ -1,3 +1,4 @@
+import { isSkillProficiency } from "@dnd-manager/session-protocol/session-core";
 import { parseRollAdjustment } from "../../../../../packages/session-protocol/src/diceRoll";
 import { isCharacterMacro } from "../../../../../packages/session-protocol/src/characterMacros";
 import type { SessionHpOperation as SharedSessionHpOperation, SessionRestOperation as SharedSessionRestOperation, SessionAuthoritativeOperation as SharedSessionAuthoritativeOperation } from "../../../../../packages/session-protocol/src/sessionCore"
@@ -543,5 +544,5 @@ function skill(value: unknown): value is SessionSkill {
     "sleightOfHand", "religion", "survival",
   ]).has(value as SessionSkill);
 }
-function skillProficiency(value: unknown): value is SessionSkillProficiency { return value === "none" || value === "proficient" || value === "expertise"; }
+function skillProficiency(value: unknown): value is SessionSkillProficiency { return isSkillProficiency(value); }
 function isRecord(value: unknown): value is Record<string, any> { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }

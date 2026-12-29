@@ -1,3 +1,4 @@
+import { isSkillProficiency } from "@dnd-manager/session-protocol/session-core";
 import { MAX_EXHAUSTION_LEVELS } from "../../../../../web/src/shared/rest/campaignRestRules";
 import type {
   SessionAttribute,
@@ -116,7 +117,7 @@ export function normalizeSkillsSeed(
   if (!skills) return normalized;
   for (const skill of Object.keys(normalized) as Array<keyof SessionSkillsState>) {
     const proficiency = skills[skill];
-    if (proficiency === "none" || proficiency === "proficient" || proficiency === "expertise") {
+    if (isSkillProficiency(proficiency)) {
       normalized[skill] = proficiency;
     }
   }
@@ -406,8 +407,8 @@ function validateOperation(
       if (typeof operation.proficient !== "boolean") return invalid("INVALID_SAVING_THROW_PROFICIENCY", "Saving throw proficiency must be true or false.");
       break;
     case "character.skill.set":
-      if (operation.proficiency !== "none" && operation.proficiency !== "proficient" && operation.proficiency !== "expertise") {
-        return invalid("INVALID_SKILL_PROFICIENCY", "Skill proficiency must be none, proficient, or expertise.");
+      if (!isSkillProficiency(operation.proficiency)) {
+        return invalid("INVALID_SKILL_PROFICIENCY", "Skill proficiency must be none, half, proficient, or expertise.");
       }
       break;
     case "character.hp.damage":

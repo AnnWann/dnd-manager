@@ -1,3 +1,4 @@
+import { skillProficiencyBonus } from "../sheet/Skills"
 import { exhaustionSpeed } from "../../shared/rest/campaignRestRules"
 import { applyBonus, applyBonuses } from "../../../../../packages/game-core/src/numericBonuses"
 import { abilityModifier, proficiencyBonus } from "../../../../../packages/game-core/src/characterMath"
@@ -450,16 +451,8 @@ export function getEffectiveInitiative(character: CharacterTemplate): number {
 export function getCalculatedPassivePerception(
   character: CharacterTemplate,
 ): number {
-  let wisdomModifier = getEffectiveAttributeModifier(character, "wis")
-  const perceptionProficiency = getEffectiveSkillProficiency(character, "perception")
-
-  if (perceptionProficiency === "proficient") {
-    wisdomModifier += getProficiencyBonus(character)
-  }
-
-  if (perceptionProficiency === "expertise") {
-    wisdomModifier += getProficiencyBonus(character) * 2
-  }
+  const wisdomModifier = getEffectiveAttributeModifier(character, "wis")
+    + skillProficiencyBonus(getEffectiveSkillProficiency(character, "perception"), getProficiencyBonus(character))
 
   const perceptionCheckBonus = getEffectiveSkillCheckBonus(
     character,

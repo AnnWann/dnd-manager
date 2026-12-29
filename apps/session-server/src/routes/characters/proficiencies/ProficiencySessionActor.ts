@@ -136,6 +136,7 @@ function normalizeProficiency(proficiency: Proficiency): Proficiency | null {
     category: proficiency.category,
     ...(notes ? { notes } : {}),
     ...(proficiency.expertise === true ? { expertise: true } : {}),
+    ...(proficiency.category === "skill" && proficiency.halfProficiency === true ? { halfProficiency: true } : {}),
   };
 }
 

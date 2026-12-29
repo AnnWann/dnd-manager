@@ -14,7 +14,11 @@ export type SessionSkill =
   | "deception" | "stealth" | "history" | "intimidation" | "insight"
   | "investigation" | "medicine" | "nature" | "perception" | "persuasion"
   | "sleightOfHand" | "religion" | "survival"
-export type SessionSkillProficiency = "none" | "proficient" | "expertise"
+export const SKILL_PROFICIENCY_LEVELS = ["none", "half", "proficient", "expertise"] as const
+export type SessionSkillProficiency = typeof SKILL_PROFICIENCY_LEVELS[number]
+export function isSkillProficiency(value: unknown): value is SessionSkillProficiency {
+  return SKILL_PROFICIENCY_LEVELS.some(level => level === value)
+}
 export type SessionSkillsState = Record<SessionSkill, SessionSkillProficiency>
 
 export type SessionStatsState = {

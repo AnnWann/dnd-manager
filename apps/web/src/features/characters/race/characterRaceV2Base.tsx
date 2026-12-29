@@ -1,4 +1,3 @@
-import { resolveSkill } from "../../../models/characters/applyManualProficiencies"
 import { useEffect, useMemo, useState } from "react"
 import { Check, Plus, Trash2 } from "lucide-react"
 
@@ -8,7 +7,6 @@ import { Select } from "../../../components/ui/Select"
 import { useMagicContext } from "../../../contexts/magicContext"
 import {
   PHB_RACE_PRESETS,
-  SKILL_LABELS,
   racePresetToCharacterRace,
   type RacePreset,
 } from "../../../data/characterCreation/phbPresets"
@@ -32,7 +30,6 @@ import type { Race } from "../../../models/races/Race"
 import type { Attribute } from "../../../models/sheet/Attribute"
 import { ATTRIBUTE_KEYS } from "../../../models/sheet/Attribute"
 import type { Proficiency } from "../../../models/sheet/Proficiency"
-import type { Skill } from "../../../models/sheet/Skills"
 import { AbilityCard } from "../abilities/abilityCard"
 import { AbilityDialog } from "../abilities/abilityDialog"
 import { GrantedProficienciesEditor } from "../proficiencies/grantedProficienciesEditor"
@@ -203,19 +200,11 @@ export function CharacterRaceTab({
       const sheet = current.get("sheet")
       const currentRace = sheet.race
       const presetRace = racePresetToCharacterRace(preset)
-      const skills = { ...sheet.skills }
       const savingThrowProficiencies = {
         ...sheet.savingThrowProficiencies,
       }
 
       for (const proficiency of presetRace.proficiencies) {
-        if (proficiency.category === "skill") {
-          const skill = getSkillFromName(proficiency.name)
-          if (skill && skills[skill] !== "expertise") {
-            skills[skill] = "proficient"
-          }
-        }
-
         if (proficiency.category === "saving-throw") {
           const attribute = getAttributeFromName(proficiency.name)
           if (attribute) savingThrowProficiencies[attribute] = true
@@ -225,7 +214,6 @@ export function CharacterRaceTab({
       return current.withPatch({
         sheet: {
           ...sheet,
-          skills,
           savingThrowProficiencies,
           race: {
             ...currentRace,
@@ -308,19 +296,11 @@ export function CharacterRaceTab({
   function setRaceProficiencies(proficiencies: Proficiency[]) {
     updateCharacterDomain(character.get("id"), "sheet", (current) => {
       const sheet = current.get("sheet")
-      const skills = { ...sheet.skills }
       const savingThrowProficiencies = {
         ...sheet.savingThrowProficiencies,
       }
 
       for (const proficiency of proficiencies) {
-        if (proficiency.category === "skill") {
-          const skill = getSkillFromName(proficiency.name)
-          if (skill && skills[skill] !== "expertise") {
-            skills[skill] = "proficient"
-          }
-        }
-
         if (proficiency.category === "saving-throw") {
           const attribute = getAttributeFromName(proficiency.name)
           if (attribute) savingThrowProficiencies[attribute] = true
@@ -330,7 +310,6 @@ export function CharacterRaceTab({
       return current.withPatch({
         sheet: {
           ...sheet,
-          skills,
           savingThrowProficiencies,
           race: {
             ...sheet.race,
@@ -828,14 +807,6 @@ function detectRacePresetId(race: CharacterRace): string {
       normalizeText(preset.subrace) === normalizeText(race.subrace ?? ""),
   )
   return match?.id ?? "custom"
-}
-
-function getSkillFromName(name: string): Skill | undefined {
-  const normalized = normalizeText(name)
-  return (Object.entries(SKILL_LABELS) as Array<[Skill, string]>).find(
-    ([skill, label]) =>
-      normalizeText(skill) === normalized || normalizeText(label) === normalized,
-  )?.[0] ?? resolveSkill(name)
 }
 
 function getAttributeFromName(name: string): Attribute | undefined {

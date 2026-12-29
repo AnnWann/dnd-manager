@@ -1,3 +1,4 @@
+import { skillProficiencyBonus } from "../../../../web/src/models/sheet/Skills";
 import { getShortRestHealingBounds, normalizeCampaignRestRules, rollShortRestHealing } from "../../../../web/src/shared/rest/campaignRestRules";
 import { getPartyDepots, getDailyDepotSupplies, applyDailyDepotSupplies, type PartyDepot } from "../../../../web/src/models/items/PartyDepot";
 import { handleRollAdjustment, broadcastRollResult } from "./rollAdjustment";
@@ -77,8 +78,8 @@ import {
   type InitiativeEntry,
   type InitiativeSession,
 } from "../../../../web/src/models/initiative/Initiative";
-import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS, findCreatureSave, findCreatureSkill, parseCreatureDamageFormula } from "../../../../web/src/models/creatures/CreatureRolls";
-import { createCreatureCombatCharacter, getCreatureEffectiveAbilityCheckBonus, getCreatureEffectiveAbilityModifier, getCreatureEffectiveInitiative, getCreatureEffectiveSaveBonus, getCreatureEffectiveSkillBonus, getCreatureFeatureEffectiveAttackBonus, getCreatureFeatureEffectiveContestBonus, getCreatureFeatureEffectiveDamageBonus } from "../../../../web/src/models/creatures/CreatureCombatRuntime";
+import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS, findCreatureSave, parseCreatureDamageFormula } from "../../../../web/src/models/creatures/CreatureRolls";
+import { createCreatureCombatCharacter, getCreatureEffectiveAbilityCheckBonus, getCreatureEffectiveAbilityModifier, getCreatureEffectiveInitiative, getCreatureEffectiveSaveBonus, getCreatureEffectiveSkillBonus, getCreatureSkills, getCreatureFeatureEffectiveAttackBonus, getCreatureFeatureEffectiveContestBonus, getCreatureFeatureEffectiveDamageBonus } from "../../../../web/src/models/creatures/CreatureCombatRuntime";
 import type { CompendiumCreature, CreatureFeature } from "../../../../web/src/models/creatures/CompendiumCreature";
 import {
   getCharacterConditions,
@@ -2235,7 +2236,7 @@ function resolveServerCreatureRoll(
       break;
     }
     case "skill": {
-      const parsed = findCreatureSkill(creature.skills, source.skill);
+      const parsed = getCreatureSkills(creature).find(row => row.skill === source.skill);
       if (!parsed) {
         return {
           ok: false,
@@ -3123,8 +3124,7 @@ function getAuthoritativeSkillBonus(character: CharacterTemplate, skill: Skill):
   const proficiencyBonus = character.getProficiencyBonus();
 
   const baseValue = character.getEffectiveAttributeModifier(attribute)
-    + (effective === "proficient" ? proficiencyBonus : 0)
-    + (effective === "expertise" ? proficiencyBonus * 2 : 0);
+    + skillProficiencyBonus(effective, proficiencyBonus);
 
   return character.getEffectiveSkillCheckBonus(
     skill,
