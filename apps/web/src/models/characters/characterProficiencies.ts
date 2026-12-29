@@ -1,3 +1,5 @@
+import { getGrantedSkillProficiency, skillGrantFlags } from "../sheet/Proficiency"
+import { strongerSkillProficiency } from "../sheet/Skills"
 import { meetsUnlockRequirements } from "../magic/spells/grantedSpellUnlocks"
 import { getCharacterAsis } from "./CharacterAsi"
 import { resolveSkill } from "./applyManualProficiencies"
@@ -55,6 +57,7 @@ export function hasProficiency(
   return getCharacterProficiencies(character).some(
     (proficiency) =>
       proficiency.category === category &&
+      (category !== "skill" || getGrantedSkillProficiency(proficiency) !== "half") &&
       (skill ? resolveSkill(proficiency.name) === skill : normalizeProficiencyName(proficiency.name) === normalizedName),
   )
 }
@@ -100,7 +103,7 @@ export function getCharacterProficiencies(
     const skill = proficiency.category === "skill" ? resolveSkill(proficiency.name) : undefined
     const key = `${proficiency.category}:${skill ?? normalizeProficiencyName(proficiency.name)}`
     const existing = strongest.get(key)
-    if (!existing || (skill && proficiency.expertise && !existing.expertise)) {
+    if (!existing || (skill && strongerSkillProficiency(getGrantedSkillProficiency(existing), getGrantedSkillProficiency(proficiency)) !== getGrantedSkillProficiency(existing))) {
       strongest.set(key, proficiency)
     }
   }
@@ -113,7 +116,7 @@ export function getEffectiveSkillProficiency(character: CharacterTemplate, skill
   const grant = getCharacterProficiencies(character).find(
     proficiency => proficiency.category === "skill" && resolveSkill(proficiency.name) === skill,
   )
-  return grant?.expertise ? "expertise" : grant ? "proficient" : base
+  return grant ? strongerSkillProficiency(base, getGrantedSkillProficiency(grant)) : base
 }
 
 function normalizeProficiencyName(value: string): string {
@@ -132,7 +135,7 @@ export function setManualSkillProficiency(
   const sheet = character.get("sheet")
   const proficiencies = (sheet.proficiencies ?? []).flatMap(entry => {
     if (entry.category !== "skill" || resolveSkill(entry.name) !== skill) return [entry]
-    return proficiency === "none" ? [] : [{ ...entry, expertise: proficiency === "expertise" }]
+    return proficiency === "none" ? [] : [{ ...entry, ...skillGrantFlags(proficiency) }]
   })
   return character.withPatch({
     sheet: { ...sheet, skills: { ...sheet.skills, [skill]: proficiency }, proficiencies },

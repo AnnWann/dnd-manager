@@ -1,3 +1,5 @@
+import { SKILL_PROFICIENCY_LABELS, SkillProficiencySelector } from "../../proficiencies/SkillProficiencySelector"
+import { skillProficiencyBonus } from "../../../../models/sheet/Skills"
 import { useCharacterWorkspace } from "../../workspace/CharacterWorkspaceContext"
 import { CharacterCheckRow } from "@dnd-manager/game-ui/character-check-row"
 import { attributeShort } from "../../../../lib/attributeShorts"
@@ -31,15 +33,10 @@ export function SelectSkillModule({
   readOnly = false,
 }: Props) {
   const { dispatchSkillOperation } = useCharacterWorkspace()
-  const sheet = character.get("sheet")
-  const proficiency = sheet.skills[skillKey] ?? "none"
   const effectiveProficiency = getEffectiveSkillProficiency(character, skillKey)
   const abilityMod = character.getEffectiveAttributeModifier(ability)
 
-  const baseBonus =
-    abilityMod +
-    (effectiveProficiency === "proficient" ? profBonus : 0) +
-    (effectiveProficiency === "expertise" ? profBonus * 2 : 0)
+  const baseBonus = abilityMod + skillProficiencyBonus(effectiveProficiency, profBonus)
   const bonus = character.getEffectiveSkillCheckBonus(
     skillKey,
     ability,
@@ -59,12 +56,14 @@ export function SelectSkillModule({
   }
 
   if (readOnly) {
-    const proficiencyLabel = effectiveProficiency === "expertise" ? "Especialização" : effectiveProficiency === "proficient" ? "Proficiente" : "Sem proficiência"
+    const proficiencyLabel = SKILL_PROFICIENCY_LABELS[effectiveProficiency]
     return (
       <CharacterCheckRow label={label} bonus={formatSigned(bonus)}
         training={`${attributeShort(ability)} · ${proficiencyLabel}`} trained={effectiveProficiency !== "none"}
         hint={`${proficiencyLabel} · ${rollModifierHint()}`}
-        marker={<span className={effectiveProficiency === "expertise" ? "shrink-0 text-yellow-400" : effectiveProficiency === "proficient" ? "shrink-0 text-blue-400" : "shrink-0 text-textMuted"} aria-hidden="true">{effectiveProficiency === "expertise" ? "◆" : effectiveProficiency === "proficient" ? "●" : "○"}</span>}
+        marker={<span className="shrink-0 text-textMuted" aria-hidden="true">
+          {{ none: "○", half: "◐", proficient: "●", expertise: "◆" }[effectiveProficiency]}
+        </span>}
         onRoll={event => requestD20Roll({
           characterId: character.get("id"), label, source: { type: "skill", skill: skillKey },
           mode: rollModeFromEvent(event.nativeEvent),
@@ -73,7 +72,7 @@ export function SelectSkillModule({
   }
 
   return (
-    <div className="grid grid-cols-[1fr_42px_52px] items-center gap-2 rounded-md border border-border px-2 py-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_42px_minmax(6rem,9rem)] items-center gap-2 rounded-md border border-border px-2 py-1">
       <div className="min-w-0">
         <div className="truncate text-xs font-medium text-textH">
           {label}
@@ -100,37 +99,11 @@ export function SelectSkillModule({
         {formatSigned(bonus)}
       </button>
 
-      <div className="flex items-center justify-end gap-1">
-        <button
-          type="button"
-          title="Proficiência"
-          onClick={() =>
-            setProficiency(
-              effectiveProficiency !== "none" ? "none" : "proficient",
-            )
-          }
-          className={
-            effectiveProficiency === "proficient" || effectiveProficiency === "expertise"
-              ? "h-3 w-3 rounded-full border border-blue-400 bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.7)]"
-              : "h-3 w-3 rounded-full border border-text bg-transparent"
-          }
-        />
-
-        <button
-          type="button"
-          title="Especialização"
-          onClick={() =>
-            setProficiency(
-              effectiveProficiency === "expertise" ? "proficient" : "expertise",
-            )
-          }
-          className={
-            effectiveProficiency === "expertise"
-              ? "h-3 w-3 rounded-full border border-yellow-300 bg-yellow-400 shadow-[0_0_6px_rgba(250,204,21,0.8)]"
-              : "h-3 w-3 rounded-full border border-text bg-transparent"
-          }
-        />
-      </div>
+      <SkillProficiencySelector
+        label={`Proficiência em ${label}`}
+        value={effectiveProficiency}
+        onChange={setProficiency}
+      />
     </div>
   )
 }

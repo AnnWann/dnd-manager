@@ -1217,6 +1217,7 @@ function describeSessionOperation(
     case "character.savingThrow.set": return operation.proficient ? `${characterName} ganhou proficiência no teste de resistência de ${attributeLabel(operation.attribute)}.` : `${characterName} perdeu proficiência no teste de resistência de ${attributeLabel(operation.attribute)}.`
     case "character.skill.set": {
       const skill = skillLabel(operation.skill)
+      if (operation.proficiency === "half") return `${characterName} ganhou meia proficiência em ${skill}.`
       if (operation.proficiency === "expertise") return `${characterName} ganhou especialização em ${skill}.`
       if (operation.proficiency === "proficient") return `${characterName} ganhou proficiência em ${skill}.`
       return `${characterName} perdeu a proficiência manual em ${skill}.`

@@ -8,8 +8,8 @@ import { Select } from "../../components/ui/Select"
 import { useMagicContext } from "../../contexts/magicContext"
 import { damageAffinityLabel, damageTypeLabel, type DamageAffinity } from "../../models/combat/Damage"
 import { requestCreatureRoll, rollModeFromEvent, rollModifierHint } from "../../lib/diceRoller"
-import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS, parseCreatureSavingThrows, parseCreatureSkills, type ParsedCreatureSave, type ParsedCreatureSkill } from "../../models/creatures/CreatureRolls"
-import { getCreatureEffectiveAbilityModifier, getCreatureEffectiveArmorClass, getCreatureEffectiveInitiative, getCreatureEffectiveSaveBonus, getCreatureEffectiveSkillBonus, getCreatureEffectiveSpellAttackBonus, getCreatureEffectiveSpellSaveDc, getCreatureFeatureEffectiveAttackBonus, getCreatureFeatureEffectiveContestBonus, getCreatureFeatureEffectiveDamageBonus } from "../../models/creatures/CreatureCombatRuntime"
+import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS, parseCreatureSavingThrows, type ParsedCreatureSave, type ParsedCreatureSkill } from "../../models/creatures/CreatureRolls"
+import { getCreatureEffectiveAbilityModifier, getCreatureEffectiveArmorClass, getCreatureEffectiveInitiative, getCreatureEffectiveSaveBonus, getCreatureEffectiveSkillBonus, getCreatureSkills, getCreatureEffectiveSpellAttackBonus, getCreatureEffectiveSpellSaveDc, getCreatureFeatureEffectiveAttackBonus, getCreatureFeatureEffectiveContestBonus, getCreatureFeatureEffectiveDamageBonus } from "../../models/creatures/CreatureCombatRuntime"
 import type { CharacterTemplate } from "../../models/characters/CharacterTemplate"
 import {
   type CompendiumCreature,
@@ -1059,7 +1059,7 @@ export function quickSheetFromCompendiumCreature(
     ...save,
     bonus: getCreatureEffectiveSaveBonus(creature, save.attribute, conditions, entry),
   }))
-  const skillRolls = parseCreatureSkills(creature.skills).map((skill) => ({
+  const skillRolls = getCreatureSkills(creature).map((skill) => ({
     ...skill,
     bonus: getCreatureEffectiveSkillBonus(creature, skill.skill, conditions, entry) ?? skill.bonus,
   }))

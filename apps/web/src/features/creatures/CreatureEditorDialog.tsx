@@ -1,3 +1,4 @@
+import { SkillProficiencySelector } from "../characters/proficiencies/SkillProficiencySelector"
 import { creatureChallengeActions, creatureDefeatXp, estimateCreatureChallenge, resolveChallengeSpells } from "../../models/creatures/CreatureChallenge"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "../../models/creatures/CreatureHitDice"
 import { CREATURE_ATTRIBUTE_LABELS, CREATURE_SKILL_OPTIONS } from "../../models/creatures/CreatureRolls"
@@ -620,11 +621,35 @@ export function CreatureEditorDialog({
               onChange={(savingThrows) => patch({ savingThrows })}
             />
             <TextInput
-              label="Perícias"
+              label="Bônus de perícias em texto"
               value={draft.skills}
               placeholder="Percepção +5, Furtividade +7"
               onChange={(skills) => patch({ skills })}
             />
+            <details className="md:col-span-2">
+              <summary>Grau de proficiência por perícia</summary>
+              <p className="my-2 text-xs text-textMuted">
+                Ao escolher um grau, o bônus daquela perícia passa a ser calculado pelo atributo e pelo ND.
+                Sem proficiência configurada, vale o bônus em texto, se houver.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {CREATURE_SKILL_OPTIONS.map(({ skill, label }) => (
+                  <div key={skill} className="grid gap-1">
+                    <span className="text-xs text-textMuted">{label}</span>
+                    <SkillProficiencySelector
+                      label={`Proficiência em ${label}`}
+                      value={draft.skillProficiencies?.[skill] ?? "none"}
+                      onChange={level => {
+                        const skillProficiencies = { ...draft.skillProficiencies }
+                        if (level === "none") delete skillProficiencies[skill]
+                        else skillProficiencies[skill] = level
+                        patch({ skillProficiencies })
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </details>
             <div className="md:col-span-2">
               <DamageAffinityEditor
                 value={draft.damageAffinities}

@@ -1,3 +1,4 @@
+import { isSkillProficiency } from "@dnd-manager/session-protocol/session-core";
 import { CharacterTemplate, type CharacterTemplateProps } from "../../../../../web/src/models/characters/CharacterTemplate";
 import type { CharacterRace } from "../../../../../web/src/models/races/CharacterRace";
 import { SessionActor as ProficiencySessionActor } from "../proficiencies/ProficiencySessionActor";
@@ -169,10 +170,9 @@ function normalizeSkills(
   value: Partial<Record<string, string>>,
   fallback: SessionSkillsState,
 ): SessionSkillsState | null {
-  const allowed = new Set(["none", "proficient", "expertise"]);
   const next = { ...fallback } as Record<string, string>;
   for (const [key, candidate] of Object.entries(value)) {
-    if (!(key in fallback) || typeof candidate !== "string" || !allowed.has(candidate)) return null;
+    if (!(key in fallback) || typeof candidate !== "string" || !isSkillProficiency(candidate)) return null;
     next[key] = candidate;
   }
   return next as SessionSkillsState;

@@ -1,7 +1,9 @@
+import { isSkillProficiency } from "@dnd-manager/session-protocol/session-core"
+import { CREATURE_SKILL_OPTIONS } from "./CreatureRolls.js"
 import { estimateCreatureChallenge, type CreatureChallengeEstimate } from "./CreatureChallenge.js"
 import { inferCreatureHitDice, normalizeCreatureHitDice } from "./CreatureHitDice.js"
 import type { Attribute } from "../sheet/Attribute"
-import type { Skill } from "../sheet/Skills"
+import type { Skill, SkillProficiency } from "../sheet/Skills"
 import { inferDamageAffinitiesFromLegacy, normalizeDamageAffinities, type DamageAffinity, type DamageType } from "../combat/Damage.js"
 import { normalizeCreatureDrops, type CreatureDrops } from "./CreatureDrops.js"
 
@@ -111,6 +113,7 @@ export type CompendiumCreature = {
 
   savingThrows: string
   skills: string
+  skillProficiencies?: Partial<Record<Skill, Exclude<SkillProficiency, "none">>>
   vulnerabilities: string
   resistances: string
   immunities: string
@@ -208,6 +211,7 @@ export function createCompendiumCreature(
     abilityScores: normalizeAbilityScores(patch.abilityScores),
     savingThrows: patch.savingThrows ?? "",
     skills: patch.skills ?? "",
+    skillProficiencies: normalizeCreatureSkillProficiencies(patch.skillProficiencies),
     vulnerabilities: patch.vulnerabilities ?? "",
     resistances: patch.resistances ?? "",
     immunities: patch.immunities ?? "",
@@ -353,6 +357,7 @@ export function normalizeCompendiumCreature(raw: unknown): CompendiumCreature {
     },
     savingThrows: stringValue(value.savingThrows),
     skills: stringValue(value.skills),
+    skillProficiencies: normalizeCreatureSkillProficiencies(value.skillProficiencies),
     vulnerabilities: stringValue(value.vulnerabilities),
     resistances: stringValue(value.resistances),
     immunities: stringValue(value.immunities),
@@ -670,6 +675,16 @@ function normalizeCreatureSpellcasting(
     slots,
     spells,
   }
+}
+
+function normalizeCreatureSkillProficiencies(value: unknown): CompendiumCreature["skillProficiencies"] {
+  if (!value || typeof value !== "object") return undefined
+  const levels = value as Record<string, unknown>
+  const entries = CREATURE_SKILL_OPTIONS.flatMap(({ skill }) => {
+    const level = levels[skill]
+    return isSkillProficiency(level) && level !== "none" ? [[skill, level] as const] : []
+  })
+  return entries.length ? Object.fromEntries(entries) : undefined
 }
 
 export function getCreatureProficiencyBonusFromChallengeRating(

@@ -1,3 +1,4 @@
+import { skillProficiencyBonus } from '../../../models/sheet/Skills'
 import { formatRaceName } from '../../../lib/raceNames'
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { CharacterTemplate } from '../../../models/characters/CharacterTemplate'
@@ -80,7 +81,7 @@ export async function exportCharacterPdf(character: CharacterTemplate, definitio
   const resourceLines=(sheet.customSystems??[]).filter(state=>state.enabled!==false).flatMap(state=>{const def=definitions.find(d=>d.id===state.systemId);if(def?.hiddenFromSheet)return [];return Object.entries(state.resources).map(([id,r])=>{const spec=def?.resources.find(v=>v.id===id), max=r.maximum??spec?.maximum;return `${spec?.name??id}: ${r.current}${max!==undefined?` / ${max}`:''}${r.temporary?` (+${r.temporary})`:''}`})})
   for(let i=0;i<6;i++){const yy=sy-31-i*21;line(left+6,yy,left+lw-6,yy);field(left+6,yy+1,lw-12,15,resourceLines[i]??'',9)}
   let ky=y-32
-  for(const [key,attribute,name] of skills){const p=getEffectiveSkillProficiency(character,key);const b=character.getEffectiveAttributeModifier(attribute)+prof*(p==='expertise'?2:p==='proficient'?1:0);mark(right+6,ky,p!=='none');field(right+20,ky-1,31,13,signed(character.getEffectiveSkillCheckBonus(key,attribute,b)),8);label(name,right+55,ky+1,8);label(attribute.toUpperCase(),right+rw-23,ky+1,6,false,muted);line(right+5,ky-3,right+rw-5,ky-3);ky-=15}
+  for(const [key,attribute,name] of skills){const p=getEffectiveSkillProficiency(character,key);const b=character.getEffectiveAttributeModifier(attribute)+skillProficiencyBonus(p,prof);mark(right+6,ky,p!=='none');field(right+20,ky-1,31,13,signed(character.getEffectiveSkillCheckBonus(key,attribute,b)),8);label(name,right+55,ky+1,8);label(attribute.toUpperCase(),right+rw-23,ky+1,6,false,muted);line(right+5,ky-3,right+rw-5,ky-3);ky-=15}
   y=Math.min(ky,sy-160)-9
   section('ATAQUES / AÇÕES FREQUENTES',margin,y,usable);y-=20
   label('NOME',margin+7,y-10,7,true,muted);label('ATAQUE',margin+260,y-10,7,true,muted);label('DANO / EFEITO',margin+340,y-10,7,true,muted);y-=14

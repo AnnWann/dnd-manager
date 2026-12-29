@@ -36,5 +36,6 @@ function isProficiency(value: unknown): value is Proficiency {
     && typeof proficiency.name === "string" && proficiency.name.trim().length > 0
     && typeof proficiency.category === "string" && CATEGORIES.has(proficiency.category as ProficiencyCategory)
     && (proficiency.notes === undefined || typeof proficiency.notes === "string")
-    && (proficiency.expertise === undefined || typeof proficiency.expertise === "boolean");
+    && (proficiency.expertise === undefined || typeof proficiency.expertise === "boolean")
+    && (proficiency.halfProficiency === undefined || (proficiency.category === "skill" && typeof proficiency.halfProficiency === "boolean"));
 }

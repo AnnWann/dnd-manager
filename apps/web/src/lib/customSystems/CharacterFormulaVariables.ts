@@ -1,3 +1,4 @@
+import { skillProficiencyBonus } from "../../models/sheet/Skills"
 import { getEffectiveSkillProficiency } from "../../models/characters/characterProficiencies"
 import type { CharacterTemplate } from '../../models/characters/CharacterTemplate'
 import { getCustomClassConfigFromEntry, isCustomClassName } from '../../models/characters/customClassConfig'
@@ -298,13 +299,7 @@ export function getCharacterFormulaValues(
     if (skill) {
       const modifier = character.getEffectiveAttributeModifier(skill.attribute)
       const proficiency = getEffectiveSkillProficiency(character, skill.id)
-      const multiplier =
-        proficiency === 'expertise'
-          ? 2
-          : proficiency === 'proficient'
-            ? 1
-            : 0
-      values[path] = modifier + character.getProficiencyBonus() * multiplier
+      values[path] = modifier + skillProficiencyBonus(proficiency, character.getProficiencyBonus())
     }
   }
 

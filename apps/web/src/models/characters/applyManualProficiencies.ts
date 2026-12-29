@@ -1,3 +1,5 @@
+import { getGrantedSkillProficiency } from "../sheet/Proficiency"
+import { strongerSkillProficiency } from "../sheet/Skills"
 import type { CharacterTemplate } from "./CharacterTemplate"
 import type { Proficiency } from "../sheet/Proficiency"
 import type { Skill } from "../sheet/Skills"
@@ -57,11 +59,7 @@ export function applyManualProficiencies(
     const skill = resolveSkill(proficiency.name)
     if (!skill) continue
 
-    if (proficiency.expertise) {
-      skills[skill] = "expertise"
-    } else if ((skills[skill] ?? "none") === "none") {
-      skills[skill] = "proficient"
-    }
+    skills[skill] = strongerSkillProficiency(skills[skill] ?? "none", getGrantedSkillProficiency(proficiency))
   }
 
   return character.withPatch({
@@ -91,11 +89,13 @@ export function mergeProficiencies(
       continue
     }
 
-    if (addition.expertise && !merged[index].expertise) {
+    if (addition.category === "skill" &&
+      strongerSkillProficiency(getGrantedSkillProficiency(merged[index]), getGrantedSkillProficiency(addition)) !== getGrantedSkillProficiency(merged[index])) {
       merged[index] = {
         ...merged[index],
         ...addition,
-        expertise: true,
+        halfProficiency: addition.halfProficiency,
+        expertise: addition.expertise,
       }
     }
   }
