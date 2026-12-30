@@ -7,6 +7,7 @@ const built=await build({stdin:{contents:`
  export * from "./apps/owlbear-extension/src/connectionPreferences";
  export * from "./apps/owlbear-extension/src/creatureTokens";
  export * from "./apps/owlbear-extension/src/spawnCreatureTokens";
+ export { prepareMapCreatureState, applyInitiativeOperation } from "./apps/session-server/src/routes/initiative/InitiativeSessionActor";
  export { createCompendiumCreature } from "./apps/web/src/models/creatures/CompendiumCreature";
  export { createInitiativeSession, normalizeInitiativeSession } from "./apps/web/src/models/initiative/Initiative";
  export { createCreatureInitiativeEntries } from "./apps/web/src/models/initiative/creatureInitiativeEntries";
@@ -160,25 +161,36 @@ test("a room change during map insertion removes the just-created tokens",async(
  assert.deepEqual(removed,f.tokens.map(token=>token.id))
 })
 
-test("map-only tokens link to wear instances without inserting initiative entries", async () => {
+test("map-only unique creature rolls condition before combat exists and keeps it when added later", async () => {
  const f = setup()
- f.services.wearRequest = { mode: "automatic" }
- const original = f.services.send
+ const creature = { ...f.creature, unique: true, initiativeTurns: 2 }
+ f.services.wearRequest = { mode: "automatic", manual: -5 }
  f.services.send = message => {
-   if (!message.operation?.wearOnly) return original(message)
+   f.packets.push(message)
+   assert.equal(message.type, "session.creature.prepareOnMap")
    const state = f.getSnapshot()
-   f.setSnapshot({ ...state, session: { ...state.session,
-     wearInstances: Object.fromEntries(message.operation.entries.map(entry => [entry.wearInstanceId, entry])),
-   } })
+   const result = m.prepareMapCreatureState(state, null, message.creature, message.entries)
+   assert.equal(result.ok, true)
+   f.setSnapshot(result.state)
    return true
  }
- await m.spawnCompendiumTokens(f.creature, 2, false, false, f.services)
- const instances = f.getSnapshot().session.wearInstances
- assert.equal(f.getSnapshot().session.entries.length, 0)
- assert.equal(Object.keys(instances).length, 2)
- for (const token of f.tokens) {
-   const id = token.metadata["com.dnd-manager.owlbear/compendium-creature"].instanceId
-   assert.ok(instances[id])
-   assert.equal(token.metadata["com.dnd-manager.owlbear/creature-link"], undefined)
- }
+ await m.spawnCompendiumTokens(creature, 1, false, false, f.services)
+ const state = f.getSnapshot()
+ assert.equal(state.initialized, false)
+ assert.equal(state.session.started, false)
+ assert.equal(state.session.entries.length, 0)
+ assert.equal(f.packets.length, 1)
+ const id = f.tokens[0].metadata["com.dnd-manager.owlbear/compendium-creature"].instanceId
+ assert.equal(id, `unique:${creature.id}`)
+ const recorded = state.session.wearInstances[id]
+ assert.equal(recorded.wear.modifier, -5)
+ assert.equal(f.tokens[0].metadata["com.dnd-manager.owlbear/creature-link"], undefined)
+ const draft = m.createCreatureInitiativeEntries(creature, [], { digitalDiceEnabled: false, deferHpRoll: true })
+ const added = m.applyInitiativeOperation(state.session, {
+   type: "initiative.entries.add", characterId: "session",
+   entries: draft.map(entry => ({ ...entry, wearInstanceId: id })),
+ }, null, {}, {})
+ assert.equal(added.ok, true)
+ assert.equal(added.session.entries.length, 2)
+ assert.ok(added.session.entries.every(entry => entry.wear.roll === recorded.wear.roll && entry.currentHp === recorded.currentHp))
 })

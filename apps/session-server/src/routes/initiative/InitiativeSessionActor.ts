@@ -1,3 +1,4 @@
+import { normalizeCompendiumCreature } from "../../../../web/src/models/creatures/CompendiumCreature";
 import { applyCreatureWear, normalizeCreatureWear, normalizeWearRequest, restRecordedCreature, validateWearFormula } from "../../../../web/src/shared/creatures/creatureWear";
 import { isDamageBonusFilter } from "../../../../web/src/models/bonuses/DamageBonus";
 import type { Bonus } from "../../../../web/src/models/bonuses/Bonus";
@@ -106,28 +107,60 @@ export class SessionActor {
     }
 
     if (parsed.type === "session.initiative.initialize") {
-      const current = await readInitiativeState(this.ctx.storage);
-      if (current.initialized) {
-        sendVisibilityFiltered(webSocket, { type: "session.initiative.snapshot", state: current });
-        return;
-      }
-      const normalized = normalizeInitiativeSession(parsed.session as Partial<InitiativeSession>);
-      delete normalized.wearInstances;
-      normalized.entries = normalized.entries.map(entry => {
-        const { wear: _wear, wearRequest: _wearRequest, wearInstanceId: _wearInstanceId, ...input } = entry;
-        return input;
+      const { state, created } = await this.ctx.storage.transaction(async transaction => {
+        const current = await readInitiativeState(transaction);
+        if (current.initialized) return { state: current, created: false };
+        const normalized = normalizeInitiativeSession(parsed.session as Partial<InitiativeSession>);
+        normalized.wearInstances = (current.session as Partial<InitiativeSession>).wearInstances;
+        normalized.entries = normalized.entries.map(entry => {
+          const { wear: _wear, wearRequest: _wearRequest, wearInstanceId: _wearInstanceId, ...input } = entry;
+          return input;
+        });
+        const state: SessionInitiativeState = {
+          initialized: true,
+          revision: current.revision,
+          session: normalized as unknown as Record<string, unknown>,
+        };
+        await transaction.put(INITIATIVE_STATE_KEY, state);
+        return { state, created: true };
       });
-      const state: SessionInitiativeState = {
-        initialized: true,
-        revision: 0,
-        session: normalized as unknown as Record<string, unknown>,
-      };
-      await this.ctx.storage.put(INITIATIVE_STATE_KEY, state);
-      broadcastVisibilityFiltered(this.ctx.getWebSockets(), { type: "session.initiative.snapshot", state });
+      if (created) broadcastVisibilityFiltered(this.ctx.getWebSockets(), { type: "session.initiative.snapshot", state });
+      else sendVisibilityFiltered(webSocket, { type: "session.initiative.snapshot", state });
+      return;
+    }
+
+    if (parsed.type === "session.creature.prepareOnMap") {
+      await this.prepareCreatureOnMap(webSocket, parsed);
       return;
     }
 
     await this.handleOperation(webSocket, connection, parsed.operation);
+  }
+
+  private async prepareCreatureOnMap(
+    webSocket: WebSocket,
+    request: { creature: Record<string, unknown>; entries: Record<string, unknown>[] },
+  ): Promise<void> {
+    const { state, error } = await this.ctx.storage.transaction(async transaction => {
+      const [current, runtimeConfig] = await Promise.all([
+        readInitiativeState(transaction),
+        readRuntimeConfig(transaction),
+      ]);
+      const prepared = prepareMapCreatureState(current, runtimeConfig, request.creature, request.entries);
+      if (!prepared.ok) return { error: prepared };
+      await transaction.put(INITIATIVE_STATE_KEY, prepared.state);
+      return { state: prepared.state };
+    });
+    if (error) {
+      sendError(webSocket, error.code, error.message);
+      return;
+    }
+    // The archive is master-only and does not change the combat roster.
+    for (const socket of this.ctx.getWebSockets()) {
+      if (readConnection(socket)?.role === "MASTER") {
+        sendVisibilityFiltered(socket, { type: "session.initiative.updated", state });
+      }
+    }
   }
 
   private async handleOperation(
@@ -391,7 +424,7 @@ export class SessionActor {
   }
 }
 
-export async function readInitiativeState(storage: DurableObjectStorage): Promise<SessionInitiativeState> {
+export async function readInitiativeState(storage: Pick<DurableObjectStorage, "get">): Promise<SessionInitiativeState> {
   return (await storage.get<SessionInitiativeState>(INITIATIVE_STATE_KEY)) ?? {
     initialized: false,
     revision: 0,
@@ -587,12 +620,42 @@ function richCustomConditionDuration(
   } as SessionCondition["duration"];
 }
 
+export function prepareMapCreatureState(
+  state: SessionInitiativeState,
+  runtimeConfig: SessionRuntimeConfigSnapshot | null,
+  rawCreature: Record<string, unknown>,
+  entries: Record<string, unknown>[],
+) {
+  const creatureId = optionalString(rawCreature.id);
+  if (!creatureId || !entries.length || entries.some(entry => entry.sourceId !== `compendium:${creatureId}`)) {
+    return { ok: false, code: "CREATURE_MAP_INVALID", message: "A criatura do mapa não corresponde ao compêndio." } as const;
+  }
+  const current = normalizeInitiativeSession(state.session as Partial<InitiativeSession>);
+  const creature = findRuntimeCreature(runtimeConfig, `compendium:${creatureId}`) ?? normalizeCompendiumCreature(rawCreature);
+  if (hasPersistentCompanionState(creature) || entries.some(entry => {
+    const wear = normalizeWearRequest(entry.wearRequest);
+    return !wear.mode && !wear.safe;
+  })) {
+    return { ok: false, code: "CREATURE_MAP_WEAR_INVALID", message: "A criatura do mapa precisa de uma condição inicial válida." } as const;
+  }
+  const result = applyInitiativeOperation(current, {
+    type: "initiative.entries.add", characterId: "session", wearOnly: true, entries,
+  }, runtimeConfig, {}, {}, creature);
+  if (!result.ok) return result;
+  return { ok: true, state: {
+    ...state,
+    revision: state.revision + 1,
+    session: result.session as unknown as Record<string, unknown>,
+  } } as const;
+}
+
 export function applyInitiativeOperation(
   current: InitiativeSession,
   operation: SessionInitiativeOperation,
   runtimeConfig: SessionRuntimeConfigSnapshot | null,
   abilities: Record<string, SessionAbilityState>,
   conditions: Record<string, SessionConditionsState>,
+  mapCreature?: ReturnType<typeof normalizeCompendiumCreature>,
 ): { ok: true; session: InitiativeSession; operation: SessionInitiativeOperation } | { ok: false; code: string; message: string } {
   if (current.wearInstances) {
     const wearInstances = { ...current.wearInstances };
@@ -624,13 +687,13 @@ export function applyInitiativeOperation(
       let sharedRequest: ReturnType<typeof normalizeWearRequest> | undefined;
       let sharedRoll: number | undefined;
       for (const input of inputs) {
-        const creature = findRuntimeCreature(runtimeConfig, input.sourceId);
-        if (!creature || hasPersistentCompanionState(creature)) continue;
-        const id = creature.unique ? `unique:${creature.id}` : input.wearInstanceId ?? input.id ?? crypto.randomUUID();
+        const creature = mapCreature ?? findRuntimeCreature(runtimeConfig, input.sourceId);
+        if (creature && hasPersistentCompanionState(creature)) continue;
+        const id = creature?.unique ? `unique:${creature.id}` : input.wearInstanceId ?? input.id ?? crypto.randomUUID();
         const previous = Object.hasOwn(wearInstances, id) ? wearInstances[id] : undefined;
         if (previous && previous.sourceId !== input.sourceId) return invalid("CREATURE_INSTANCE_CONFLICT", "This instance belongs to another creature.");
         if (operation.wearRest) {
-          if (!previous || previous.defeated) return invalid("CREATURE_WEAR_REST", "Only living creatures with a recorded state can rest.");
+          if (!creature || !previous || previous.defeated) return invalid("CREATURE_WEAR_REST", "Only living creatures with a recorded state can rest.");
           const rested = restRecordedCreature(previous, creature, runtimeConfig?.config.restRules);
           const { currentHp, maxHp, temporaryHp, wear, creatureSpellResources, creatureFeatureResources } = rested;
           Object.assign(input, { wearInstanceId: id, currentHp, maxHp, temporaryHp, wear, creatureSpellResources, creatureFeatureResources });
@@ -650,6 +713,7 @@ export function applyInitiativeOperation(
           });
           continue;
         }
+        if (!creature) continue;
         if (!operation.resetWear && (!creature.unique || current.rollCreatureHp)) {
           const key = creature.unique ? id : undefined;
           const existing = key && input.combatantId

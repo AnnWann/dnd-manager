@@ -14,7 +14,7 @@ type OwnershipAwareSessionConnection = SessionConnection & {
 };
 
 export async function readRuntimeConfig(
-  storage: DurableObjectStorage,
+  storage: Pick<DurableObjectStorage, "get">,
 ): Promise<SessionRuntimeConfigSnapshot | null> {
   return (
     await storage.get<SessionRuntimeConfigSnapshot>(RUNTIME_CONFIG_STATE_KEY)

@@ -14,6 +14,7 @@ export type SessionInitiativeState = {
 
 export type SessionInitiativeClientMessage =
   | { type: "session.initiative.initialize"; session: Record<string, unknown> }
+  | { type: "session.creature.prepareOnMap"; creature: Record<string, unknown>; entries: Record<string, unknown>[] }
   | { type: "session.initiative.operation"; operation: SessionInitiativeOperation };
 
 export function parseInitiativeClientMessage(raw: string): SessionInitiativeClientMessage | null {
@@ -23,6 +24,10 @@ export function parseInitiativeClientMessage(raw: string): SessionInitiativeClie
 
   if (value.type === "session.initiative.initialize") {
     return isRecord(value.session) ? value as SessionInitiativeClientMessage : null;
+  }
+  if (value.type === "session.creature.prepareOnMap") {
+    return isRecord(value.creature) && Array.isArray(value.entries) && value.entries.every(isRecord)
+      ? value as SessionInitiativeClientMessage : null;
   }
   if (value.type !== "session.initiative.operation" || !isRecord(value.operation)) return null;
   const operation = value.operation;

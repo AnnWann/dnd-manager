@@ -45,20 +45,15 @@ export async function spawnCompendiumTokens(creature:CompendiumCreature,requeste
   const center=await obr.viewport.inverseTransformPoint({x:width/2,y:height/2})
   const cells=creatureTokenCells(creature.size),positions=tokenBatchPositions(count,cells,dpi,center)
   assertCurrent()
-  const instanceIds = positions.map(() => crypto.randomUUID())
+  const instanceIds = positions.map(() => creature.unique ? `unique:${creature.id}` : crypto.randomUUID())
   if (!addInitiative && services.wearRequest && !creature.ownerUserId && !creature.showInCompanions) {
-    if (services.getSnapshot()?.initialized !== true) {
-      await wait(state => state.initialized === true, () => send({ type: "session.initiative.initialize", session: createInitiativeSession("Combate da sessão") }))
-    }
     const drafts = createCreatureInitiativeEntries(creature, [], { quantity: count, hidden, digitalDiceEnabled: false, deferHpRoll: true })
       .map((entry, index) => ({ ...entry, wearInstanceId: instanceIds[creature.unique ? 0 : index], wearRequest: services.wearRequest }))
-    const keys = creature.unique ? [`unique:${creature.id}`] : instanceIds
+    const keys = new Set(instanceIds)
     await wait(state => {
       const instances = record(record(state.session).wearInstances)
-      return keys.every(id => Boolean(instances[id]))
-    }, () => send({ type: "session.initiative.operation", operation: {
-      type: "initiative.entries.add", characterId: "session", wearOnly: true, entries: drafts,
-    } }))
+      return [...keys].every(id => Boolean(instances[id]))
+    }, () => send({ type: "session.creature.prepareOnMap", creature, entries: drafts }))
   }
   let entries:ReturnType<typeof createCreatureInitiativeEntries>=[]
   let createdIds:string[]=[]
