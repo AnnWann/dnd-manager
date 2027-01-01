@@ -78,9 +78,9 @@ export function getEquippedItems(character: CharacterTemplate): Equipment[] {
     ...equipment.weapons,
     ...(equipment.heldItems ?? []).map((item) => item as Equipment),
     ...equipment.pockets.filter(
-      (item): item is Equipment => item.kind === "equipment",
+      (item): item is Equipment => item?.kind === "equipment",
     ),
-  ].filter((item): item is Equipment => item !== undefined)
+  ].filter((item): item is Equipment => item != null)
 }
 
 export function getActiveAbilities(
